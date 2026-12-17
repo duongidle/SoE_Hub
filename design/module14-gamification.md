@@ -80,7 +80,7 @@ Khác với danh sách bàn trước (cần Dương biết):
 
 ## 3. Cách tính điểm (theo Kahoot)
 
-- Mỗi câu chọn mức điểm: 0, 1000 (chuẩn) hoặc 2000 (gấp đôi).
+- Mỗi câu chọn mức điểm: số nguyên từ 0 đến 2000, gợi ý 0, 500, 1000 (chuẩn, mặc định), 2000 (gấp đôi); 0 là không tính điểm (Dương đổi 18/12, trước đó chỉ có 0, 1000, 2000). Công thức bên dưới nhân theo mức. Thời gian trả lời gõ số giây bất kỳ từ 5 đến 240.
 - Thời gian mỗi câu: 5 giây đến 4 phút (Type answer tối thiểu 20 giây).
 - Điểm câu đúng = `round(điểm_câu × (1 − (thời_gian_trả_lời / thời_gian_câu) / 2))`.
 - Trả lời trong 0,5 giây đầu: đủ điểm. Trả lời đúng lúc hết giờ: nửa điểm. Sai hoặc không trả lời: 0.
@@ -95,7 +95,7 @@ Một game là một form có cờ `kind = 'game'`. Không viết trình soạn 
 - Game không cần bảng đích (`table_id` đã cho phép rỗng).
 - Mỗi câu hỏi thêm 2 trường trong `QuestionSchema` (chỉ dùng khi `kind='game'`):
   - `time_limit`: số giây, 5–240 (Type answer ≥ 20). Mặc định 20.
-  - `points_mode`: 0 | 1000 | 2000. Mặc định 1000.
+  - `points_mode`: số nguyên 0 đến 2000 (đổi 18/12). Mặc định 1000.
 - Kiểm tra game nằm **một chỗ** trong `config.ts` (hàm `checkGame`), chạy khi phát hành:
   - Chỉ khối phẳng: không `show_if`, `reveal`, `page_break`, `group`.
   - Chỉ các kiểu đợt 1: `single_select`, `multi_select`, `text`.

@@ -29,7 +29,7 @@ export interface SnapQuestion {
   /** Option id (single), option ids (multi), accepted texts (typed answer), null (poll). */
   answer: string | string[] | null;
   time_limit: number;
-  points_mode: 0 | 1000 | 2000;
+  points_mode: number;
   /** File id of the picture; never sent out (the host fetches a link with `game.room.media`). */
   image: string | null;
 }

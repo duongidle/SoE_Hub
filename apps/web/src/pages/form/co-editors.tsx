@@ -15,7 +15,7 @@ export interface EditorPerson { user_id: string; name: string; email: string | n
 export interface EditorList { role: "owner" | "editor"; owner: EditorPerson; editors: EditorPerson[] }
 export const editorKeys = { one: (formId: string) => ["form-editors", formId] as const };
 
-const ROLE = [{ value: "editor", label: "Đồng tổ chức" }];
+const ROLE = [{ value: "editor", label: "Sửa" }];
 
 /** The summary, the add row (owner only) and the list. `me` is the id of the person looking (to let a co-organiser leave). */
 export function CoEditorsPanel({ formId, me, onLeft }: { formId: string; me: string; onLeft?: () => void }) {
@@ -54,10 +54,10 @@ export function CoEditorsPanel({ formId, me, onLeft }: { formId: string; me: str
   if (q.error) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = q.data!;
   const owner = d.role === "owner";
-  const noted = Object.fromEntries(d.editors.map((p) => [p.user_id, "Đã là đồng tổ chức"]));
+  const noted = Object.fromEntries(d.editors.map((p) => [p.user_id, "Đã có quyền Sửa"]));
   return (
     <div className="flex flex-col gap-4" data-testid="co-editors">
-      <AccessSummary total={d.editors.length + 1} parts={[{ n: 1, label: "chủ sở hữu" }, ...(d.editors.length ? [{ n: d.editors.length, label: "đồng tổ chức" }] : [])]} />
+      <AccessSummary total={d.editors.length + 1} parts={[{ n: 1, label: "chủ sở hữu" }, ...(d.editors.length ? [{ n: d.editors.length, label: "sửa" }] : [])]} />
       {owner && (
         <AddPeopleRow
           people={people}
@@ -86,10 +86,10 @@ export function CoEditorsPanel({ formId, me, onLeft }: { formId: string; me: str
               permissions={ROLE}
               grant={{
                 permission: "editor",
-                menuLabel: `Vai trò của ${p.name}`,
+                menuLabel: `Quyền của ${p.name}`,
                 busy: remove.isPending && remove.variables?.user_id === p.user_id,
                 readonly: !owner && !mine,
-                revokeLabel: mine && !owner ? "Rút khỏi" : "Bỏ đồng tổ chức",
+                revokeLabel: mine && !owner ? "Rút khỏi" : "Thu hồi quyền sửa",
                 onPermission: () => undefined,
                 onRevoke: () => (mine && !owner ? setLeaving(p) : setDrop(p)),
               }}
@@ -97,8 +97,8 @@ export function CoEditorsPanel({ formId, me, onLeft }: { formId: string; me: str
           );
         })}
       </AccessList>
-      {d.editors.length === 0 && <p className="-mt-2 text-xs text-muted-foreground">Chưa có đồng tổ chức</p>}
-      {drop && <ConfirmDialog title="Bỏ đồng tổ chức" message={`${drop.name} không còn sửa được nữa.`} confirmLabel="Bỏ" busy={remove.isPending} onConfirm={() => remove.mutate(drop)} onClose={() => setDrop(null)} />}
+      {d.editors.length === 0 && <p className="-mt-2 text-xs text-muted-foreground">Chưa chia sẻ cho ai</p>}
+      {drop && <ConfirmDialog title="Thu hồi quyền sửa" message={`${drop.name} không còn sửa được nữa.`} confirmLabel="Thu hồi" busy={remove.isPending} onConfirm={() => remove.mutate(drop)} onClose={() => setDrop(null)} />}
       {leaving && <ConfirmDialog title="Rút khỏi" message="Bạn không còn sửa được nữa." confirmLabel="Rút khỏi" busy={remove.isPending} onConfirm={() => remove.mutate(leaving)} onClose={() => setLeaving(null)} />}
     </div>
   );

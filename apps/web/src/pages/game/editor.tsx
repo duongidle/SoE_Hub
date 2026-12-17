@@ -11,10 +11,10 @@ import { useNavigate, useParams } from "@tanstack/react-router";
 import { ChartColumn, Check, CheckCheck, CircleAlert, CircleDot, Copy, FlaskConical, GripVertical, ImagePlus, ListChecks, Music2, Plus, RefreshCw, Share2, ToggleLeft, Trash2, Type, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, errorMessage, Modal, PageTitle, Select } from "@/components/ui/form";
-import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
+import { Tip } from "@/components/ui/tooltip";
 import { api, ApiError } from "@/lib/api";
 import { uploadFile, storageAddress } from "@/lib/datahub/api";
 import { useLeafChip } from "@/lib/page-chrome";
@@ -28,9 +28,10 @@ import { MusicDialog, musicCount } from "./editor-music";
 import { tileLook } from "./host-model";
 import { Shape } from "./host-screens";
 import { ThemeDecor } from "./decor";
+import { NumberCombo } from "./number-combo";
 import { themeVars } from "./theme";
 import {
-  GAME_LIMITS, KINDS, POINT_CHOICES, TIME_CHOICES, acceptedOf, addOption, canAddAccepted, canAddOption, canRemoveOption, changeKind, duplicateQuestion, gameKeys, imageProblem, isGameQuestion, kindOf, minTime, newQuestion,
+  GAME_LIMITS, KINDS, POINT_CHOICES, POINTS_MAX, TIME_CHOICES, acceptedOf, addOption, canAddAccepted, canAddOption, canRemoveOption, changeKind, duplicateQuestion, gameKeys, imageProblem, isGameQuestion, kindOf, minTime, newQuestion,
   pointsOf, removeOption, reorderQuestion, rightIds, saveBlocker, setAccepted, setLabel, setOptionLabel, setPoints, setTime, tidyConfig, timeOf, toggleRight, type GameKind,
 } from "./model";
 
@@ -123,7 +124,7 @@ function Stage({ theme, formId, q, onChange, local, onPickImage, onClearImage }:
   );
 }
 
-function Settings({ q, onChange, onDuplicate, onDelete, issues }: { q: Question; onChange: (q: Question) => void; onDuplicate: () => void; onDelete: () => void; issues: string[] }) {
+function Settings({ q, onChange, issues }: { q: Question; onChange: (q: Question) => void; issues: string[] }) {
   const kind = kindOf(q);
   const poll = kind === "poll";
   return (
@@ -134,20 +135,15 @@ function Settings({ q, onChange, onDuplicate, onDelete, issues }: { q: Question;
           {KINDS.map((k) => <option key={k.kind} value={k.kind}>{k.label}</option>)}
         </Select>
       </div>
-      <div>
-        <p className="mb-1 text-sm font-medium">Thời gian trả lời</p>
-        <Select value={String(timeOf(q))} onChange={(e) => onChange(setTime(q, Number(e.target.value)))} aria-label="Thời gian trả lời" data-testid="question-time">
-          {TIME_CHOICES.map((s) => <option key={s} value={String(s)} disabled={s < minTime(kind)}>{s < 60 ? `${s} giây` : `${s / 60} phút`}</option>)}
-        </Select>
-      </div>
-      <div>
-        <p className="mb-1 text-sm font-medium">Mức điểm</p>
-        <Segmented label="Mức điểm" value={String(poll ? 0 : pointsOf(q))} onChange={(v) => onChange(setPoints(q, Number(v)))} testid="question-points"
-          items={POINT_CHOICES.map((p) => ({ value: String(p), label: p ? p.toLocaleString("vi-VN") : "Không tính", disabled: poll && p !== 0 }))} />
-      </div>
-      <div className="flex flex-wrap gap-2 border-t border-border-soft pt-4">
-        <Button variant="secondary" onClick={onDuplicate} data-testid="question-duplicate"><Copy size={14} aria-hidden /> Nhân bản</Button>
-        <Button variant="ghost" className="text-bad" onClick={onDelete} data-testid="question-delete"><Trash2 size={14} aria-hidden /> Xoá câu</Button>
+      <div className="grid grid-cols-2 gap-3">
+        <div>
+          <p className="mb-1 text-sm font-medium">Thời gian</p>
+          <NumberCombo value={timeOf(q)} onCommit={(n) => onChange(setTime(q, n))} choices={TIME_CHOICES} min={minTime(kind)} max={GAME_LIMITS.timeMax} unit="giây" label="Thời gian trả lời" testid="question-time" />
+        </div>
+        <div>
+          <p className="mb-1 text-sm font-medium">Mức điểm</p>
+          <NumberCombo value={poll ? 0 : pointsOf(q)} onCommit={(n) => onChange(setPoints(q, n))} choices={POINT_CHOICES} min={0} max={POINTS_MAX} label="Mức điểm" testid="question-points" disabled={poll} />
+        </div>
       </div>
       {issues.length > 0 && <ul className="rounded-xl bg-bad/10 p-3 text-sm text-bad" role="alert">{issues.map((m, i) => <li key={i}>{m}</li>)}</ul>}
     </div>
@@ -155,7 +151,8 @@ function Settings({ q, onChange, onDuplicate, onDelete, issues }: { q: Question;
 }
 
 /** A question as a small slide: its text, its answer tiles in their colours, its time. The grip at the corner drags it. */
-function Thumb({ q, n, on, bad, onSelect }: { q: Question; n: number; on: boolean; bad: boolean; onSelect: () => void }) {
+function Thumb({ q, n, on, bad, onSelect, onDuplicate, onDelete }: { q: Question; n: number; on: boolean; bad: boolean; onSelect: () => void; onDuplicate: () => void; onDelete: () => void }) {
+  const [near, setNear] = useState(false);
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: q.id });
   const kind = kindOf(q);
   const Icon = KIND_ICON[kind];
@@ -166,7 +163,13 @@ function Thumb({ q, n, on, bad, onSelect }: { q: Question; n: number; on: boolea
         <span className="num">{n}</span>
         <button type="button" className="grip" {...attributes} {...listeners} aria-label={`Kéo câu ${n} để đổi thứ tự`} data-testid="question-grip"><GripVertical size={14} aria-hidden /></button>
       </div>
-      <div className="wrap">
+      <div className="wrap" onMouseEnter={() => setNear(true)} onMouseLeave={() => setNear(false)} onFocus={() => setNear(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setNear(false); }}>
+        {(on || near) && (
+          <span className="acts">
+            <Tip label="Nhân bản"><button type="button" onClick={onDuplicate} aria-label={`Nhân bản câu ${n}`} data-testid="question-duplicate"><Copy size={13} aria-hidden /></button></Tip>
+            <Tip label="Xoá"><button type="button" className="del" onClick={onDelete} aria-label={`Xoá câu ${n}`} data-testid="question-delete"><Trash2 size={13} aria-hidden /></button></Tip>
+          </span>
+        )}
         <button type="button" onClick={onSelect} aria-current={on} aria-label={`Câu ${n}: ${q.label || "chưa có nội dung"}`} data-testid="question-item" className={cn("ge-slide", on && "on", bad && "bad")}>
           <span className="l">{q.label || "Chưa có nội dung"}</span>
           {kind === "type_answer" ? <span className="m typed"><i /><i /></span> : <span className="m">{Array.from({ length: count }, (_, i) => <i key={i} style={{ background: tileLook({ kind, options: q.options!.map((x) => ({ id: x.id!, label: x.label })) } as Parameters<typeof tileLook>[0], i).color }} />)}</span>}
@@ -384,7 +387,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
             <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={dragEnd}>
               <SortableContext items={questions.map((x) => x.id)} strategy={rectSortingStrategy}>
                 <ol className="ge-thumbs">
-                  {questions.map((x) => <Thumb key={x.id} q={x} n={num(x.id)} on={x.id === sel} bad={issueIds.has(x.id)} onSelect={() => setSel(x.id)} />)}
+                  {questions.map((x) => <Thumb key={x.id} q={x} n={num(x.id)} on={x.id === sel} bad={issueIds.has(x.id)} onSelect={() => setSel(x.id)} onDuplicate={() => dup(x.id)} onDelete={() => setDropping(x.id)} />)}
                 </ol>
               </SortableContext>
             </DndContext>
@@ -405,7 +408,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
           {current ? (
             <>
               <h2 className="mb-4 text-base font-semibold">Câu {num(current.id)}</h2>
-              <Settings key={current.id} q={current} onChange={patch} onDuplicate={() => dup(current.id)} onDelete={() => setDropping(current.id)} issues={issueFor(current.id)} />
+              <Settings key={current.id} q={current} onChange={patch} issues={issueFor(current.id)} />
             </>
           ) : <p className="py-6 text-center text-sm text-muted-foreground">Chưa chọn câu</p>}
         </section>

@@ -107,7 +107,10 @@ describe("limits at the input", () => {
     expect(timeOf(setTime(newQuestion("type_answer"), 10))).toBe(20);
     expect(pointsOf(setPoints(newQuestion("poll"), 2000))).toBe(0);
     expect(pointsOf(setPoints(newQuestion("quiz"), 2000))).toBe(2000);
-    expect(pointsOf(setPoints(newQuestion("quiz"), 1234))).toBe(1000);
+    expect(pointsOf(setPoints(newQuestion("quiz"), 1234))).toBe(1234);
+    expect(pointsOf(setPoints(newQuestion("quiz"), 9999))).toBe(2000);
+    expect(pointsOf(setPoints(newQuestion("quiz"), -5))).toBe(0);
+    expect(pointsOf(setPoints(newQuestion("quiz"), Number.NaN))).toBe(1000);
   });
   it("only JPEG, PNG, WebP and GIF up to 5 MB are pictures", () => {
     expect(imageProblem({ type: "image/png", size: 1000 })).toBeNull();

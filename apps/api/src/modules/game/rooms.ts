@@ -382,7 +382,7 @@ function snapshot(q: Question): SnapQuestion {
     options: q.input === "text" ? [] : (q.options ?? []).map((o) => ({ id: o.id!, label: o.label })),
     answer,
     time_limit: q.time_limit ?? GAME_DEFAULTS.time_limit,
-    points_mode: (kind === "poll" ? 0 : (q.points_mode ?? GAME_DEFAULTS.points_mode)) as SnapQuestion["points_mode"],
+    points_mode: (kind === "poll" ? 0 : (q.points_mode ?? GAME_DEFAULTS.points_mode)),
     image: q.image ?? null,
   };
 }

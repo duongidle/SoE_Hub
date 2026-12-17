@@ -948,7 +948,8 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 **Tệp dùng chung, theme Đỏ và Tết, chia sẻ (14I)**
 - Tệp gắn vào game: `apps/api/src/modules/game/files.ts` `checkGameFiles(db, uploaders, cfg)` (người tải hợp lệ = chủ, người phát hành, đồng tổ chức; gọi ở `form/ops.ts` `publishGame`); link tải cho người sửa: `game.game.file_url` ở `game/answers.ts` (tệp phải nằm trong bản nháp). Web (ảnh câu, nghe thử, bìa thẻ) gọi `GET /game/games/:id/files/:file/download-url`, không gọi `/files/:id/download-url` (chỉ chủ tệp).
 - Theme: `apps/web/src/pages/game/theme.ts` (7 theme, `red` = Tết cũ, `tet` có `decor`), hoạ tiết `apps/web/src/pages/game/decor.tsx` `ThemeDecor` + `decor.css` (nền gấm vàng, viền ô đáp án, đơn vị `--u` theo màn). Migration 0077 đổi dữ liệu cũ `tet` thành `red`.
-- Chia sẻ: `apps/web/src/pages/form/co-editors.tsx` dựng bằng `datahub/share-parts.tsx`.
+- Ô số: `apps/web/src/pages/game/number-combo.tsx` `NumberCombo` (thời gian, mức điểm; `model.ts` `clampPoints`, `setTime`); nút Nhân bản và Xoá ở `Thumb` của `editor.tsx` (testid `question-duplicate`, `question-delete` chỉ có ở thẻ đang chọn hoặc đang rê chuột).
+- Chia sẻ: `apps/web/src/pages/form/co-editors.tsx` (nhãn vai "Sửa") dựng bằng `datahub/share-parts.tsx`.
 - Luật cấm: không dùng `/files/:id/download-url` cho tệp của game (chỉ chủ tệp lấy được); không kiểm `owner_id` của tệp theo chủ game ở nơi khác ngoài `checkGameFiles`; hoạ tiết phải nằm dưới nội dung và tắt chuyển động khi giảm chuyển động.
 
 **Nhạc nền và theme (14H)**

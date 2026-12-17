@@ -199,7 +199,7 @@ function FilledCard({ form }: { form: FormDetail }) {
 export function ShareTab({ form, reload }: { form: FormDetail; reload: () => void }) {
   const owner = useIsOwner();
   const me = useMe().data;
-  if (!owner) return me ? <div className="mx-auto w-full max-w-xl"><Card title="Đồng tổ chức" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card></div> : null;
+  if (!owner) return me ? <div className="mx-auto w-full max-w-xl"><Card title="Người sửa" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card></div> : null;
   return <OwnerShareTab form={form} reload={reload} />;
 }
 
@@ -267,7 +267,7 @@ function OwnerShareTab({ form, reload }: { form: FormDetail; reload: () => void 
             </SettingsRow>
           </div>
         </Card>
-        {me && <Card title="Đồng tổ chức" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card>}
+        {me && <Card title="Người sửa" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card>}
       </div>
       <FilledCard form={form} />
       {rotate && <ConfirmDialog title="Tạo link mới" message="Link cũ và mã QR cũ ngừng dùng ngay. Người đang giữ link cũ phải nhận link mới." confirmLabel="Tạo link mới" busy={rot.isPending} onConfirm={() => rot.mutate()} onClose={() => setRotate(false)} />}

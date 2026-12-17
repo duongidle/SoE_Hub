@@ -61,6 +61,14 @@ describe("YouTube links", () => {
   });
 });
 
+describe("points of a question", () => {
+  const parse = (points: unknown) => FormConfigSchema.safeParse({ ...raw(), blocks: [{ ...QUESTIONS[0], points_mode: points }] }).success;
+  it("takes any whole number from 0 to 2000 and nothing else", () => {
+    for (const p of [0, 1, 500, 750, 1000, 2000]) expect(parse(p), String(p)).toBe(true);
+    for (const p of [-1, 2001, 1.5, "1000", null]) expect(parse(p), String(p)).toBe(false);
+  });
+});
+
 describe("music slots and themes in checkGame", () => {
   const issues = (game: unknown) => checkGame(FormConfigSchema.parse(raw(game))).map((i) => i.code);
   it("accepts no settings, a theme, and every kind of slot", () => {

@@ -1,6 +1,6 @@
 import { expect, test, type Locator } from "@playwright/test";
 import path from "node:path";
-import { API, chooseOption, expectSelectValue, Session, type ProjectName } from "./helpers";
+import { API, Session, type ProjectName } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
@@ -284,16 +284,30 @@ test("(d) chơi thử: người ngoài nhập PIN bị chặn, chủ vào chơi 
   await host.call("POST", `/game/rooms/${t.state.room_id}/end`, { seq: (await host.call<{ state: { seq: number } }>("GET", `/game/rooms/${t.state.room_id}/state`)).state.seq, cancel: true });
 });
 
-test("(e) trình soạn: Thời gian trả lời là ô chọn gọn ở thanh cài đặt cùng Mức điểm", async () => {
+test("(e) trình soạn: thời gian và mức điểm là hai ô số trên một hàng, gõ số tự do hoặc chọn nhanh", async () => {
   const h = sHost.page;
   await h.goto(`/gamification/${S.gameId}`);
-  const time = h.getByTestId("question-time");
+  const time = h.getByTestId("question-time-input");
   await expect(time).toBeVisible();
-  await chooseOption(time, { label: "30 giây" });
-  await expectSelectValue(time, "30");
-  await expect(h.getByTestId("question-points")).toBeVisible();
+  await h.getByTestId("question-time-toggle").click();
+  await h.getByTestId("question-time-30").click();
+  await expect(time).toHaveValue("30");
+  await time.fill("45");
+  await time.press("Enter");
+  await expect(time).toHaveValue("45");
+  await time.fill("999");
+  await time.blur();
+  await expect(time).toHaveValue("240");
+  const pts = h.getByTestId("question-points-input");
+  await pts.fill("750");
+  await pts.blur();
+  await expect(pts).toHaveValue("750");
+  await pts.fill("5000");
+  await pts.press("Enter");
+  await expect(pts).toHaveValue("2000");
   const a = await time.boundingBox();
-  expect(a!.width).toBeLessThan(320);
+  const b = await pts.boundingBox();
+  expect(Math.abs(a!.y - b!.y)).toBeLessThan(4);
   await h.screenshot({ path: path.join(process.cwd(), "e2e", "screenshots", "desktop-g-e-editor.png") });
 });
 

@@ -8,7 +8,8 @@ import { type Block, type FormConfig, type Opt, type Question, rid } from "@/pag
 export const GAME_LIMITS = { questions: 100, label: 120, option: 75, accepted: 20, optionsMin: 2, optionsMax: 6, acceptedMax: 4, timeMin: 5, timeMax: 240, timeMinTyped: 20 } as const;
 export const GAME_DEFAULTS = { time: 20, points: 1000 } as const;
 export const TIME_CHOICES = [5, 10, 20, 30, 60, 90, 120, 240] as const;
-export const POINT_CHOICES = [0, 1000, 2000] as const;
+export const POINT_CHOICES = [0, 500, 1000, 2000] as const;
+export const POINTS_MAX = 2000;
 export const IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
 
@@ -118,7 +119,9 @@ export const minTime = (kind: GameKind) => (kind === "type_answer" ? GAME_LIMITS
 export const timeOf = (q: Question): number => (q.time_limit as number | undefined) ?? GAME_DEFAULTS.time;
 export const pointsOf = (q: Question): number => (q.points_mode as number | undefined) ?? GAME_DEFAULTS.points;
 export const setTime = (q: Question, seconds: number): Question => ({ ...q, time_limit: Math.min(GAME_LIMITS.timeMax, Math.max(minTime(kindOf(q)), Math.round(seconds))) });
-export const setPoints = (q: Question, points: number): Question => ({ ...q, points_mode: kindOf(q) === "poll" ? 0 : ((POINT_CHOICES as readonly number[]).includes(points) ? points : GAME_DEFAULTS.points) as Question["points_mode"] });
+/** Any whole number from 0 to 2000 (0 = not scored); a poll stays at 0. Not a number: the default. */
+export const clampPoints = (points: number): number => (Number.isFinite(points) ? Math.min(POINTS_MAX, Math.max(0, Math.round(points))) : GAME_DEFAULTS.points);
+export const setPoints = (q: Question, points: number): Question => ({ ...q, points_mode: kindOf(q) === "poll" ? 0 : clampPoints(points) });
 
 /** A text cut to the limit (the input also has `maxLength`; this one covers a paste and a switch of kind). */
 export const clampText = (s: string, max: number) => (s.length > max ? s.slice(0, max) : s);
@@ -162,7 +165,7 @@ export function tidy(q: Question): Question {
   let r: Question = { ...q, label: clampText(q.label, GAME_LIMITS.label) };
   r = setTime(r, timeOf(r));
   if (kind === "poll") return strip({ ...r, points_mode: 0 }, ["answer"]);
-  r = { ...r, points_mode: ((POINT_CHOICES as readonly number[]).includes(pointsOf(r)) ? pointsOf(r) : GAME_DEFAULTS.points) as Question["points_mode"] };
+  r = { ...r, points_mode: clampPoints(pointsOf(r)) };
   if (kind === "type_answer") return { ...strip(r, ["options"]), answer: acceptedOf(r).slice(0, GAME_LIMITS.acceptedMax).map((s) => clampText(s.trim(), GAME_LIMITS.accepted)) } as Question;
   const options = (r.options ?? []).slice(0, GAME_LIMITS.optionsMax).map((o) => ({ ...o, label: clampText(o.label, GAME_LIMITS.option) }));
   const ids = new Set(options.map((o) => o.id));

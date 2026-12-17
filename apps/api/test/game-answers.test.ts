@@ -77,6 +77,8 @@ describe("points and the judge", () => {
     expect(gamePoints(1000, 20, 20_000)).toBe(500);
     expect(gamePoints(2000, 10, 5000)).toBe(1500);
     expect(gamePoints(1000, 20, 99_000)).toBe(500);
+    expect(gamePoints(750, 20, 20_000)).toBe(375);
+    expect(gamePoints(0, 20, 0)).toBe(0);
     expect(gamePoints(0, 20, 100)).toBe(0);
   });
   it("one judge for the quiz and the game: all or nothing, typed answers ignore case and accents", () => {

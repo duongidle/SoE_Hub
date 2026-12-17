@@ -55,11 +55,11 @@ function CreateDialog({ onClose }: { onClose: () => void }) {
     onSuccess: (g) => { void qc.invalidateQueries({ queryKey: gameKeys.list }); onClose(); void nav({ to: "/gamification/$id", params: { id: g.id } }); },
   });
   return (
-    <Modal title="Tạo game" open onClose={onClose} maxWidth="max-w-sm">
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) m.mutate(); }}>
+    <Modal title="Tạo game" open onClose={onClose} maxWidth="max-w-sm" dirty={!!name.trim()}
+      footer={<div className="-mx-6 -my-3.5 flex justify-end gap-2 bg-sidebar px-6 py-3.5"><Button type="button" variant="ghost" onClick={onClose}>Huỷ</Button><Button type="submit" form="create-game-form" loading={m.isPending} disabled={!name.trim()} data-testid="game-create-submit">Tạo game</Button></div>}>
+      <form id="create-game-form" className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim()) m.mutate(); }}>
         <Field label="Tên game" required><Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} data-testid="game-name" autoFocus /></Field>
         <ErrorText error={m.error} />
-        <div><Button type="submit" loading={m.isPending} disabled={!name.trim()} data-testid="game-create-submit">Tạo game</Button></div>
       </form>
     </Modal>
   );
@@ -166,7 +166,7 @@ function GameCard({ g, onHistory, onShare }: { g: GameBrief; onHistory: () => vo
       <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
         <div className="flex flex-wrap items-center gap-1.5">
           <Badge tone={published ? "ok" : "muted"}>{published ? "Đã phát hành" : "Bản nháp"}</Badge>
-          {g.role === "editor" ? <Badge tone="info">Đồng tổ chức</Badge> : <Badge tone="primary">Của tôi</Badge>}
+          {g.role === "editor" ? <Badge tone="info">Được chia sẻ</Badge> : <Badge tone="primary">Của tôi</Badge>}
           {published && g.has_unpublished && <Badge tone="warn">Có thay đổi chưa phát hành</Badge>}
         </div>
         <Link to="/gamification/$id" params={{ id: g.id }} className="block truncate rounded text-base font-semibold hover:text-primary" aria-label={`Sửa game ${g.name}`}>{g.name}</Link>

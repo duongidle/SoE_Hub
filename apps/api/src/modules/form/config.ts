@@ -51,9 +51,9 @@ export const QuestionSchema = z.looseObject({
   match_accents: z.boolean().optional(),
   /** Hand-graded question: criteria with a scale, a weight and a floor (design module7 6.2). */
   rubric: z.array(z.looseObject({ id: BlockId, label: z.string().max(200).default(""), min: z.number().min(0).max(100).default(1), max: z.number().min(1).max(100).default(5), weight: z.number().min(0).max(1000).default(1), floor: z.number().min(0).max(100).optional() })).max(30).optional(),
-  /** Game only (Module 14, `forms.kind = 'game'`): seconds to answer (5-240; a typed answer at least 20), 0 | 1000 | 2000 points, the picture of the question (a file id). Unset = the defaults of `GAME_DEFAULTS`. */
+  /** Game only (Module 14, `forms.kind = 'game'`): seconds to answer (5-240; a typed answer at least 20), 0-2000 points (any whole number; 0 = not scored), the picture of the question (a file id). Unset = the defaults of `GAME_DEFAULTS`. */
   time_limit: z.number().int().min(5).max(240).optional(),
-  points_mode: z.union([z.literal(0), z.literal(1000), z.literal(2000)]).optional(),
+  points_mode: z.number().int().min(0).max(2000).optional(),
   image: z.uuid().nullable().optional(),
 });
 export type Question = z.infer<typeof QuestionSchema>;
