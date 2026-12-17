@@ -15,23 +15,26 @@ import { kindOfRef, refOf, useScope, useScopeItems, VarInput, VarPicker } from "
 import { ChoiceSelect, DateVarInput, FieldHead, RefSelect, TypedValue, ValueBox, VarSelect, dateKindOf, dateKindOfColumn } from "./value-box";
 import { DEAL_LINK, entryOf, fixedChoicesOf, keepOp, kindOfColumn, opsOf, sameKind, TEXT_KIND, wantOfKey } from "./field-kinds";
 import { isShown } from "./shown-when";
+import { MoreMoments, SentenceForm } from "./sentence-form";
+import { RowAttach } from "./row-attach";
+import { sentenceOf, type Line } from "./sentence-forms";
 
 type Obj = Record<string, unknown>;
 
 /** Names of the fields, by key; `type.key` wins over `key` where the same key means something else in one step. */
 const LABELS: Record<string, string> = {
-  table_id: "Bảng", row_table_id: "Bảng của dòng gắn", condition: "Điều kiện", only_when_becomes_match: "Chỉ khi chuyển từ không khớp sang khớp", columns: "Chỉ khi các cột này đổi",
-  to: "Chuyển sang", from: "Từ trạng thái", form_id: "Form", list_id: "List", to_status: "Trạng thái mới", decision: "Quyết định", column: "Cột ngày", direction: "Trước hay sau", amount: "Số lượng",
-  unit: "Đơn vị", at_time: "Giờ chạy (hh:mm)", more: "Mốc thêm (tối đa 4)", frequency: "Tần suất", minute: "Phút", time: "Giờ (hh:mm)", weekday: "Thứ", day_of_month: "Ngày trong tháng",
-  sample: "JSON mẫu (dán để chọn biến)", sync: "Chạy đồng bộ", idempotency_field: "Trường chống chạy trùng", match: "Khớp", rules: "Quy tắc", left: "Giá trị", op: "So sánh", right: "Với",
-  formula: "Công thức", source: "Lặp theo", list: "Danh sách", count: "Số lần", mode: "Kiểu", until: "Chạy tiếp lúc", variables: "Biến", name: "Tên", value: "Giá trị", status: "Trạng thái",
+  table_id: "Bảng", row_table_id: "Gắn vào", condition: "Điều kiện", only_when_becomes_match: "Chỉ khi dòng vừa khớp", columns: "Chỉ khi các cột này đổi",
+  to: "Chuyển sang", from: "Từ trạng thái", form_id: "Form", list_id: "List", to_status: "Trạng thái mới", decision: "Quyết định", column: "Cột ngày", direction: "Thời điểm", amount: "Số lượng",
+  unit: "Đơn vị", at_time: "Giờ", more: "Mốc thêm", frequency: "Tần suất", minute: "Phút", time: "Giờ", weekday: "Thứ", day_of_month: "Ngày trong tháng",
+  sample: "JSON mẫu", sync: "Chạy đồng bộ", idempotency_field: "Trường chống trùng", match: "Khớp", rules: "Quy tắc", left: "Giá trị", op: "So sánh", right: "Với",
+  formula: "Công thức", source: "Lặp theo", list: "Danh sách", count: "Số lần", mode: "Kiểu", until: "Thời điểm chạy tiếp", variables: "Biến", name: "Tên", value: "Giá trị", status: "Trạng thái",
   message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Dòng", key_column: "Cột khoá", external_id: "Mã ngoài", participants: "Người tham gia",
   email: "Email", role: "Vai trò", revenue_percent: "% doanh thu", com_percent: "% com", reference: "Nội dung chuyển khoản", payer_name: "Tên người chuyển", account_no: "Số tài khoản",
   tax_code: "Mã số thuế", received_on: "Ngày nhận", payment_id: "Đợt thanh toán", amount_ex_vat: "Số tiền chưa VAT", title: "Tiêu đề", description: "Mô tả", assignee_id: "Người nhận việc",
   due_at: "Hạn", due_date: "Hạn", template_id: "Mẫu list", task_id: "Việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
-  method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Kết nối", sign_hmac: "Ký HMAC (cần chọn Kết nối)",
-  response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Giới hạn thời gian (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
-  action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp khi có nhiều thông báo", over: "Gộp khi nhiều hơn (thông báo)",
+  method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Kết nối", sign_hmac: "Ký HMAC",
+  response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Thời gian tối đa (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
+  action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Đợt thanh toán", mandatory: "Bắt buộc nhận", group: "Gộp thông báo", over: "Ngưỡng gộp",
   "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",
   "logic.delay.unit": "Đơn vị", "webhook.respond.status": "Mã trả về",
 };
@@ -183,11 +186,21 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
     if (k === "condition" && !hasCondition(next.condition)) delete next.only_when_becomes_match;
     onChange(next);
   };
+  const sent = sentenceOf(ctx.type, value);
+  let drawn = false;
   return (
     <div className="flex flex-col gap-3">
       {props.map(([k, s]) => {
+        // A step told as one sentence ("Chạy 3 ngày trước … lúc 08:30"): its boxes are drawn once, where the first of them would be.
+        if (sent && sent.keys.has(k)) {
+          if (drawn) return null;
+          drawn = true;
+          return <SentenceForm key="sentence" lines={sent.lines} value={value} set={set} readOnly={scopeRo} errors={errors} renderField={(x) => <FieldInput k={x} schema={schema.properties![x]!} value={value[x]} onChange={(v) => set(x, v)} ctx={{ ...ctx, parent: value }} required={req.has(x)} />} />;
+        }
+        if (ctx.type === "trigger.date_offset" && k === "more") return <Field key={k} label={labelOf(ctx.type, k)} group><MoreMoments value={value[k]} onChange={(v) => set(k, Array.isArray(v) && v.length === 0 ? undefined : v)} readOnly={scopeRo} /></Field>;
+        if (ctx.type === "notify.send" && k === "group") return <GroupFold key={k} schema={s} value={asObj(value[k])} onChange={(v) => set(k, v)} error={errors?.[k]} />;
         // "Tạo việc": the table and the row it hangs on go together in one fold, closed until used.
-        if (ctx.type === "task.create" && k === "row_id") return null;
+        if ((ctx.type === "task.create" || ctx.type === "task.apply_template") && k === "row_id") return null;
         // "Gửi thông báo": the thing to do is optional; its fields show once a kind is chosen.
         if (ctx.type === "notify.send" && k === "action") return <ActionFold key={k} schema={s} value={asObj(value[k])} onChange={(v) => set(k, v)} ctx={ctx} error={errors?.[k]} />;
         // The row of a recipient (the deal of the trigger) is told as one line, without a label of its own.
@@ -199,16 +212,13 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
             </div>
           );
         }
-        if (ctx.type === "task.create" && k === "row_table_id") {
-          const hung = ["row_table_id", "row_id"].filter((x) => schema.properties?.[x]);
+        // The row a task hangs on: one box, "Gắn vào" (the table follows from the row chosen).
+        if ((ctx.type === "task.create" || ctx.type === "task.apply_template") && k === "row_table_id") {
+          const need = req.has("row_id");
           return (
-            <FoldGroup key={k} title="Gắn với dòng (tuỳ chọn)" startOpen={hung.some((x) => text(value[x]) !== "" || !!errors?.[x])}>
-              {hung.map((x) => (
-                <Field key={x} label={labelOf(ctx.type, x)} required={req.has(x)} error={errors?.[x]} flag={!!errors?.[x]}>
-                  <FieldInput k={x} schema={schema.properties![x]!} value={value[x]} onChange={(v) => set(x, v)} ctx={{ ...ctx, parent: value }} required={req.has(x)} />
-                </Field>
-              ))}
-            </FoldGroup>
+            <Field key={k} label={need ? "Áp cho" : "Gắn vào"} required={need} group>
+              <RowAttach tableKey="row_table_id" value={value} onChange={onChange} label={need ? "Áp cho" : "Gắn vào"} required={need} error={errors?.row_id ?? errors?.row_table_id} />
+            </Field>
           );
         }
         if (k === "only_when_becomes_match") {
@@ -257,6 +267,31 @@ function ActionFold({ schema, value, onChange, ctx, error }: { schema: JsonSchem
           <FieldInput k="object_id" schema={schema.properties!.object_id!} value={value.object_id} onChange={(v) => onChange({ ...value, object_id: v })} ctx={{ ...ctx, parent: value }} required />
         </Field>
       )}
+    </FoldGroup>
+  );
+}
+
+/** "Gộp khi nhiều thông báo (tuỳ chọn)": a fold; closed and empty means no grouping is saved. `{count}` shows as a chip. */
+function GroupFold({ schema, value, onChange, error }: { schema: JsonSchema; value: Obj; onChange: (v: unknown) => void; error?: string }) {
+  void schema;
+  const ro = !!useScope()?.readOnly;
+  const OVER = 50;
+  const put = (k: string, v: unknown) => {
+    const next: Obj = { ...value, over: value.over ?? OVER };
+    if (v === undefined || v === "") delete next[k];
+    else next[k] = v;
+    onChange(next.title === undefined && next.body === undefined && (k !== "over" || next.over === OVER) ? undefined : next);
+  };
+  const lines: Line[] = [["Gộp khi nhiều hơn", { slot: "number", key: "over", label: "Số thông báo", min: 1, max: 1000 }, "thông báo"]];
+  return (
+    <FoldGroup title="Gộp khi nhiều thông báo (tuỳ chọn)" startOpen={Object.keys(value).length > 0 || !!error}>
+      <SentenceForm lines={lines} value={{ over: value.over ?? OVER }} set={put} readOnly={ro} errors={undefined} renderField={() => null} />
+      <Field label="Tiêu đề gộp" error={error} flag={!!error}>
+        <VarInput value={text(value.title)} onChange={(v) => put("title", v)} label="Tiêu đề gộp" counts />
+      </Field>
+      <Field label="Nội dung gộp">
+        <VarInput value={text(value.body)} onChange={(v) => put("body", v)} label="Nội dung gộp" multiline rows={3} counts />
+      </Field>
     </FoldGroup>
   );
 }

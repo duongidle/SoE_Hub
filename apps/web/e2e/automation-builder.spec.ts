@@ -187,8 +187,7 @@ test("ô ngày tự mở lịch dưới ô: chọn ngày, chọn giờ, lưu và
   await page.getByTestId("edge-plus").last().click();
   await page.getByTestId("node-list").getByRole("textbox").fill("Trì hoãn");
   await page.getByTestId("node-list").getByText("Trì hoãn").first().click();
-  await page.getByRole("combobox", { name: /Kiểu/ }).click();
-  await page.getByRole("option", { name: "Chờ tới một giờ" }).click();
+  await page.getByRole("radio", { name: "Tới một giờ" }).click();
   // Bấm vào chính ô: lịch hiện ngay dưới ô, không có nút lịch riêng.
   await page.getByTestId("date-field").locator("[contenteditable]").click();
   await expect(page.getByTestId("date-picker")).toBeVisible();

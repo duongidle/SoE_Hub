@@ -269,7 +269,7 @@ function serialize(root: Node): string {
  * A text field whose variables are chips ("Có dòng mới › Vốn"), not codes: the value stays the plain text with {id.path} (or [id.path] for a
  * formula); the chips are drawn over it. The `{ }` button at the corner puts a chip at the cursor.
  */
-export function VarInput({ value, onChange, multiline, mono, placeholder, bracket, noVars, label, rows = 3, onBlur, invalid, want }: { want?: Want; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; mono?: boolean; placeholder?: string; bracket?: boolean; noVars?: boolean; label: string; rows?: number; onBlur?: () => void }) {
+export function VarInput({ value, onChange, multiline, mono, placeholder, bracket, noVars, label, rows = 3, onBlur, invalid, want, counts }: { counts?: boolean; want?: Want; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; mono?: boolean; placeholder?: string; bracket?: boolean; noVars?: boolean; label: string; rows?: number; onBlur?: () => void }) {
   const scope = useScope();
   const disabled = !!scope?.readOnly;
   if (noVars) {
@@ -277,10 +277,14 @@ export function VarInput({ value, onChange, multiline, mono, placeholder, bracke
       ? <Textarea value={value} rows={rows} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!text-sm", mono && "font-mono")} />
       : <Input value={value} disabled={disabled} aria-label={label} placeholder={placeholder} onBlur={onBlur} onChange={(e) => onChange(e.target.value)} className={cn("!min-h-9 !text-sm", mono && "font-mono")} />;
   }
-  return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} invalid={invalid} want={want} />;
+  return <ChipField value={value} onChange={onChange} multiline={multiline} placeholder={placeholder} bracket={bracket} label={label} rows={rows} onBlur={onBlur} invalid={invalid} want={want} counts={counts} />;
 }
 
-function ChipField({ value, onChange, multiline, placeholder, bracket, label, rows, onBlur, invalid, want }: { want?: Want; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; bracket?: boolean; label: string; rows: number; onBlur?: () => void }) {
+/** The one made-up variable of a grouped notice: written `{count}`, shown as a chip. */
+const COUNT_RAW = "{count}";
+const COUNT_LABEL = "Số thông báo";
+
+function ChipField({ value, onChange, multiline, placeholder, bracket, label, rows, onBlur, invalid, want, counts }: { counts?: boolean; want?: Want; invalid?: boolean; value: string; onChange: (v: string) => void; multiline?: boolean; placeholder?: string; bracket?: boolean; label: string; rows: number; onBlur?: () => void }) {
   const scope = useScope();
   const items = useScopeItems(scope);
   const ref = useRef<HTMLDivElement>(null);
@@ -300,13 +304,23 @@ function ChipField({ value, onChange, multiline, placeholder, bracket, label, ro
     el.textContent = l.s;
     return el;
   };
+  const mkCount = (): HTMLElement => {
+    const el = document.createElement("span");
+    el.contentEditable = "false";
+    el.dataset.raw = COUNT_RAW;
+    el.dataset.special = "count";
+    el.setAttribute("data-testid", "var-chip");
+    el.className = CHIP_CLS;
+    el.textContent = COUNT_LABEL;
+    return el;
+  };
   const build = (el: HTMLElement) => {
     el.textContent = "";
-    const re = new RegExp((bracket ? REF_BRACKET_RE : REF_RE).source, "g");
+    const re = new RegExp(counts ? `${REF_RE.source}|\\{count\\}` : (bracket ? REF_BRACKET_RE : REF_RE).source, "g");
     let at = 0;
     for (let m = re.exec(value); m; m = re.exec(value)) {
       if (m.index > at) el.append(document.createTextNode(value.slice(at, m.index)));
-      el.append(mkChip(m[0], m[1]!, m[2]!));
+      el.append(m[0] === COUNT_RAW ? mkCount() : mkChip(m[0], m[1]!, m[2]!));
       at = m.index + m[0].length;
     }
     if (at < value.length) el.append(document.createTextNode(value.slice(at)));
@@ -317,7 +331,7 @@ function ChipField({ value, onChange, multiline, placeholder, bracket, label, ro
     const el = ref.current;
     if (!el) return;
     if (serialize(el) !== value) build(el);
-    else el.querySelectorAll<HTMLElement>("[data-raw]").forEach((c) => { const l = labelOf(c.dataset.node!, c.dataset.path!); if (c.textContent !== l.s) c.textContent = l.s; c.className = l.bad ? BAD_CHIP_CLS : CHIP_CLS; });
+    else el.querySelectorAll<HTMLElement>("[data-raw]").forEach((c) => { if (c.dataset.special) return; const l = labelOf(c.dataset.node!, c.dataset.path!); if (c.textContent !== l.s) c.textContent = l.s; c.className = l.bad ? BAD_CHIP_CLS : CHIP_CLS; });
     el.dataset.empty = value === "" ? "true" : "false";
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [value, itemsKey, scope?.flow]);
