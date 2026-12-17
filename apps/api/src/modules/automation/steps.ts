@@ -19,6 +19,7 @@ import { assertOutboundAllowed, OutboundBlockedError } from "../../core/outbound
 import { readSetting } from "../system/settings-catalog";
 import { connectionSecret } from "./connections";
 import { jsPool } from "./js-pool";
+import { isOperationOfferedToAutomation } from "./policy";
 import { AUTOMATION_SETTINGS } from "./settings";
 import { signBody } from "./signature";
 
@@ -326,6 +327,8 @@ const notifySend: StepFn = async (env, node, cfg, iteration) => {
 const operationCall: StepFn = async (env, node, cfg, iteration) => {
   const missing: string[] = [];
   const input = resolveDeep(cfg.input, env.data, new Set(), missing) as Record<string, unknown>;
+  const offered = isOperationOfferedToAutomation(env.registry.get(cfg.operation as string));
+  if (!offered.allowed) throw new StepError("automation_forbidden", offered.message);
   const result = await env.call(cfg.operation as string, input, at(node, iteration));
   return { input: { operation: cfg.operation, input }, output: { result } };
 };

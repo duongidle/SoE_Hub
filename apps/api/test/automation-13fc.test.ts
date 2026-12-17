@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { processQueuedRuns, type RunnerDeps } from "../src/modules/automation";
 import { nodeDef } from "../src/modules/automation/node-catalog";
-import { operationLabel } from "../src/modules/automation/policy";
+import { AUTOMATION_OPERATIONS, isOperationOfferedToAutomation, operationLabel } from "../src/modules/automation/policy";
 import { eventSentence } from "../src/modules/automation/run-view";
+import { sql } from "drizzle-orm";
 import { as, drainOutbox, makeTable, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
@@ -56,16 +57,17 @@ describe("words from the server (13F-C 1)", () => {
     expect(g.logic).toBe("Điều kiện và lặp");
     expect(g.code).toBe("Mã JavaScript");
     const ops = c.operations as { name: string; label: string; group: string; group_label: string }[];
-    expect(ops.length).toBeGreaterThan(50);
+    expect(ops.length).toBeGreaterThan(20);
+    expect(ops.length).toBeLessThan(60);
     for (const o of ops) {
       expect(o.label.length).toBeGreaterThan(0);
       expect(o.label.length).toBeLessThanOrEqual(70);
       expect(o.group_label.length).toBeGreaterThan(0);
     }
-    expect(ops.find((o) => o.name === "workspace.task.create")!.group_label).toBe("Workspace");
+    expect(ops.find((o) => o.name === "workspace.task.get")!.group_label).toBe("Workspace");
     // 13J-D: the app of an operation is the group of the step kinds when it is the same thing (Workspace = Workhub), else its own menu.
     const apps = ops as unknown as { name: string; app: string; app_label: string }[];
-    expect(apps.find((o) => o.name === "workspace.task.create")).toMatchObject({ app: "workhub", app_label: "Workhub" });
+    expect(apps.find((o) => o.name === "workspace.task.get")).toMatchObject({ app: "workhub", app_label: "Workhub" });
     for (const o of apps) { expect(o.app.length).toBeGreaterThan(0); expect(o.app_label.length).toBeGreaterThan(0); }
     expect(new Set(apps.map((o) => o.app))).toContain("knowledge");
   });
@@ -75,6 +77,39 @@ describe("words from the server (13F-C 1)", () => {
     expect(cfg.safeParse({ operation: "review.queue" }).success).toBe(true);
     expect(cfg.safeParse({ operation: "knowledge.article.save" }).success).toBe(true);
     expect(cfg.safeParse({ operation: "queue" }).success).toBe(false);
+  });
+
+  it("13J-E: only the listed operations are offered, labelled by the list; the list names only operations that exist and pass the hard rules", async () => {
+    const c = await userA1("automation.node_catalog.list", { operation: "datahub.column.update" });
+    const ops = c.operations as { name: string; label: string }[];
+    const names = ops.map((o) => o.name);
+    expect(names).not.toContain("datahub.column.update");
+    expect(names).not.toContain("workspace.list.kind.set");
+    expect(names).not.toContain("workspace.task.create"); // the step kind "Tạo việc" does it
+    expect(c.operation_detail).toBeNull();
+    expect(ops.find((o) => o.name === "workspace.task.get")!.label).toBe(AUTOMATION_OPERATIONS["workspace.task.get"]);
+    for (const n of Object.keys(AUTOMATION_OPERATIONS)) {
+      expect(t.c.registry.get(n), n).toBeTruthy();
+      expect(isOperationOfferedToAutomation(t.c.registry.get(n)).allowed, n).toBe(true);
+      expect(names, n).toContain(n);
+    }
+  });
+
+  it("13J-E: publish check refuses an operation outside the list, and the step refuses it again at run time", async () => {
+    const tb = await table(userA1);
+    const flow = (operation: string) => ({ nodes: [node("t1", "trigger.row.created", { table_id: tb.tableId }), node("n1", "operation.call", { operation, input: {} })], edges: [edge("t1", "n1")] });
+    const aid = await publish(userA1, flow("workspace.task.list"));
+    const bad = await userA1("automation.automation.create", { kind: "personal", name: `F ${randomUUID().slice(0, 6)}`, flow: flow("workspace.list.kind.set") });
+    const check = await userA1("automation.automation.publish_check", { id: bad.id });
+    expect(JSON.stringify(check)).toContain("không còn dùng trong automation");
+        // The flow stored before the list (behind the check): the step stops, with the same sentence.
+    await t.c.db.db.execute(sql`UPDATE automation_versions SET flow = jsonb_set(flow, '{nodes,1,config,operation}', '"workspace.list.kind.set"') WHERE /*scope:system*/ automation_id = ${aid}::uuid`);
+    await userA1("datahub.row.create", { table_id: tb.tableId, data: {} });
+    await settle();
+    const runs = (await userA1("automation.run.list", { automation_id: aid, limit: 20 })).items as { id: string; status: string }[];
+    const d = await userA1("automation.run.get", { id: runs[0]!.id });
+    expect(runs[0]!.status).toBe("failed");
+    expect(JSON.stringify(d)).toContain("automation_forbidden");
   });
 
   it("operationLabel takes the first clause of the summary", () => {

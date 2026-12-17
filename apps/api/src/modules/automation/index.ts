@@ -13,7 +13,7 @@ import { readSetting } from "../system/settings-catalog";
 import { AUTOMATION_SETTINGS } from "./settings";
 import { canManage, load, visibleSql, who, type Ctx, type Who } from "./access";
 import { allNodeDefs, NODE_GROUP_LABELS, NODE_GROUPS, nodeDef } from "./node-catalog";
-import { isOperationAllowedForAutomation, operationApp, operationGroupLabel, operationLabel } from "./policy";
+import { AUTOMATION_OPERATIONS, isOperationOfferedToAutomation, operationApp, operationGroupLabel, operationLabel } from "./policy";
 import { checkFlow, FlowIssueSchema, parseFlowStructure, type CheckEnv, type FlowIssue } from "./publish-check";
 import { ensureWebhooks } from "./webhooks";
 import { SAMPLE_NAMES } from "./samples";
@@ -638,15 +638,15 @@ export const automationOperations = (registry: () => Registry, config: Config) =
             return null;
           }
         };
-        const ops = registry().list().filter((o) => isOperationAllowedForAutomation(o).allowed);
+        const ops = registry().list().filter((o) => isOperationOfferedToAutomation(o).allowed);
         const picked = i.operation ? registry().get(i.operation) : undefined;
         const outFor = i.output_for ? nodeDef(i.output_for.type)?.outputSchema(i.output_for.config) : undefined;
         return {
           groups: NODE_GROUPS.map((g) => ({ key: g, label: NODE_GROUP_LABELS[g] })),
           limits: { max_nodes: AUTOMATION_MAX_NODES },
           nodes: allNodeDefs().map((d) => ({ type: d.type, group: d.group, label: d.label, description: d.description, handles: d.handles, on_error: d.onError, retryable: d.retryable, config_schema: schema(d.config, "input"), output_fields: d.outputSchema({}) })),
-          operations: ops.map((o) => ({ name: o.name, summary: o.summary, kind: o.kind, label: operationLabel(o.summary), group: o.ai?.menu ?? "none", group_label: operationGroupLabel(o.ai?.menu ?? "none"), app: operationApp(o.ai?.menu ?? "none").key, app_label: operationApp(o.ai?.menu ?? "none").label })),
-          operation_detail: picked && isOperationAllowedForAutomation(picked).allowed ? { name: picked.name, summary: picked.summary, description: picked.description ?? null, kind: picked.kind, input_schema: schema(picked.input, "input"), output_schema: schema(picked.output, "output") } : null,
+          operations: ops.map((o) => ({ name: o.name, summary: o.summary, kind: o.kind, label: AUTOMATION_OPERATIONS[o.name] ?? operationLabel(o.summary), group: o.ai?.menu ?? "none", group_label: operationGroupLabel(o.ai?.menu ?? "none"), app: operationApp(o.ai?.menu ?? "none").key, app_label: operationApp(o.ai?.menu ?? "none").label })),
+          operation_detail: picked && isOperationOfferedToAutomation(picked).allowed ? { name: picked.name, summary: picked.summary, description: picked.description ?? null, kind: picked.kind, input_schema: schema(picked.input, "input"), output_schema: schema(picked.output, "output") } : null,
           output_fields: outFor ?? null,
         };
       },

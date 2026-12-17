@@ -365,7 +365,7 @@ describe("steps: data, loop of values, errors", () => {
     const base = (mode: string) => ({
       nodes: [
         node("t1", "trigger.row.created", { table_id: m.tableId }),
-        node("n1", "operation.call", { operation: "datahub.row.get", input: { table_id: m.tableId, row_id: randomUUID() } }, { on_error: { mode } }),
+        node("n1", "operation.call", { operation: "workspace.task.get", input: { id: randomUUID() } }, { on_error: { mode } }),
         node("n2", "logic.set_variable", { variables: [{ name: "v", value: fixed(1) }] }),
       ],
       edges: [edge("t1", "n1"), edge("n1", "n2")],
@@ -480,7 +480,7 @@ describe("tree automation", () => {
 describe("handling runs", () => {
   it("list, get, retry, cancel and who sees what", async () => {
     const m = await table(userA1);
-    const id = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: m.tableId }), node("n1", "operation.call", { operation: "datahub.row.get", input: { table_id: m.tableId, row_id: randomUUID() } })], edges: [edge("t1", "n1")] });
+    const id = await publish(userA1, { nodes: [node("t1", "trigger.row.created", { table_id: m.tableId }), node("n1", "operation.call", { operation: "workspace.task.get", input: { id: randomUUID() } })], edges: [edge("t1", "n1")] });
     await userA1("datahub.row.create", { table_id: m.tableId, data: {} });
     await settle();
     const [run] = await runsOf(userA1, id);

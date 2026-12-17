@@ -3,7 +3,7 @@ import { AUTOMATION_MAX_NODES, configReferences, FlowSchema, isTriggerType, type
 import type { Operation } from "../../core/types";
 import { checkFormula, formulaNodeIds } from "./expressions";
 import { nodeDef, viIssue } from "./node-catalog";
-import { isOperationAllowedForAutomation } from "./policy";
+import { isOperationOfferedToAutomation } from "./policy";
 
 /** One problem of a flow. `node_id` is null for a problem of the whole flow; `path` points into the node config (`values.c_ab12`). */
 export interface FlowIssue {
@@ -113,7 +113,7 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
     }
     if (n.type === "operation.call" && typeof n.config.operation === "string") {
       const op = env.operation(n.config.operation);
-      const ok = isOperationAllowedForAutomation(op);
+      const ok = isOperationOfferedToAutomation(op);
       if (!ok.allowed) issues.push(issue(n.id, ok.reason === "no_menu" && !op ? "operation_unknown" : "operation_forbidden", ok.message, "operation"));
     }
     if (n.type === "notify.send" && n.config.mandatory === true && kind === "personal") issues.push(issue(n.id, "mandatory_tree_only", "Thông báo không tắt được chỉ dùng trong automation của cây.", "mandatory"));
