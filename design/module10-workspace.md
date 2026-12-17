@@ -1,6 +1,6 @@
 # Module 10 — Workhub (giao việc, task list, làm việc hằng ngày)
 
-> Trạng thái: **Đã chốt** · 09/12/2026 (Dương). Nền là đề xuất của Khuê (23–27/11/2026); Dương chốt hướng và các quyết định khó đảo ngày 09/12 (mục 0). Chỗ Opus tự quyết khi viết lại ghi "(Opus 09/12)".
+> Trạng thái: **Đã chốt** · 09/12/2026 (Dương). Mục 8.3 (menu Lịch) chốt 18/12/2026. Nền là đề xuất của Khuê (23–27/11/2026); Dương chốt hướng và các quyết định khó đảo ngày 09/12 (mục 0). Chỗ Opus tự quyết khi viết lại ghi "(Opus 09/12)".
 > Tên: giao diện gọi **Workhub**; code, menu AI và tiền tố bảng giữ `workspace` / `ws_` như đã có (`AI_MENUS`, route `/workhub`).
 > Phụ thuộc: [Module 0](module0-nen-tang.md) (registry, outbox, file, thùng rác, lịch sử), [Module 1](module1-tai-khoan-phan-quyen.md) (cây tổ chức, phạm vi xem, chuyển giao), [Module 2](module2-datahub.md) (dòng, bộ kiểu cột, khoá phân chia), [Module 3](module3-metric-dashboard.md) (engine chỉ số), [Module 4](module4-quan-ly-deal.md) (Deals, ngăn chi tiết deal, vai trò cột), [Module 5](module5-ket-noi-ai.md) (menu `workspace`, tool chọn lọc), [Module 6](module6-thong-bao.md) (`notify.send`, engine chạy lịch, nhắc hẹn, bản tin, Web Push), [Module 7](module7-dynamic-form.md) (form gắn việc onboard, phiếu tạo việc), [Module 9](module9-onboarding.md) (Onboarding thành lớp hiển thị, mục 5.2).
 > Thuộc **v1**, làm trọn trong v1 theo ba đợt (mục 16). Phần Google (mục 3.10, 8.2) cần domain thật và Google Cloud project.
@@ -41,7 +41,7 @@ Nguồn: brief mục 14 Workspace ("phân việc cho nhân viên, như một ứ
 | 14 | **Web Push** kéo từ `update_v1.2.md` vào Stage 10 | Mới |
 | 15 | Điện thoại: **Hôm nay, Inbox, nhập nhanh, chi tiết việc** phải chạy tốt ở 375px | Mới |
 | 16 | Không nhập việc từ công cụ khác (team đang làm tay); **AI qua MCP đủ để tự điền việc** (mục 10) | Mới |
-| 17 | Habit, Countdown, đồng soạn thời gian thực, lịch hai chiều: dời (`update_v1.2.md`) | Giữ dời |
+| 17 | Habit, Countdown, đồng soạn thời gian thực: dời (`update_v1.2.md`). Lịch hai chiều: làm ở mục 8.3 (Dương 18/12) | Giữ dời |
 
 ## 1. Khái niệm
 
@@ -614,6 +614,46 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
   - Sự kiện do SoE tạo có đánh dấu (extended property) nên không hiện trùng thành khối [M] và không bị trừ sức chứa hai lần.
   - Quyền Google đổi `calendar.readonly` → `calendar.events`; người đã nối phải nối lại một lần (web báo "Nối lại để ghi việc vào lịch").
 
+### 8.3 Lịch (menu riêng, Google giữ dữ liệu gốc) · [Khó đảo]
+
+Dương chốt 18/12/2026. Mục đích: mọi người xem, tạo, sửa lịch và xem lịch người khác ngay trong SoE Hub, không phải mở Google Calendar khi làm việc trên máy tính. Điện thoại vẫn dùng app Google (nhắc, thông báo), vì dữ liệu ở Google.
+
+**Nguyên tắc**
+
+- **Google là nơi giữ dữ liệu gốc; SoE chỉ là giao diện.** SoE không có bảng sự kiện của riêng mình. Mọi thao tác tạo, sửa, xoá, trả lời lời mời đều gọi thẳng Google Calendar API bằng tài khoản Google của chính người dùng.
+- **Menu riêng "Lịch"** ở thanh trái (Dương: cần trực quan để bấm vào), không nằm trong thanh danh mục Workhub. Mọi người trừ Guest; chưa nối Google thì màn hiện nút "Nối Google Calendar" và việc có giờ của Workhub.
+- **Một thành phần lịch, một nguồn sự kiện cho cả hai chỗ** (Dương giao Opus chọn theo hiệu năng; Opus chọn 18/12): menu Lịch và dạng xem Lịch của Workhub dùng **cùng một thành phần** và **cùng một lệnh đọc** sự kiện Google. Không có hai bản dữ liệu để lệch nhau.
+  - Lệnh đọc trả từ bộ đệm `ws_calendar_events` (đã có, mục 8.2: chỉ giờ, tên, bận/rảnh, lịch, id) nên mở màn nhanh, không chờ Google.
+  - Mở màn, đổi khoảng ngày hay quay lại tab mà lần đồng bộ của người đó đã cũ hơn khoảng 1 phút thì server đồng bộ lại ở nền; xong thì bắn tín hiệu SSE để mọi màn đang mở (Lịch và Workhub) tải lại cùng lúc. Có nút Làm mới.
+  - Mỗi lần ghi từ SoE (tạo, sửa, kéo, xoá, trả lời) cập nhật bộ đệm ngay trong cùng lệnh, nên cả hai màn và Workload thấy ngay.
+  - Cách đồng bộ lại (đồng bộ tăng dần bằng `syncToken` của Google hay đọc lại cửa sổ ngày) chọn khi code, sau khi đo số lượt gọi và thời gian với lịch thật. Khoảng ngày ngoài cửa sổ bộ đệm (lùi 7, tới 60 ngày) thì lệnh đọc lấy thẳng từ Google cho khoảng đó, không lưu.
+  - Chi tiết sự kiện (mô tả, địa điểm, người dự và trả lời của họ, link Meet, nhắc trước) **đọc từ Google lúc mở**, không lưu (giữ quy định "không lưu mô tả, người tham dự" của mục 8.2).
+  - Lịch của người khác (chồng lịch) **không vào bộ đệm**: đọc thẳng Google cho khoảng đang xem, chỉ ở màn của người đang xem.
+- Sự kiện Google ở dạng xem Lịch của Workhub thôi là khối [M] chỉ đọc: mở, sửa, kéo được như ở menu Lịch, nếu tài khoản Google của người đó có quyền sửa sự kiện. Việc có giờ của Workhub vẫn hiện như cũ ở cả hai chỗ; ở menu Lịch bật tắt được.
+
+**Chức năng** (theo Google Calendar)
+
+| Nhóm | Nội dung |
+|---|---|
+| Xem | Ngày, N ngày, Tuần, Tháng (thành phần Lịch mục 9.2); mọi lịch đã chọn của mình, màu theo Google, bật tắt từng lịch; đường "bây giờ"; việc có giờ của Workhub (bật tắt) |
+| Sự kiện | Tạo bằng kéo trên lịch hoặc nút Tạo; tên, giờ, cả ngày, múi giờ theo Google, mô tả, địa điểm, lịch chứa, hiển thị (mặc định, công khai, riêng tư), bận/rảnh, nhắc trước, màu; kéo thả đổi giờ, kéo mép đổi độ dài; xoá |
+| Mời người | Ô thêm khách tìm trong danh bạ Google của công ty khi gõ (tên hoặc email), người ngoài gõ đủ email; khách được sửa sự kiện, mời người khác, xem danh sách khách; hỏi "Gửi email cho khách?" khi lưu, như Google (`sendUpdates`) |
+| Meet | Thêm link Google Meet (`conferenceData.createRequest`) |
+| Lặp lại | **Y như Google Calendar**: Không lặp, Hằng ngày, Hằng tuần vào thứ…, Hằng tháng (theo ngày hoặc theo thứ N của tháng), Hằng năm, Mọi ngày làm việc, Tuỳ chỉnh (mỗi N ngày/tuần/tháng/năm, chọn thứ, kết thúc: không bao giờ / vào ngày / sau N lần). Sửa hoặc xoá: "Sự kiện này", "Sự kiện này và các sự kiện sau", "Tất cả sự kiện". "Này và sau" làm như Google: cắt chuỗi cũ (`UNTIL`) và tạo chuỗi mới từ lần đó |
+| Lời mời | Trả lời Có, Không, Có thể; với sự kiện lặp chọn một lần hay cả chuỗi |
+| Xem lịch người khác | Ô "Tìm người" tìm trong danh bạ Google khi gõ; chọn người nào thì lịch họ chồng lên, mỗi người một màu, bật tắt, bỏ được. Thấy gì **theo chia sẻ của Google**: chia sẻ chi tiết thì thấy tên sự kiện, chỉ bận/rảnh thì thấy khối "Bận", không chia sẻ thì báo "Không xem được lịch của người này". SoE không thêm luật xem riêng. Danh sách người đang chồng nhớ theo từng người dùng |
+
+**Quyền Google và điều kiện**
+
+- Thêm `https://www.googleapis.com/auth/directory.readonly` (tìm người, People API `searchDirectoryPeople`) và `https://www.googleapis.com/auth/calendar.events.freebusy` (bận/rảnh, `freebusy.query`; `calendar.events` không gọi được). Tạo sự kiện, mời khách, Meet: `calendar.events` đã có là đủ. Mọi người nối lại một lần (như `needs_reconsent` ở 10T). App Internal nên không phải thẩm định.
+- Admin Google Workspace của công ty phải bật chia sẻ danh bạ (Directory > Sharing settings > Contact sharing); tắt thì ô tìm người chỉ tra danh sách tài khoản SoE và gõ đủ email.
+- Đọc lịch người chỉ chia sẻ bận/rảnh: tài liệu Google không nói danh sách sự kiện trả gì. Đọc được chi tiết thì hiện chi tiết; bị từ chối thì chuyển sang `freebusy.query`. Kiểm khi nối Google thật.
+- Bản test (`APP_ENV=test`, `ha-tang.md` mục 6) chặn mọi lệnh ghi lên Google như đã có, nên không gửi lời mời thật.
+
+**AI**: menu riêng của Lịch trong Module 5 (Xem: đọc lịch mình và lịch người khác theo chia sẻ Google; Sửa: tạo, sửa, xoá, trả lời, mời khách). Dương 18/12: AI được tạo sự kiện, kể cả mời khách. Tool chọn lọc (xem lịch, lưu sự kiện) nếu còn chỗ trong trần 30, không thì qua `soe_call`.
+
+**Dời** (`update_v1.2.md`): Google tự báo về khi lịch đổi (`events.watch`: cần HTTPS có chứng chỉ thật, mỗi kênh phải tự gia hạn; đồng bộ lại khi mở màn đã đủ cho bản đầu); "Tìm giờ trống chung" cho nhiều người. **Không làm**: đặt phòng họp, tạo lịch phụ, cài đặt chia sẻ lịch (vào thẳng Google).
+
 ## 9. Giao diện
 
 Menu **Workhub** (mọi người trừ Guest và Admin). Bố cục mặc định theo kiểu TickTick: thanh icon bên trái, thanh danh mục, **danh sách việc ở giữa và Lịch song song ở bên phải** (bật tắt được; ở 375px hai khối xếp thành hai tab).
@@ -962,6 +1002,7 @@ Mỗi đợt chia bước con hai agent Sonnet như mọi stage; kế hoạch b�
 
 | Quy định cũ | Đổi thành | File |
 |---|---|---|
+| `quy-dinh-chung.md`: hạn chế phụ thuộc Google; mục 8.2: khối [M] chỉ đọc, Leader/Manager không thấy lịch người khác (18/12) | Menu Lịch là ngoại lệ: Google giữ dữ liệu gốc, SoE là giao diện; sự kiện Google sửa được; lịch người khác xem theo chia sẻ của Google (trong SoE vẫn không ai thấy lịch người khác) | `quy-dinh-chung.md`, mục 8.3 |
 | `quy-dinh-chung.md` Phạm vi: "Workspace làm gọn… Không thay thế công cụ cá nhân" | Workhub là nơi làm việc hằng ngày toàn năng, mạnh nhất ở việc theo deal | `quy-dinh-chung.md` |
 | Module 1 mục 4.1: Leader xem được dữ liệu của người trong team | Ở Workhub: Leader thấy mọi việc công của nhân viên, không thấy việc riêng tư, không mở list không có tên; Manager cũng không thấy việc riêng tư; Admin không xem Workhub | Module 1 (ghi chú đầu file) |
 | Module 1 mục 8: việc được giao chuyển sang người đích | Chi tiết mục 11; việc riêng tư, list cá nhân không chuyển | Module 1 |

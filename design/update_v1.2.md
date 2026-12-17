@@ -90,6 +90,8 @@ Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng 
 | Đường găng trên Gantt | Module 10 mục 9.2 | Dương dời 16/12/2026 khi làm chuỗi duyệt và kiểu phụ thuộc (bắt đầu-bắt đầu, kết thúc-kết thúc đã làm). Phần lớn thanh Gantt tính từ ngày tạo đến hạn, không phải lịch làm thật, nên đường găng tính ra dễ sai; làm khi các list dùng Lịch làm đều đặn |
 | Chạy offline | Module 10 mục 7 | PWA chỉ để cài và nhận Web Push |
 | OCR file ảnh; xem trước DOCX/XLSX giữ định dạng cho người bị chặn tải | Module 10 mục 2.5 | Cần công cụ nặng trên VPS |
+| Lịch: Google tự báo về khi lịch đổi (`events.watch`) | Module 10 mục 8.3 | Cần HTTPS có chứng chỉ thật và tự gia hạn kênh; bản đầu đồng bộ lại khi mở màn |
+| Lịch: Tìm giờ trống chung cho nhiều người | Module 10 mục 8.3 | Chồng lịch đã nhìn được; làm khi team cần |
 
 ## Module 13 (Automation)
 
