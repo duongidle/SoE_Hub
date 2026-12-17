@@ -105,8 +105,22 @@ test("khối Điều kiện: bấm Chọn dữ liệu, ô giá trị, nút { } k
   await page.keyboard.press("Escape");
   await expect(sw).toHaveText("Dùng công thức");
   await expect(page.getByTestId("formula-box")).toHaveCount(0);
+  // Điều kiện bắt buộc: hàng cuối không xoá được, chỉ "Xoá trắng" (hàng về rỗng, chip biến mất).
+  await page.getByTestId("rule-remove").first().click();
+  await expect(page.getByTestId("rule")).toHaveCount(1);
+  await expect(page.getByTestId("var-pick-field").getByTestId("var-chip")).toHaveCount(0);
   // Chỉ bấm "Dùng công thức" mới đổi.
   await sw.click();
   await expect(page.getByTestId("formula-box")).toBeVisible();
   await expect(sw).toHaveText("Dùng bộ lọc");
+});
+
+test("điều kiện tuỳ chọn của trigger: xoá được cả hàng cuối", async () => {
+  const page = s.page;
+  await page.getByTestId("flow-node").first().click();
+  await page.getByRole("button", { name: "Thêm điều kiện" }).click();
+  await expect(page.getByTestId("rule")).toHaveCount(1);
+  await page.getByTestId("rule-remove").click();
+  await expect(page.getByTestId("rule")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Thêm điều kiện" })).toBeVisible();
 });

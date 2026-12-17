@@ -184,7 +184,7 @@ export function VarPicker({ onPick, variant = "icon", value, invalid }: { onPick
           </span>
         ) : (
           <span ref={trig} role="button" tabIndex={0} onMouseDown={(e) => e.preventDefault()} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); e.currentTarget.click(); } }} data-testid="var-pick-field" aria-label="Chọn dữ liệu" className={cn("flex min-h-9 w-full cursor-pointer items-center gap-1 rounded-[9px] border bg-card px-3 text-sm hover:border-primary-border focus-visible:outline-none focus-visible:border-primary", invalid ? "border-bad" : "border-border")}>
-            {pickedLabel ? <span className="max-w-full truncate rounded-full border border-primary-border bg-primary-soft px-2 text-xs leading-[18px] text-primary" title={pickedLabel.s} data-testid="var-chip">{pickedLabel.s}</span> : value ? <span className="truncate">{value}</span> : <span className="text-faint">Chọn dữ liệu</span>}
+            {pickedLabel ? <span className="max-w-full truncate rounded-full border border-primary-border bg-primary-soft px-2 text-xs leading-[18px] text-primary" title={pickedLabel.s} data-testid="var-chip">{pickedLabel.field}</span> : value ? <span className="truncate">{value}</span> : <span className="text-faint">Chọn dữ liệu</span>}
           </span>
         )
       }

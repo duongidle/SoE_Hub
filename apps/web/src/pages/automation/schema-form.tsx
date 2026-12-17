@@ -68,7 +68,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   const label = labelOf(ctx.type, k);
   const str = text(value);
   const variants = schema.oneOf ?? schema.anyOf;
-  if (variants && discriminator(variants)) return <UnionInput schema={schema} variants={variants} value={value} onChange={onChange} ctx={ctx} label={label} />;
+  if (variants && discriminator(variants)) return <UnionInput schema={schema} variants={variants} value={value} onChange={onChange} ctx={ctx} label={label} required={required} />;
   if (schema.type === "boolean") return <Switch checked={value === undefined ? schema.default === true : value === true} onChange={onChange} label={label} disabled={ro} />;
   if (schema.type === "array") return <ArrayInput k={k} schema={schema} value={value} onChange={onChange} ctx={ctx} label={label} />;
   if (schema.type === "object" && schema.properties) return <ObjectFields schema={schema} value={asObj(value)} onChange={onChange} ctx={{ ...ctx, parent: asObj(value) }} />;
@@ -145,6 +145,7 @@ export function splitIssues<I extends { path: string; code: string; message: str
 
 /** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). `errors` (top level only) marks a field red with one line under it. */
 export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; ctx: Ctx; skip?: string; errors?: Record<string, string> }) {
+  const scopeRo = !!useScope()?.readOnly;
   const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip);
   const req = new Set(schema.required ?? []);
   const set = (k: string, v: unknown) => {
@@ -158,8 +159,14 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
       {props.map(([k, s]) => {
         const bare = s.type === "boolean" || ((s.oneOf ?? s.anyOf) && discriminator((s.oneOf ?? s.anyOf)!));
         const input = <FieldInput k={k} schema={s} value={value[k]} onChange={(v) => set(k, v)} ctx={{ ...ctx, parent: value }} required={req.has(k)} />;
+        const vs = (s.oneOf ?? s.anyOf) as JsonSchema[] | undefined;
+        const disc = vs ? discriminator(vs) : null;
+        const consts = vs && disc ? vs.map((x) => x.properties![disc]!.const!) : [];
+        const switchable = disc === "mode" && consts.includes("rules") && consts.includes("formula") && !scopeRo;
+        const picked = text(asObj(value[k]).mode) || "rules";
+        const action = switchable ? <button type="button" data-testid="union-switch" onClick={() => set(k, { mode: picked === "rules" ? "formula" : "rules", ...NEW_FOR[picked === "rules" ? "formula" : "rules"] })} className="text-xs font-medium text-primary hover:underline">{picked === "rules" ? "Dùng công thức" : "Dùng bộ lọc"}</button> : undefined;
         return bare && s.type === "boolean" ? <div key={k}>{input}</div> : (
-          <Field key={k} label={labelOf(ctx.type, k)} required={req.has(k)} error={errors?.[k]} flag={!!errors?.[k]} group={!!bare || s.type === "array" || s.type === "object"}>
+          <Field key={k} label={labelOf(ctx.type, k)} required={req.has(k)} error={errors?.[k]} flag={!!errors?.[k]} action={action} group={!!bare || s.type === "array" || s.type === "object"}>
             {input}
           </Field>
         );
@@ -169,7 +176,7 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
 }
 
 /** A choice between shapes by a constant key (`mode`: bộ lọc / công thức; `kind`: kind of recipient). */
-function UnionInput({ schema, variants, value, onChange, ctx, label }: { schema: JsonSchema; variants: JsonSchema[]; value: unknown; onChange: (v: unknown) => void; ctx: Ctx; label: string }) {
+function UnionInput({ schema, variants, value, onChange, ctx, label, required }: { required?: boolean; schema: JsonSchema; variants: JsonSchema[]; value: unknown; onChange: (v: unknown) => void; ctx: Ctx; label: string }) {
   void schema;
   const disc = discriminator(variants)!;
   const cur = asObj(value);
@@ -178,13 +185,11 @@ function UnionInput({ schema, variants, value, onChange, ctx, label }: { schema:
   const variant = variants[consts.indexOf(picked)] ?? variants[0]!;
   const choose = (c: string) => onChange({ [disc]: c, ...(disc === "mode" ? NEW_FOR[c] : {}) });
   const scope = useScope();
-  const ro = !!scope?.readOnly;
   const cornerSwitch = disc === "mode" && consts.includes("rules") && consts.includes("formula");
   if (cornerSwitch) {
     return (
       <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
-        {!ro && <button type="button" data-testid="union-switch" onClick={() => choose(picked === "rules" ? "formula" : "rules")} className="self-end text-xs font-medium text-primary hover:underline">{picked === "rules" ? "Dùng công thức" : "Dùng bộ lọc"}</button>}
-        <RulesOrFields variant={variant} disc={disc} value={{ ...cur, [disc]: picked }} onChange={onChange} ctx={ctx} />
+        <RulesOrFields variant={variant} disc={disc} value={{ ...cur, [disc]: picked }} onChange={onChange} ctx={ctx} required={required} />
       </div>
     );
   }
@@ -202,9 +207,9 @@ function UnionInput({ schema, variants, value, onChange, ctx, label }: { schema:
   );
 }
 
-function RulesOrFields({ variant, disc, value, onChange, ctx }: { variant: JsonSchema; disc: string; value: Obj; onChange: (v: Obj) => void; ctx: Ctx }) {
+function RulesOrFields({ variant, disc, value, onChange, ctx, required }: { required?: boolean; variant: JsonSchema; disc: string; value: Obj; onChange: (v: Obj | undefined) => void; ctx: Ctx }) {
   const props = variant.properties ?? {};
-  if (disc === "mode" && "rules" in props) return <RulesInput value={value} onChange={onChange} />;
+  if (disc === "mode" && "rules" in props) return <RulesInput value={value} onChange={onChange} required={required} />;
   return <ObjectFields schema={variant} value={value} onChange={onChange} ctx={ctx} skip={disc} />;
 }
 
@@ -218,7 +223,7 @@ const ROW_MESSAGE = { left: "Chưa chọn dữ liệu để so", right: "Chưa �
  * The rule list of a condition: one row per rule, "[Chọn dữ liệu] [so sánh] [giá trị { }]", "và"/"hoặc" in front of the next rows, a delete
  * button on hover, "Thêm điều kiện" below. A problem sits on its own box with one line under the row.
  */
-function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => void }) {
+function RulesInput({ value, onChange, required }: { value: Obj; onChange: (v: Obj | undefined) => void; required?: boolean }) {
   const scope = useScope();
   const ro = !!scope?.readOnly;
   const rowIssues = useContext(RowIssuesContext);
@@ -226,6 +231,13 @@ function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => voi
   const setRules = (r: Obj[]) => onChange({ ...value, rules: r });
   const patchRule = (i: number, p: Obj) => setRules(rules.map((x, j) => (j === i ? { ...x, ...p } : x)));
   const any = text(value.match) === "any";
+  // The last row of a condition that may be left out goes away with the whole condition; a required one is only blanked.
+  const removeRow = (i: number) => {
+    if (rules.length > 1) setRules(rules.filter((_, j) => j !== i));
+    else if (required) setRules([{ left: "", op: "eq", right: "" }]);
+    else onChange(undefined);
+  };
+  const lastRequired = required && rules.length === 1;
   return (
     <div className="flex flex-col gap-2">
       {rules.length > 1 && (
@@ -236,7 +248,7 @@ function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => voi
         const eL = rowIssues[`${i}.left`];
         const eR = noRight ? undefined : rowIssues[`${i}.right`];
         return (
-          <div key={i} className="group flex flex-col gap-1" data-testid="rule">
+          <div key={i} className="flex flex-col gap-1" data-testid="rule">
             {i > 0 && <span className="px-0.5 text-xs font-medium text-faint">{any ? "hoặc" : "và"}</span>}
             <div className="flex items-start gap-1.5">
               <div className="min-w-0 flex-[3_1_0]"><VarPicker variant="field" value={text(r.left)} invalid={!!eL} onPick={(n, p) => patchRule(i, { left: `{${n}.${p}}` })} /></div>
@@ -245,7 +257,7 @@ function RulesInput({ value, onChange }: { value: Obj; onChange: (v: Obj) => voi
                   {OPS.map((o) => <option key={o} value={o}>{ENUM_LABELS[o]}</option>)}
                 </Select>
               </div>
-              {!ro && rules.length > 1 && <Button variant="ghost" className="!min-h-9 !px-1.5 opacity-0 transition-opacity focus-visible:opacity-100 group-hover:opacity-100 max-md:opacity-100" aria-label={`Xoá điều kiện ${i + 1}`} onClick={() => setRules(rules.filter((_, j) => j !== i))}><Trash2 size={15} aria-hidden /></Button>}
+              {!ro && <Button variant="ghost" className="!min-h-9 !px-1.5" aria-label={lastRequired ? "Xoá trắng điều kiện" : "Xoá điều kiện"} title={lastRequired ? "Xoá trắng" : "Xoá điều kiện"} data-testid="rule-remove" onClick={() => removeRow(i)}><Trash2 size={15} aria-hidden /></Button>}
             </div>
             {eL && <span role="alert" className="text-xs text-bad">{eL}</span>}
             {!noRight && <VarInput invalid={!!eR} value={text(r.right)} onChange={(x) => patchRule(i, { right: x })} label={`Giá trị so sánh của điều kiện ${i + 1}`} placeholder="Giá trị" />}
