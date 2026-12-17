@@ -202,7 +202,7 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
       ...HOST,
       audit: "none",
       aiAllowed: false,
-      input: RoomId.extend({ question_index: z.number().int().min(0).max(99).optional() }),
+      input: RoomId.extend({ question_index: z.coerce.number().int().min(0).max(99).optional() }),
       output: z.object({ url: z.string().nullable(), expires_at: z.string().nullable() }),
       http: { method: "GET", path: "/game/rooms/:room_id/media" },
       handler: async (ctx, i) => {
