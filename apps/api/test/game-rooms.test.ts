@@ -340,6 +340,17 @@ describe("trial room", () => {
     expect(await room(r.id)).toBeUndefined();
     expect((await fails(host("game.room.state", { room_id: r.id }))).code).toBe("not_found");
   });
+  it("the list gives the last room opened (a trial does not count) and the cover picture", async () => {
+    const r = await openRoom({ trial: true });
+    let g = ((await host("game.game.list", {})).items as { id: string; last_played_at: string | null; cover_image: string | null }[]).find((x) => x.id === r.formId)!;
+    expect(g.last_played_at).toBeNull();
+    expect(g.cover_image).toBeNull();
+    await host("game.room.end", { room_id: r.id, seq: r.seq });
+    const r2 = await openRoom({});
+    g = ((await host("game.game.list", {})).items as { id: string; last_played_at: string | null; cover_image: string | null }[]).find((x) => x.id === r2.formId)!;
+    expect(typeof g.last_played_at).toBe("string");
+    await host("game.room.end", { room_id: r2.id, seq: r2.seq });
+  });
   it("a trial room does not count as the live room of the game", async () => {
     const r = await openRoom({ trial: true });
     const games = (await host("game.game.list", {})).items as { id: string; live_room_id: string | null }[];

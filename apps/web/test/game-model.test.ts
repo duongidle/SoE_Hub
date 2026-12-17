@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { FormConfig, Question } from "../src/pages/form/model";
 import {
-  GAME_LIMITS, acceptedOf, addOption, canAddOption, canRemoveOption, changeKind, clampText, imageProblem, kindOf, moveQuestion, newQuestion, pointsOf, removeOption, rightIds, saveBlocker, setAccepted, setLabel, setOptionLabel, setPoints, setTime, tidy, tidyConfig, timeOf, toggleRight,
+  GAME_LIMITS, acceptedOf, addOption, canAddOption, canRemoveOption, changeKind, clampText, duplicateQuestion, imageProblem, kindOf, moveQuestion, reorderQuestion, newQuestion, pointsOf, removeOption, rightIds, saveBlocker, setAccepted, setLabel, setOptionLabel, setPoints, setTime, tidy, tidyConfig, timeOf, toggleRight,
 } from "../src/pages/game/model";
 
 const cfg = (...blocks: Question[]): FormConfig => ({ title: "G", description: "", appearance: {}, blocks });
@@ -175,5 +175,29 @@ describe("before saving", () => {
     const order = (x: FormConfig) => x.blocks.map((k) => k.id);
     expect(order(moveQuestion(cfg(a!, b!, c!), c!.id, -1))).toEqual([a!.id, c!.id, b!.id]);
     expect(order(moveQuestion(cfg(a!, b!, c!), a!.id, -1))).toEqual([a!.id, b!.id, c!.id]);
+  });
+});
+
+describe("drag and drop, duplicate", () => {
+  it("reorderQuestion puts the question in the place of the one it is dropped on", () => {
+    const [a, b, c] = [newQuestion(), newQuestion(), newQuestion()];
+    const order = (x: FormConfig) => x.blocks.map((k) => k.id);
+    expect(order(reorderQuestion(cfg(a!, b!, c!), a!.id, c!.id))).toEqual([b!.id, c!.id, a!.id]);
+    expect(order(reorderQuestion(cfg(a!, b!, c!), c!.id, a!.id))).toEqual([c!.id, a!.id, b!.id]);
+    expect(order(reorderQuestion(cfg(a!, b!, c!), b!.id, b!.id))).toEqual([a!.id, b!.id, c!.id]);
+  });
+  it("duplicateQuestion makes new ids, the right answer follows its option, and the copy sits after the original", () => {
+    const q = newQuestion("quiz");
+    const own = toggleRight(q, q.options![1]!.id!);
+    const { cfg: out, copy } = duplicateQuestion(cfg(own, newQuestion()), own.id);
+    expect(out.blocks).toHaveLength(3);
+    expect(out.blocks[1]).toBe(copy);
+    expect(copy!.id).not.toBe(own.id);
+    expect(copy!.options!.map((o) => o.id)).not.toEqual(own.options!.map((o) => o.id));
+    expect(rightIds(copy!)).toEqual([copy!.options![1]!.id]);
+    expect(copy!.label).toBe(own.label);
+    const typed = newQuestion("type_answer");
+    expect(duplicateQuestion(cfg(typed), typed.id).copy!.answer).toEqual(typed.answer);
+    expect(duplicateQuestion(cfg(typed), "nope").copy).toBeNull();
   });
 });

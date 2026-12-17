@@ -284,16 +284,16 @@ test("(d) chơi thử: người ngoài nhập PIN bị chặn, chủ vào chơi 
   await host.call("POST", `/game/rooms/${t.state.room_id}/end`, { seq: (await host.call<{ state: { seq: number } }>("GET", `/game/rooms/${t.state.room_id}/state`)).state.seq, cancel: true });
 });
 
-test("(e) trình soạn: Thời gian trả lời là ô chọn gọn cạnh Mức điểm", async () => {
+test("(e) trình soạn: Thời gian trả lời là ô chọn gọn ở thanh cài đặt cùng Mức điểm", async () => {
   const h = sHost.page;
   await h.goto(`/gamification/${S.gameId}`);
   const time = h.getByTestId("question-time");
   await expect(time).toBeVisible();
   await chooseOption(time, { label: "30 giây" });
   await expectSelectValue(time, "30");
-  const [a, b] = await Promise.all([time.boundingBox(), h.getByTestId("question-points").boundingBox()]);
-  expect(Math.abs(a!.y - b!.y)).toBeLessThan(60);
-  expect(a!.width).toBeLessThan(260);
+  await expect(h.getByTestId("question-points")).toBeVisible();
+  const a = await time.boundingBox();
+  expect(a!.width).toBeLessThan(320);
   await h.screenshot({ path: path.join(process.cwd(), "e2e", "screenshots", "desktop-g-e-editor.png") });
 });
 
@@ -315,4 +315,35 @@ test("(f) đồng tổ chức mở trình soạn form: ẩn Thiết lập, Phả
   await expect(sHost.page.getByTestId("step-settings")).toBeVisible();
   await expect(sHost.page.getByTestId("step-responses")).toBeVisible();
   await expect(sHost.page.getByTestId("form-state")).toBeVisible();
+});
+
+test("(g) trình soạn kiểu Kahoot: thêm câu bằng thẻ loại, gõ và tick ngay trên ô đáp án, nhân bản, kéo đổi thứ tự bằng bàn phím", async () => {
+  const h = sHost.page;
+  await h.goto(`/gamification/${S.gameId}`);
+  const items = h.getByTestId("question-item");
+  await expect(items.first()).toBeVisible();
+  const n = await items.count();
+  await h.getByTestId("add-question").click();
+  await h.getByTestId("add-quiz").click();
+  await expect(items).toHaveCount(n + 1);
+  await h.getByTestId("question-label").fill("Câu mới G");
+  await h.getByTestId("option-input").first().fill("Đáp án một");
+  await h.getByTestId("option-right").first().click();
+  await expect(h.getByTestId("option-right").first()).toHaveAttribute("aria-checked", "true");
+  await h.getByTestId("question-duplicate").click();
+  await expect(items).toHaveCount(n + 2);
+  await expect(h.getByTestId("question-label")).toHaveValue("Câu mới G");
+  await expect(h.getByTestId("option-right").first()).toHaveAttribute("aria-checked", "true");
+  const first = (await items.first().getAttribute("aria-label"))!.replace(/^Câu 1: /, "");
+  await h.getByTestId("question-grip").first().focus();
+  await h.keyboard.press("Space");
+  await h.waitForTimeout(200);
+  await h.keyboard.press("ArrowDown");
+  await h.waitForTimeout(200);
+  await h.keyboard.press("Space");
+  await expect(items.nth(1)).toHaveAttribute("aria-label", `Câu 2: ${first}`);
+  await expect(h.getByTestId("game-save")).toHaveText("Đã lưu", { timeout: 15_000 });
+  await h.reload();
+  await expect(items).toHaveCount(n + 2);
+  await expect(items.nth(1)).toHaveAttribute("aria-label", `Câu 2: ${first}`);
 });

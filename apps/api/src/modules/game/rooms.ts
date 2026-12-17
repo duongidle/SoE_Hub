@@ -131,20 +131,23 @@ export async function manages(db: Ctx["db"], room: RoomRow, userId: string): Pro
 export const roomOperations = [
   defineQuery({
     name: "game.game.list",
-    summary: "Game của tôi và game được chia sẻ quyền sửa (form loại game): tên, số câu, phiên bản đã phát hành, phòng đang mở, vai trò (chủ hoặc đồng tổ chức).",
+    summary: "Game của tôi và game được chia sẻ quyền sửa (form loại game): tên, số câu, phiên bản đã phát hành, phòng đang mở, vai trò (chủ hoặc đồng tổ chức), ảnh bìa (ảnh của câu đầu có ảnh) và lần mở phòng gần nhất (không tính chơi thử).",
     ...HOST,
     aiAllowed: true,
     list: true,
     input: z.object({}),
-    output: z.object({ id: Id, name: z.string(), question_count: z.number().int(), published_version: z.number().int(), has_unpublished: z.boolean(), live_room_id: Id.nullable(), updated_at: z.string(), role: z.enum(["owner", "editor"]), owner_name: z.string() }),
+    output: z.object({ id: Id, name: z.string(), question_count: z.number().int(), published_version: z.number().int(), has_unpublished: z.boolean(), live_room_id: Id.nullable(), updated_at: z.string(), role: z.enum(["owner", "editor"]), owner_name: z.string(), cover_image: Id.nullable(), last_played_at: z.string().nullable() }),
     http: { method: "GET", path: "/game/games" },
     handler: async (ctx) => {
       const r = await ctx.db.execute(sql`/*scope:system*/ SELECT f.id, f.name, f.published_version, f.updated_at, f.draft, f.owner_id, (SELECT u.full_name FROM users u WHERE u.id = f.owner_id) AS owner_name,
           (SELECT v.config FROM form_versions v WHERE v.form_id = f.id AND v.version = f.published_version) AS published,
-          (SELECT g.id FROM game_rooms g WHERE g.form_id = f.id AND g.host_id = ${ctx.actor.userId}::uuid AND g.status NOT IN ('ended', 'cancelled') AND NOT g.trial ORDER BY g.created_at DESC LIMIT 1) AS live_room_id
+          (SELECT g.id FROM game_rooms g WHERE g.form_id = f.id AND g.host_id = ${ctx.actor.userId}::uuid AND g.status NOT IN ('ended', 'cancelled') AND NOT g.trial ORDER BY g.created_at DESC LIMIT 1) AS live_room_id,
+          (SELECT max(g.created_at) FROM game_rooms g WHERE g.form_id = f.id AND NOT g.trial AND g.status <> 'cancelled') AS last_played_at
         FROM forms f WHERE f.kind = 'game' AND (f.owner_id = ${ctx.actor.userId}::uuid OR EXISTS (SELECT 1 FROM form_editors e WHERE e.form_id = f.id AND e.user_id = ${ctx.actor.userId}::uuid)) AND f.deleted_at IS NULL ORDER BY f.updated_at DESC, f.id`);
       const items = (r.rows as Raw[]).map((x) => {
-        const draft = x.draft as { blocks?: { type?: string }[] };
+        const draft = x.draft as { blocks?: { type?: string; image?: unknown }[] };
+        const cover = (draft.blocks ?? []).find((b) => b.type === "question" && typeof b.image === "string" && b.image !== "")?.image as string | undefined;
+        const played = x.last_played_at as Date | string | null;
         const published = x.published as unknown;
         return {
           id: x.id as string,
@@ -156,6 +159,8 @@ export const roomOperations = [
           updated_at: x.updated_at instanceof Date ? x.updated_at.toISOString() : String(x.updated_at),
           role: x.owner_id === ctx.actor.userId ? ("owner" as const) : ("editor" as const),
           owner_name: (x.owner_name as string | null) ?? "",
+          cover_image: cover ?? null,
+          last_played_at: played ? (played instanceof Date ? played.toISOString() : String(played)) : null,
         };
       });
       return { items, nextCursor: null, total: items.length };

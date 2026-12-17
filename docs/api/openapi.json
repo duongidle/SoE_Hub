@@ -27248,7 +27248,7 @@
     "/api/v1/game/games": {
       "get": {
         "operationId": "game.game.list",
-        "summary": "Game của tôi và game được chia sẻ quyền sửa (form loại game): tên, số câu, phiên bản đã phát hành, phòng đang mở, vai trò (chủ hoặc đồng tổ chức).",
+        "summary": "Game của tôi và game được chia sẻ quyền sửa (form loại game): tên, số câu, phiên bản đã phát hành, phòng đang mở, vai trò (chủ hoặc đồng tổ chức), ảnh bìa (ảnh của câu đầu có ảnh) và lần mở phòng gần nhất (không tính chơi thử).",
         "tags": [
           "game"
         ],
@@ -27317,6 +27317,24 @@
                           },
                           "owner_name": {
                             "type": "string"
+                          },
+                          "cover_image": {
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "last_played_at": {
+                            "type": [
+                              "string",
+                              "null"
+                            ]
                           }
                         },
                         "required": [
@@ -27328,7 +27346,9 @@
                           "live_room_id",
                           "updated_at",
                           "role",
-                          "owner_name"
+                          "owner_name",
+                          "cover_image",
+                          "last_played_at"
                         ],
                         "additionalProperties": false
                       }

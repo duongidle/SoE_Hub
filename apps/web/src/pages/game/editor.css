@@ -1,0 +1,90 @@
+/* The game editor (design module14 4; 14G): the stage is the question as the players see it, in the identity of SoE Play (purple, Nunito, six coloured tiles
+   with a shape). The rest of the editor follows the SoE Hub standard. */
+@import "@fontsource/nunito/800.css";
+@import "@fontsource/nunito/900.css";
+
+.ge-title { field-sizing: content; min-width: 8rem; max-width: 100%; flex: 0 1 auto; border-radius: 10px; border: 1px solid transparent; background: transparent; padding: 4px 8px; font-size: 1.125rem; font-weight: 600; color: inherit; text-overflow: ellipsis; }
+.ge-title:hover { border-color: var(--color-border-soft, #e5e7eb); }
+.ge-title:focus { outline: none; border-color: var(--color-primary, #6d28d9); background: var(--color-card, #fff); }
+
+.ge-stage {
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 540px;
+  padding: 20px;
+  border-radius: 16px;
+  color: #fff;
+  font-family: Nunito, "Be Vietnam Pro", system-ui, sans-serif;
+  font-weight: 800;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='220' height='220' fill='white' fill-opacity='.07'%3E%3Cpath d='M40 18l7 15 16 2-12 11 3 16-14-8-14 8 3-16-12-11 16-2z'/%3E%3Cpath d='M160 30l22 13v25l-22 13-22-13V43z'/%3E%3Ccircle cx='60' cy='160' r='20'/%3E%3Crect x='145' y='140' width='34' height='34' rx='6' transform='rotate(20 162 157)'/%3E%3C/svg%3E"), linear-gradient(140deg, #3b1a8c 0%, #5b21b6 55%, #6d28d9 100%);
+  background-size: 220px 220px, cover;
+}
+.ge-stage.empty { align-items: center; justify-content: center; gap: 12px; }
+.ge-stage.empty p { font-size: 1.25rem; font-weight: 900; }
+.ge-q { position: relative; border-radius: 12px; background: #fff; box-shadow: 0 5px 0 rgba(20, 8, 60, 0.35); padding: 14px 18px 22px; }
+.ge-q:focus-within { box-shadow: 0 5px 0 rgba(20, 8, 60, 0.35), 0 0 0 3px #c4b5fd; }
+.ge-q textarea { display: block; width: 100%; resize: none; border: 0; outline: 0; background: transparent; text-align: center; font: inherit; font-weight: 900; font-size: 1.6rem; line-height: 1.2; color: #1e1b3a; }
+.ge-q textarea::placeholder { color: #9ca3af; }
+.ge-q .cnt { position: absolute; right: 12px; bottom: 5px; font-size: 12px; font-weight: 800; color: #9ca3af; }
+.ge-q .cnt.full { color: #c2410c; }
+
+.ge-media { position: relative; align-self: center; width: min(100%, 440px); height: 200px; border-radius: 12px; overflow: hidden; }
+.ge-media .empty { display: flex; width: 100%; height: 100%; cursor: pointer; flex-direction: column; align-items: center; justify-content: center; gap: 8px; border: 3px dashed rgba(255, 255, 255, 0.5); border-radius: 12px; font-size: 1.05rem; font-weight: 900; transition: background 0.15s; }
+.ge-media .empty:hover, .ge-media .empty:focus-within { background: rgba(255, 255, 255, 0.12); }
+.ge-media.has { display: grid; place-items: center; background: rgba(20, 8, 60, 0.35); }
+.ge-media img { width: 100%; height: 100%; object-fit: contain; }
+.ge-media .bar { position: absolute; top: 8px; right: 8px; display: flex; gap: 6px; }
+.ge-mini { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border: 0; border-radius: 99px; background: rgba(255, 255, 255, 0.95); padding: 5px 10px; font: inherit; font-size: 13px; font-weight: 800; color: #1e1b3a; }
+.ge-mini:hover, .ge-mini:focus-within { background: #ede9fe; }
+
+.ge-tiles, .ge-accept { margin-top: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.ge-accept { grid-template-columns: 1fr; position: relative; }
+.ge-tiles > .ge-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
+@container (max-width: 480px) { .ge-tiles { grid-template-columns: 1fr; } }
+.ge-chip { justify-self: start; border-radius: 99px; background: rgba(255, 255, 255, 0.18); padding: 3px 14px; font-size: 14px; font-weight: 900; }
+.ge-tiles, .ge-accept { min-width: 0; }
+.ge-tile { min-width: 0; position: relative; display: flex; min-height: 76px; align-items: center; gap: 12px; border-radius: 10px; padding: 10px 14px; color: #fff; box-shadow: 0 5px 0 rgba(20, 8, 60, 0.38); }
+.ge-tile:focus-within { outline: 3px solid #fff; outline-offset: 2px; }
+.ge-tile .sh { display: grid; flex: none; place-items: center; }
+.ge-tile .sh svg { width: 30px; height: 30px; fill: #fff; stroke: #fff; stroke-width: 1.5; }
+.ge-tile .sh svg.line { fill: none; stroke-width: 3.2; }
+.ge-tile input { min-width: 0; flex: 1; border: 0; outline: 0; background: transparent; color: #fff; font: inherit; font-size: 1.1rem; font-weight: 900; }
+.ge-tile input::placeholder { color: rgba(255, 255, 255, 0.65); }
+.ge-tile .lbl { flex: 1; font-size: 1.4rem; font-weight: 900; }
+.ge-tile.accept { min-height: 56px; background: rgba(255, 255, 255, 0.16); box-shadow: none; }
+.ge-tile.add { cursor: pointer; justify-content: center; border: 3px dashed rgba(255, 255, 255, 0.5); background: rgba(255, 255, 255, 0.1); box-shadow: none; font: inherit; font-size: 1.05rem; font-weight: 900; }
+.ge-tile.add:hover { background: rgba(255, 255, 255, 0.2); }
+.ge-chk { display: grid; flex: none; place-items: center; width: 36px; height: 36px; cursor: pointer; border: 3px solid rgba(255, 255, 255, 0.85); border-radius: 50%; background: transparent; color: transparent; }
+.ge-chk svg { width: 20px; height: 20px; stroke-width: 4; }
+.ge-chk:hover { background: rgba(255, 255, 255, 0.2); }
+.ge-chk.on { border-color: #fff; background: #fff; color: var(--c, #15803d); }
+.ge-rm { position: absolute; top: -9px; right: -9px; display: grid; width: 26px; height: 26px; place-items: center; cursor: pointer; border: 0; border-radius: 50%; background: #fff; color: #1e1b3a; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.3); opacity: 0; }
+.ge-tile:hover .ge-rm, .ge-tile:focus-within .ge-rm, .ge-rm:focus-visible { opacity: 1; }
+@media (hover: none) { .ge-rm { opacity: 1; } }
+
+.ge-thumbs { display: flex; flex-direction: row; gap: 10px; overflow-x: auto; padding: 4px 2px 8px; margin: 0; list-style: none; }
+@media (min-width: 1024px) { .ge-thumbs { flex-direction: column; overflow: visible; padding: 2px; } }
+.ge-thumb { display: flex; flex: none; align-items: flex-start; gap: 6px; width: 190px; }
+@media (min-width: 1024px) { .ge-thumb { width: 100%; } }
+.ge-thumb.drag { z-index: 5; opacity: 0.85; }
+.ge-thumb .side { display: flex; width: 20px; flex: none; flex-direction: column; align-items: center; gap: 6px; padding-top: 4px; }
+.ge-thumb .num { font-size: 12px; font-weight: 600; color: var(--color-muted-foreground, #6b7280); }
+.ge-thumb .wrap { position: relative; flex: 1; min-width: 0; }
+.ge-slide { position: relative; display: flex; width: 100%; aspect-ratio: 16 / 10; cursor: pointer; flex-direction: column; gap: 4px; overflow: hidden; border: 2px solid transparent; border-radius: 10px; padding: 6px; text-align: left; color: #fff; font-family: Nunito, "Be Vietnam Pro", system-ui, sans-serif; background: linear-gradient(140deg, #3b1a8c, #6d28d9); }
+.ge-slide:hover { filter: brightness(1.08); }
+.ge-slide.on { border-color: #fff; box-shadow: 0 0 0 3px var(--color-primary, #6d28d9); }
+.ge-slide.bad { box-shadow: 0 0 0 3px #dc2626; }
+.ge-slide.bad.on { box-shadow: 0 0 0 3px #dc2626; }
+.ge-slide .l { display: -webkit-box; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; min-height: 28px; border-radius: 5px; background: #fff; padding: 3px 5px; text-align: center; font-size: 10px; font-weight: 900; line-height: 1.2; color: #1e1b3a; }
+.ge-slide .m { display: grid; flex: 1; grid-template-columns: 1fr 1fr; gap: 3px; min-height: 0; }
+.ge-slide .m i { border-radius: 3px; }
+.ge-slide .m.typed { grid-template-columns: 1fr; }
+.ge-slide .m.typed i { background: rgba(255, 255, 255, 0.35); }
+.ge-slide .ft { display: flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 900; }
+.ge-slide .ft .img { margin-left: auto; width: 12px; height: 9px; border-radius: 2px; background: #fff; opacity: 0.8; }
+.ge-slide .warn { position: absolute; top: 3px; right: 3px; display: grid; place-items: center; border-radius: 50%; background: #fff; color: #dc2626; }
+.ge-thumb .grip { display: grid; width: 20px; height: 24px; cursor: grab; place-items: center; border: 0; border-radius: 6px; background: transparent; color: var(--color-muted-foreground, #6b7280); touch-action: none; }
+.ge-thumb .grip:hover { background: var(--color-primary-soft, #ede9fe); color: var(--color-primary, #6d28d9); }
+.ge-thumb .grip:focus-visible { outline: 2px solid var(--color-primary, #6d28d9); }

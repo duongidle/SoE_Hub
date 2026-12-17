@@ -2,16 +2,20 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { formatRelative } from "@soe/shared";
-import { DoorOpen, Gamepad2, History, Pencil, Play, Plus, Share2, FlaskConical } from "lucide-react";
+import { ArrowRight, FlaskConical, Gamepad2, History, MoreHorizontal, Pencil, Play, Plus, Share2 } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, buttonClass, errorMessage, ErrorText, Field, Input, Modal, PageTitle } from "@/components/ui/form";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
+import { Segmented } from "@/components/ui/segmented";
+import { Button, errorMessage, ErrorText, Field, Input, Modal, PageTitle } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, NoAccessState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError, apiList, fmtTime } from "@/lib/api";
+import { storageAddress } from "@/lib/datahub/api";
 import { useMe } from "@/lib/session";
 import { CoEditorsDialog } from "@/pages/form/co-editors";
+import "./list.css";
 import { type GameBrief, gameKeys, listGames } from "./model";
 
 const ROOM_STATUS: Record<string, string> = { lobby: "Đang chờ người chơi", intro: "Đang chơi", question: "Đang chơi", reveal: "Đang chơi", leaderboard: "Đang chơi", ended: "Đã kết thúc", cancelled: "Đã huỷ" };
@@ -26,19 +30,17 @@ interface Results {
 
 const pinText = (pin: string) => (pin.length === 6 ? `${pin.slice(0, 3)} ${pin.slice(3)}` : pin);
 
-function JoinDialog({ onClose }: { onClose: () => void }) {
+/** The PIN box on top of the menu: the first thing a player does. */
+function JoinBand() {
   const nav = useNavigate();
   const [pin, setPin] = useState("");
   const ok = /^\d{6}$/.test(pin);
   return (
-    <Modal title="Vào phòng" open onClose={onClose} maxWidth="max-w-sm">
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ok) { onClose(); void nav({ to: "/play", search: { pin } as never }); } }}>
-        <Field label="Mã PIN">
-          <Input value={pin} inputMode="numeric" autoComplete="off" maxLength={6} placeholder="000000" onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} data-testid="join-pin" autoFocus />
-        </Field>
-        <div><Button type="submit" disabled={!ok} data-testid="join-submit">Vào phòng</Button></div>
-      </form>
-    </Modal>
+    <form className="gl-join" onSubmit={(e) => { e.preventDefault(); if (ok) void nav({ to: "/play", search: { pin } as never }); }} data-testid="join-band">
+      <span className="gl-join-t"><Gamepad2 aria-hidden />SoE Play</span>
+      <input value={pin} inputMode="numeric" autoComplete="off" maxLength={6} placeholder="Mã PIN" aria-label="Mã PIN" onChange={(e) => setPin(e.target.value.replace(/\D/g, "").slice(0, 6))} data-testid="join-pin" />
+      <button type="submit" disabled={!ok} data-testid="join-submit">Vào phòng <ArrowRight size={18} aria-hidden /></button>
+    </form>
   );
 }
 
@@ -134,7 +136,19 @@ function HistoryDialog({ game, onClose }: { game: GameBrief; onClose: () => void
   );
 }
 
-function GameRow({ g, onHistory, onShare }: { g: GameBrief; onHistory: () => void; onShare: () => void }) {
+/** The cover of a card: the picture of the first question that has one, else the SoE Play gradient. */
+function Cover({ g }: { g: GameBrief }) {
+  const link = useQuery({ queryKey: ["game-image", g.cover_image], enabled: !!g.cover_image, staleTime: 4 * 60_000, retry: false, queryFn: () => api<{ url: string }>("GET", `/files/${g.cover_image}/download-url`) });
+  const src = link.data ? storageAddress(link.data.url) : null;
+  return (
+    <Link to="/gamification/$id" params={{ id: g.id }} className="gl-cover" tabIndex={-1} aria-hidden>
+      {src ? <img src={src} alt="" loading="lazy" /> : <Gamepad2 aria-hidden />}
+      <span className="gl-count">{g.question_count} câu</span>
+    </Link>
+  );
+}
+
+function GameCard({ g, onHistory, onShare }: { g: GameBrief; onHistory: () => void; onShare: () => void }) {
   const nav = useNavigate();
   const qc = useQueryClient();
   const published = g.published_version > 0;
@@ -143,63 +157,82 @@ function GameRow({ g, onHistory, onShare }: { g: GameBrief; onHistory: () => voi
     onSuccess: (r) => { void qc.invalidateQueries({ queryKey: gameKeys.list }); void nav({ to: "/gamification/rooms/$roomId/host", params: { roomId: r.state.room_id } }); },
     onError: (e) => notify.error(errorMessage(e)),
   });
+  const edit = () => void nav({ to: "/gamification/$id", params: { id: g.id } });
   return (
-    <li className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-card bg-card p-4 shadow-surface" data-testid="game-row">
-      <span aria-hidden className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-primary-soft text-primary"><Gamepad2 size={18} /></span>
-      <Link to="/gamification/$id" params={{ id: g.id }} className="min-w-0 flex-1 basis-48 rounded-lg" aria-label={`Sửa game ${g.name}`}>
-        <span className="block truncate text-base font-semibold">{g.name}</span>
-        <span className="block truncate text-xs text-muted-foreground">{g.question_count} câu · {g.role === "owner" ? "Cập nhật" : `Chủ: ${g.owner_name} · Cập nhật`} {formatRelative(g.updated_at)}</span>
-      </Link>
-      <span className="flex flex-wrap items-center gap-1.5">
-        {g.role === "editor" && <Badge tone="info">Đồng tổ chức</Badge>}
-        <Badge tone={published ? "ok" : "muted"}>{published ? "Đã phát hành" : "Bản nháp"}</Badge>
-        {published && g.has_unpublished && <Badge tone="warn">Có thay đổi chưa phát hành</Badge>}
-      </span>
-      <span className="flex flex-wrap items-center gap-1.5">
-        <Button variant="ghost" onClick={onShare} aria-label={`Chia sẻ ${g.name}`} className="!px-2" data-testid="game-share"><Share2 size={16} aria-hidden /></Button>
-        <Button variant="ghost" onClick={onHistory} aria-label={`Lịch sử ${g.name}`} className="!px-2" data-testid="game-history"><History size={16} aria-hidden /></Button>
-        <Link to="/gamification/$id" params={{ id: g.id }} className={buttonClass({ variant: "secondary" })} data-testid="game-edit"><Pencil size={14} aria-hidden /> Sửa</Link>
-        {published && <Button variant="secondary" onClick={() => open.mutate(true)} loading={open.isPending && open.variables === true} disabled={open.isPending} data-testid="game-trial"><FlaskConical size={14} aria-hidden /> Chơi thử</Button>}
-        {published && g.live_room_id ? (
-          <Button onClick={() => void nav({ to: "/gamification/rooms/$roomId/host", params: { roomId: g.live_room_id! } })} data-testid="game-live"><Play size={14} aria-hidden /> Vào phòng đang mở</Button>
-        ) : published ? (
-          <Button onClick={() => open.mutate(false)} loading={open.isPending && open.variables === false} disabled={open.isPending} data-testid="game-open"><Play size={14} aria-hidden /> Mở phòng</Button>
-        ) : null}
-      </span>
+    <li className="gl-card" data-testid="game-row">
+      <Cover g={g} />
+      <div className="flex min-w-0 flex-1 flex-col gap-2 p-3">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Badge tone={published ? "ok" : "muted"}>{published ? "Đã phát hành" : "Bản nháp"}</Badge>
+          {g.role === "editor" ? <Badge tone="info">Đồng tổ chức</Badge> : <Badge tone="primary">Của tôi</Badge>}
+          {published && g.has_unpublished && <Badge tone="warn">Có thay đổi chưa phát hành</Badge>}
+        </div>
+        <Link to="/gamification/$id" params={{ id: g.id }} className="block truncate rounded text-base font-semibold hover:text-primary" aria-label={`Sửa game ${g.name}`}>{g.name}</Link>
+        <p className="truncate text-xs text-muted-foreground">
+          {g.role === "editor" ? `Chủ: ${g.owner_name} · ` : ""}{g.last_played_at ? `Chơi gần nhất ${formatRelative(g.last_played_at)}` : "Chưa chơi"}
+        </p>
+        <div className="mt-auto flex items-center gap-1.5 pt-1 [&_button]:whitespace-nowrap">
+          {published && g.live_room_id ? (
+            <Button onClick={() => void nav({ to: "/gamification/rooms/$roomId/host", params: { roomId: g.live_room_id! } })} data-testid="game-live"><Play size={14} aria-hidden /> Vào phòng đang mở</Button>
+          ) : published ? (
+            <Button onClick={() => open.mutate(false)} loading={open.isPending && open.variables === false} disabled={open.isPending} data-testid="game-open"><Play size={14} aria-hidden /> Mở phòng</Button>
+          ) : (
+            <Button onClick={edit} data-testid="game-edit"><Pencil size={14} aria-hidden /> Sửa</Button>
+          )}
+          {published && <Button variant="secondary" onClick={() => open.mutate(true)} loading={open.isPending && open.variables === true} disabled={open.isPending} data-testid="game-trial"><FlaskConical size={14} aria-hidden /> Chơi thử</Button>}
+          <span className="flex-1" />
+          <Menu trigger={<Button variant="ghost" className="!px-2" aria-label={`Thao tác với ${g.name}`} data-testid="game-menu"><MoreHorizontal size={18} aria-hidden /></Button>}>
+            {published && <MenuItem onSelect={edit} data-testid="game-edit"><Pencil size={14} aria-hidden /> Sửa</MenuItem>}
+            <MenuItem onSelect={onHistory} data-testid="game-history"><History size={14} aria-hidden /> Lịch sử phòng</MenuItem>
+            <MenuItem onSelect={onShare} data-testid="game-share"><Share2 size={14} aria-hidden /> Chia sẻ</MenuItem>
+          </Menu>
+        </div>
+      </div>
     </li>
   );
 }
+
+type Scope = "all" | "mine" | "shared";
 
 export function GamesPage() {
   const me = useMe().data;
   const q = useQuery({ queryKey: gameKeys.list, queryFn: listGames, retry: false });
   const [creating, setCreating] = useState(false);
-  const [joining, setJoining] = useState(false);
   const [history, setHistory] = useState<GameBrief | null>(null);
   const [sharing, setSharing] = useState<GameBrief | null>(null);
+  const [scope, setScope] = useState<Scope>("all");
   const denied = q.error instanceof ApiError && q.error.status === 403;
   const items = q.data ?? [];
+  const mine = items.filter((g) => g.role === "owner");
+  const shown = scope === "mine" ? mine : scope === "shared" ? items.filter((g) => g.role === "editor") : items;
   return (
-    <div className="flex flex-col gap-4">
-      <PageTitle actions={<>
-        <Button variant="secondary" onClick={() => setJoining(true)} data-testid="join-room"><DoorOpen size={14} aria-hidden /> Vào phòng</Button>
-        {!denied && <Button onClick={() => setCreating(true)} data-testid="new-game"><Plus size={14} aria-hidden /> Tạo game</Button>}
-      </>}>Gamification</PageTitle>
+    <div className="flex flex-col gap-5">
+      <PageTitle>Gamification</PageTitle>
+      <JoinBand />
+      {!denied && (
+        <div className="flex flex-wrap items-center gap-3">
+          <Segmented label="Lọc game" value={scope} onChange={(v) => setScope(v as Scope)} testid="game-scope"
+            items={[{ value: "all", label: "Tất cả", count: items.length }, { value: "mine", label: "Của tôi", count: mine.length }, { value: "shared", label: "Được chia sẻ", count: items.length - mine.length }]} />
+          <span className="flex-1" />
+          <Button onClick={() => setCreating(true)} data-testid="new-game"><Plus size={14} aria-hidden /> Tạo game</Button>
+        </div>
+      )}
       {q.isLoading ? (
-        <div className="flex flex-col gap-3" aria-busy="true" aria-label="Đang tải danh sách game">{Array.from({ length: 3 }, (_, i) => <Skeleton key={i} className="h-[74px]" />)}</div>
+        <div className="gl-grid" aria-busy="true" aria-label="Đang tải danh sách game">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-60" />)}</div>
       ) : denied ? (
         <NoAccessState title="Chưa có quyền tạo game" hint="Cần quyền tạo form. Vẫn vào phòng bằng mã PIN được." />
       ) : q.error ? (
         <ErrorState error={q.error} title="Không tải được danh sách game" onRetry={() => void q.refetch()} />
       ) : items.length === 0 ? (
-        <EmptyState title="Chưa có game nào" hint="Tạo game đầu tiên để mở phòng." icon={Gamepad2} cta={{ label: "Tạo game", onClick: () => setCreating(true), icon: <Plus size={16} aria-hidden /> }} />
+        <EmptyState title="Chưa có game nào" icon={Gamepad2} cta={{ label: "Tạo game", onClick: () => setCreating(true), icon: <Plus size={16} aria-hidden /> }} />
+      ) : shown.length === 0 ? (
+        <EmptyState title="Không có game nào ở mục này" icon={Gamepad2} />
       ) : (
-        <ul className="flex flex-col gap-3" data-testid="game-list">
-          {items.map((g) => <GameRow key={g.id} g={g} onHistory={() => setHistory(g)} onShare={() => setSharing(g)} />)}
+        <ul className="gl-grid" data-testid="game-list">
+          {shown.map((g) => <GameCard key={g.id} g={g} onHistory={() => setHistory(g)} onShare={() => setSharing(g)} />)}
         </ul>
       )}
       {creating && <CreateDialog onClose={() => setCreating(false)} />}
-      {joining && <JoinDialog onClose={() => setJoining(false)} />}
       {history && <HistoryDialog game={history} onClose={() => setHistory(null)} />}
       {sharing && me && <CoEditorsDialog formId={sharing.id} me={me.user.id} name={sharing.name} onClose={() => setSharing(null)} onLeft={() => void 0} />}
     </div>

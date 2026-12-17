@@ -25,7 +25,7 @@ export const kindLabel = (k: GameKind) => KINDS.find((x) => x.kind === k)!.label
 /** What a game list row says (`game.game.list`). */
 export interface GameBrief {
   id: string; name: string; question_count: number; published_version: number; has_unpublished: boolean; live_room_id: string | null;
-  updated_at: string; role: "owner" | "editor"; owner_name: string;
+  updated_at: string; role: "owner" | "editor"; owner_name: string; cover_image: string | null; last_played_at: string | null;
 }
 export const gameKeys = { list: ["games"] as const, one: (id: string) => ["game", id] as const, rooms: (id: string) => ["game", id, "rooms"] as const, results: (roomId: string) => ["game-results", roomId] as const };
 export const listGames = async (): Promise<GameBrief[]> => (await apiList<GameBrief>("/game/games")).data;
@@ -184,6 +184,32 @@ export function saveBlocker(cfg: FormConfig): string | null {
     if ((qs[i]!.options ?? []).some((o) => !o.label.trim())) return `Câu ${i + 1}: có đáp án chưa có nội dung.`;
   }
   return null;
+}
+
+/** Moves the question `id` to the place of the question `overId` (drag and drop). */
+export function reorderQuestion(cfg: FormConfig, id: string, overId: string): FormConfig {
+  const blocks = [...cfg.blocks];
+  const i = blocks.findIndex((b) => b.id === id);
+  const j = blocks.findIndex((b) => b.id === overId);
+  if (i < 0 || j < 0 || i === j) return cfg;
+  const [moved] = blocks.splice(i, 1);
+  blocks.splice(j, 0, moved!);
+  return { ...cfg, blocks };
+}
+
+/** A copy of a question with new ids (the question and each option; the right answer follows its option), put right after the original. */
+export function duplicateQuestion(cfg: FormConfig, id: string): { cfg: FormConfig; copy: Question | null } {
+  const i = cfg.blocks.findIndex((b) => b.id === id);
+  const src = cfg.blocks[i];
+  if (i < 0 || !src || !isGameQuestion(src)) return { cfg, copy: null };
+  const map = new Map<string, string>();
+  const options = src.options?.map((o) => { const n = rid("o_"); map.set(o.id!, n); return { ...o, id: n }; });
+  const copy: Question = { ...src, id: rid("q"), ...(options ? { options } : {}) };
+  if (typeof src.answer === "string" && map.has(src.answer)) copy.answer = map.get(src.answer)!;
+  else if (Array.isArray(src.answer) && src.input !== "text") copy.answer = (src.answer as unknown[]).map((a) => map.get(String(a)) ?? String(a));
+  const blocks = [...cfg.blocks];
+  blocks.splice(i + 1, 0, copy);
+  return { cfg: { ...cfg, blocks }, copy };
 }
 
 /** Moves a question up or down. */
