@@ -5,17 +5,19 @@ import { makeApp, type TestApp } from "./helpers";
 describe("CSP of the API", () => {
   it("without the Google Picker the policy stays as it was: nothing of Google is opened", () => {
     const d = cspDirectives({ isProduction: false, googlePicker: false });
-    expect(d.scriptSrc).toEqual(["'self'"]);
+    expect(d.scriptSrc).toEqual(["'self'", "https://www.youtube.com"]);
     expect(d.connectSrc).toEqual(["'self'"]);
     expect(d.imgSrc).toEqual(["'self'", "data:"]);
-    expect(d.frameSrc).toBeUndefined();
+    expect(d.frameSrc).toEqual(["'self'", "https://www.youtube.com", "https://www.youtube-nocookie.com"]);
+    expect(d.mediaSrc).toEqual(["'self'", "https:", "blob:"]);
     expect(JSON.stringify(d)).not.toContain("google");
+    expect(d.connectSrc).not.toContain("https://www.youtube.com");
   });
 
   it("with the Picker configured only the hosts it needs are opened", () => {
     const d = cspDirectives({ isProduction: true, googlePicker: true });
-    expect(d.scriptSrc).toEqual(["'self'", "https://apis.google.com"]);
-    expect(d.frameSrc).toEqual(["'self'", "https://docs.google.com", "https://drive.google.com"]);
+    expect(d.scriptSrc).toEqual(["'self'", "https://apis.google.com", "https://www.youtube.com"]);
+    expect(d.frameSrc).toEqual(["'self'", "https://docs.google.com", "https://drive.google.com", "https://www.youtube.com", "https://www.youtube-nocookie.com"]);
     expect(d.connectSrc).toEqual(["'self'", "https://*.googleapis.com"]);
     expect(d.frameAncestors).toEqual(["'none'"]);
     expect(d.upgradeInsecureRequests).toEqual([]);
@@ -51,7 +53,8 @@ describe("CSP header of the running app (no Picker configured)", () => {
   it("sends the default policy", async () => {
     const r = await t.app.inject({ method: "GET", url: "/health" });
     const csp = String(r.headers["content-security-policy"]);
-    expect(csp).toContain("script-src 'self'");
+    expect(csp).toContain("script-src 'self' https://www.youtube.com");
+    expect(csp).toContain("media-src 'self' https: blob:");
     expect(csp).not.toContain("google");
   });
 });

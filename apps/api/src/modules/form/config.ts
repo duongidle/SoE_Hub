@@ -83,6 +83,8 @@ export const FormConfigSchema = z.looseObject({
   description: z.string().max(5000).default(""),
   appearance: z.looseObject({}).default({}),
   quiz: QuizSchema.optional(),
+  /** Game only: `{ theme, music: { lobby, question, podium } }` (see `gameSettingsOf`). */
+  game: z.looseObject({}).optional(),
   blocks: z.array(BlockSchema).max(500).default([]),
 });
 export type FormConfig = z.infer<typeof FormConfigSchema>;
@@ -350,6 +352,90 @@ export const GAME_DEFAULTS = { time_limit: 20, points_mode: 1000 } as const;
 export const GAME_LIMITS = { questions: 100, label: 120, option: 75, accepted: 20, options_min: 2, options_max: 6, accepted_max: 4, time_min: 5, time_max: 240, time_min_typed: 20 } as const;
 export const GAME_IMAGE_MAX_BYTES = 5 * 1024 * 1024;
 export const GAME_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"] as const;
+export const GAME_AUDIO_MAX_BYTES = 10 * 1024 * 1024;
+/** MP3, M4A, OGG: the types a browser reports for them (M4A shows as either `audio/mp4` or `audio/x-m4a`). */
+export const GAME_AUDIO_TYPES = ["audio/mpeg", "audio/mp4", "audio/x-m4a", "audio/ogg"] as const;
+/** Ready-made looks (design module14, "nhạc và theme"): the ids the screens know. The first is the default. */
+export const GAME_THEMES = ["soe", "ocean", "forest", "sunset", "night", "tet"] as const;
+export type GameTheme = (typeof GAME_THEMES)[number];
+export const GAME_MUSIC_SLOTS = ["lobby", "question", "podium"] as const;
+export type GameMusicSlot = (typeof GAME_MUSIC_SLOTS)[number];
+const AUDIO_EXT = /\.(mp3|m4a|ogg|oga|opus|aac|wav)$/i;
+
+/** One music slot: an uploaded file, a direct link to an audio file, or a YouTube video. */
+export type GameMusic = { kind: "file"; file_id: string } | { kind: "url"; url: string } | { kind: "youtube"; video_id: string; start?: number };
+export interface GameSettings {
+  theme: GameTheme;
+  music: Record<GameMusicSlot, GameMusic | null>;
+}
+
+/** The 11-character id of a YouTube video from the link forms people paste (watch, youtu.be, shorts, embed, live, music.youtube.com); null for anything else. */
+export function parseYoutubeId(raw: string): { video_id: string; start?: number } | null {
+  let u: URL;
+  try {
+    u = new URL(raw.trim());
+  } catch {
+    return null;
+  }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const host = u.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+  const ID = /^[A-Za-z0-9_-]{11}$/;
+  let id: string | null = null;
+  if (host === "youtu.be") id = u.pathname.split("/")[1] ?? null;
+  else if (host === "youtube.com" || host === "music.youtube.com" || host === "youtube-nocookie.com") {
+    const parts = u.pathname.split("/").filter(Boolean);
+    if (parts[0] === "watch") id = u.searchParams.get("v");
+    else if (["shorts", "embed", "live", "v"].includes(parts[0] ?? "")) id = parts[1] ?? null;
+  } else return null;
+  if (!id || !ID.test(id)) return null;
+  const t = u.searchParams.get("t") ?? u.searchParams.get("start");
+  const start = t && /^\d{1,5}$/.test(t) ? Number(t) : t && /^(\d+h)?(\d+m)?(\d+s)?$/.test(t) && t !== "" ? Number(/(\d+)h/.exec(t)?.[1] ?? 0) * 3600 + Number(/(\d+)m/.exec(t)?.[1] ?? 0) * 60 + Number(/(\d+)s/.exec(t)?.[1] ?? 0) : undefined;
+  return start && start > 0 && start <= 43200 ? { video_id: id, start } : { video_id: id };
+}
+
+/**
+ * One music slot of a config, checked and made canonical: a link to YouTube becomes a `youtube` slot with the video id taken out. Returns the slot
+ * (null = empty) or a message. The ONE place the rules of a music slot live (publish checks it, the room snapshot uses it).
+ */
+export function normalizeMusic(raw: unknown): { ok: true; music: GameMusic | null } | { ok: false; message: string } {
+  if (raw === undefined || raw === null) return { ok: true, music: null };
+  const m = raw as { kind?: unknown; file_id?: unknown; url?: unknown; video_id?: unknown; start?: unknown };
+  if (m.kind === "file") {
+    return typeof m.file_id === "string" && /^[0-9a-f-]{36}$/i.test(m.file_id) ? { ok: true, music: { kind: "file", file_id: m.file_id } } : { ok: false, message: "tệp nhạc không hợp lệ." };
+  }
+  if (m.kind === "youtube") {
+    if (typeof m.video_id !== "string" || !/^[A-Za-z0-9_-]{11}$/.test(m.video_id)) return { ok: false, message: "link YouTube không hợp lệ." };
+    const start = typeof m.start === "number" && Number.isInteger(m.start) && m.start > 0 && m.start <= 43200 ? m.start : undefined;
+    return { ok: true, music: start ? { kind: "youtube", video_id: m.video_id, start } : { kind: "youtube", video_id: m.video_id } };
+  }
+  if (m.kind === "url") {
+    if (typeof m.url !== "string" || m.url.length > 1000) return { ok: false, message: "link nhạc không hợp lệ." };
+    const yt = parseYoutubeId(m.url);
+    if (yt) return { ok: true, music: { kind: "youtube", ...yt } };
+    let u: URL;
+    try {
+      u = new URL(m.url.trim());
+    } catch {
+      return { ok: false, message: "link nhạc không hợp lệ." };
+    }
+    if (u.protocol !== "https:") return { ok: false, message: "link nhạc phải bắt đầu bằng https." };
+    if (!AUDIO_EXT.test(u.pathname)) return { ok: false, message: "link nhạc phải là tệp MP3, M4A, OGG hoặc link YouTube." };
+    return { ok: true, music: { kind: "url", url: u.toString() } };
+  }
+  return { ok: false, message: "nguồn nhạc không hợp lệ." };
+}
+
+/** The theme and the music of a game config, canonical (an unknown theme or a bad slot reads as the default or empty; `checkGame` reports them at publish). */
+export function gameSettingsOf(cfg: FormConfig): GameSettings {
+  const g = (cfg as { game?: { theme?: unknown; music?: Record<string, unknown> } }).game;
+  const theme = (GAME_THEMES as readonly string[]).includes(g?.theme as string) ? (g!.theme as GameTheme) : "soe";
+  const music = { lobby: null, question: null, podium: null } as GameSettings["music"];
+  for (const s of GAME_MUSIC_SLOTS) {
+    const n = normalizeMusic(g?.music?.[s]);
+    music[s] = n.ok ? n.music : null;
+  }
+  return { theme, music };
+}
 
 export interface GameIssue {
   code: string;
@@ -419,6 +505,13 @@ export function checkGame(cfg: FormConfig): GameIssue[] {
       if (q.input === "single_select" && (Array.isArray(q.answer) || !known)) bad("game_answer", "chọn một đáp án đúng trong các đáp án của câu.");
       else if (q.input === "multi_select" && !known) bad("game_answer", "chọn ít nhất một đáp án đúng trong các đáp án của câu.");
     } else if (points !== 0) bad("game_points", "câu có điểm phải có đáp án đúng. Câu bình chọn dùng mức 0 điểm.");
+  }
+  const g = (cfg as { game?: { theme?: unknown; music?: Record<string, unknown> } }).game;
+  if (g?.theme !== undefined && !(GAME_THEMES as readonly string[]).includes(g.theme as string)) add("game_theme", "Giao diện game không có trong danh sách.");
+  const slotName: Record<GameMusicSlot, string> = { lobby: "Sảnh chờ", question: "Lúc trả lời câu hỏi", podium: "Bục vinh danh" };
+  for (const s of GAME_MUSIC_SLOTS) {
+    const n = normalizeMusic(g?.music?.[s]);
+    if (!n.ok) add("game_music", `Nhạc "${slotName[s]}": ${n.message}`);
   }
   return issues;
 }

@@ -4,6 +4,7 @@ import { AppError } from "@soe/shared";
 import type { Executor } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
+import { GAME_MUSIC_SLOTS } from "../form/config";
 import { Id } from "../form/shared";
 import { assertFileDownload } from "../system/file-gate";
 import type { Config } from "../../config";
@@ -217,6 +218,45 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
         await assertFileDownload(ctx, q.image);
         const d = await storage.createDownloadUrl({ key: f.storage_key, filename: f.filename, contentType: f.content_type, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
         return { url: d.url, expires_at: d.expiresAt.toISOString() };
+      },
+    }),
+
+    defineQuery({
+      name: "game.room.audio",
+      summary: "Nhạc nền của phòng (chụp lúc mở phòng): ba ô Sảnh chờ, Lúc trả lời câu hỏi, Bục vinh danh. Tệp có link tải có hạn, link nhạc và YouTube trả nguyên. Chỉ host.",
+      description: "Màn host gọi lệnh này khi vào phòng và gọi lại khi link tệp sắp hết hạn hay phát lỗi. Ô trống là null. Không ghi nhật ký mỗi lần.",
+      ...HOST,
+      audit: "none",
+      aiAllowed: false,
+      input: RoomId,
+      output: z.object({ theme: z.string(), slots: z.record(z.string(), z.unknown()), expires_at: z.string().nullable() }),
+      http: { method: "GET", path: "/game/rooms/:room_id/audio" },
+      handler: async (ctx, i) => {
+        const room = await loadRoom(ctx.db, sql`id = ${i.room_id}::uuid`);
+        if (!room || !(await isRoomHost(ctx.db, room, ctx.actor.userId))) throw new AppError("not_found", "Không tìm thấy phòng.");
+        const slots: Record<string, unknown> = {};
+        let expires: Date | null = null;
+        for (const s of GAME_MUSIC_SLOTS) {
+          const m = room.settings.music[s];
+          if (!m) {
+            slots[s] = null;
+            continue;
+          }
+          if (m.kind !== "file") {
+            slots[s] = m;
+            continue;
+          }
+          const f = (await ctx.db.execute(sql`/*scope:system*/ SELECT storage_key, filename, content_type FROM files WHERE id = ${m.file_id}::uuid AND status = 'ready' AND deleted_at IS NULL`)).rows[0] as { storage_key: string; filename: string; content_type: string } | undefined;
+          if (!f) {
+            slots[s] = null;
+            continue;
+          }
+          await assertFileDownload(ctx, m.file_id);
+          const d = await storage.createDownloadUrl({ key: f.storage_key, filename: f.filename, contentType: f.content_type, ttlSeconds: cfg.DOWNLOAD_URL_TTL_SECONDS });
+          slots[s] = { kind: "file", url: d.url };
+          if (!expires || d.expiresAt < expires) expires = d.expiresAt;
+        }
+        return { theme: room.settings.theme, slots, expires_at: expires ? expires.toISOString() : null };
       },
     }),
   ];

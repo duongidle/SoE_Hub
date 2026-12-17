@@ -30,6 +30,10 @@ export const gameRooms = pgTable(
     questions: jsonb("questions")
       .notNull()
       .default(sql`'[]'::jsonb`),
+    /** Theme and music of the game at the time the room opened: `{ theme, music: { lobby, question, podium } }`, a copy like `questions`. */
+    settings: jsonb("settings")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     lockJoin: boolean("lock_join").notNull().default(false),
     /** A trial room (design module14 8a): only the owner and the co-organisers get in; it is deleted when it ends. */
     trial: boolean("trial").notNull().default(false),

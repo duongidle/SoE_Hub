@@ -1,0 +1,1 @@
+ALTER TABLE "game_rooms" ADD COLUMN "settings" jsonb DEFAULT '{}'::jsonb NOT NULL;

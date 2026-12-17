@@ -18618,6 +18618,11 @@
                         },
                         "additionalProperties": {}
                       },
+                      "game": {
+                        "type": "object",
+                        "properties": {},
+                        "additionalProperties": {}
+                      },
                       "blocks": {
                         "default": [],
                         "maxItems": 500,
@@ -27335,6 +27340,9 @@
                               "string",
                               "null"
                             ]
+                          },
+                          "theme": {
+                            "type": "string"
                           }
                         },
                         "required": [
@@ -27348,7 +27356,8 @@
                           "role",
                           "owner_name",
                           "cover_image",
-                          "last_played_at"
+                          "last_played_at",
+                          "theme"
                         ],
                         "additionalProperties": false
                       }
@@ -30254,6 +30263,144 @@
                       },
                       "required": [
                         "url",
+                        "expires_at"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/game/rooms/{room_id}/audio": {
+      "get": {
+        "operationId": "game.room.audio",
+        "summary": "Nhạc nền của phòng (chụp lúc mở phòng): ba ô Sảnh chờ, Lúc trả lời câu hỏi, Bục vinh danh. Tệp có link tải có hạn, link nhạc và YouTube trả nguyên. Chỉ host.",
+        "description": "Màn host gọi lệnh này khi vào phòng và gọi lại khi link tệp sắp hết hạn hay phát lỗi. Ô trống là null. Không ghi nhật ký mỗi lần.",
+        "tags": [
+          "game"
+        ],
+        "x-command-name": "game.room.audio",
+        "x-ai-allowed": false,
+        "x-permission": "form:form:create",
+        "parameters": [
+          {
+            "name": "room_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "theme": {
+                          "type": "string"
+                        },
+                        "slots": {
+                          "type": "object",
+                          "propertyNames": {
+                            "type": "string"
+                          },
+                          "additionalProperties": {}
+                        },
+                        "expires_at": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "theme",
+                        "slots",
                         "expires_at"
                       ],
                       "additionalProperties": false

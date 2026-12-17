@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Executor } from "@soe/db";
-import type { GameKind } from "../form/config";
+import { GAME_THEMES, type GameKind, type GameSettings, type GameTheme } from "../form/config";
 import { GAME_CHANNEL } from "../../http/sse";
 
 /** Postgres channel of the live game signals (design module14 6). Not the outbox: nothing here waits for the dispatcher. */
@@ -45,6 +45,7 @@ export interface RoomRow {
   answersOpenAt: Date | null;
   deadline: Date | null;
   questions: SnapQuestion[];
+  settings: GameSettings;
   lockJoin: boolean;
   trial: boolean;
   seq: number;
@@ -56,6 +57,13 @@ export interface RoomRow {
 
 type Raw = Record<string, unknown>;
 const toDate = (v: unknown): Date | null => (v === null || v === undefined ? null : v instanceof Date ? v : new Date(String(v)));
+
+/** The settings column of a room (empty `{}` for a room opened before music and themes: default look, no music). */
+function settingsFromDb(v: unknown): GameSettings {
+  const s = (v ?? {}) as Partial<GameSettings>;
+  const music = { lobby: null, question: null, podium: null, ...(s.music ?? {}) } as GameSettings["music"];
+  return { theme: (GAME_THEMES as readonly string[]).includes(s.theme as string) ? (s.theme as GameTheme) : "soe", music };
+}
 
 export function roomFromDb(r: Raw): RoomRow {
   return {
@@ -69,6 +77,7 @@ export function roomFromDb(r: Raw): RoomRow {
     answersOpenAt: toDate(r.answers_open_at),
     deadline: toDate(r.deadline),
     questions: (r.questions ?? []) as SnapQuestion[],
+    settings: settingsFromDb(r.settings),
     lockJoin: !!r.lock_join,
     trial: !!r.trial,
     seq: r.seq as number,
@@ -171,6 +180,8 @@ export interface PublicState {
   /** The question is over by the clock but the host has not revealed yet. */
   time_up: boolean;
   trial: boolean;
+  /** The look of the screens (the phone changes its colours by it). */
+  theme: GameTheme;
   lock_join: boolean;
   server_now: string;
   question_index: number;
@@ -209,6 +220,7 @@ export async function publicState(db: Executor, room: RoomRow, nowMs = Date.now(
     status,
     time_up: timeUp,
     trial: room.trial,
+    theme: room.settings.theme,
     lock_join: room.lockJoin,
     server_now: new Date(nowMs).toISOString(),
     question_index: idx,

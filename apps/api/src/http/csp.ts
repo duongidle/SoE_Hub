@@ -28,11 +28,14 @@ export function cspDirectives(opts: { isProduction: boolean; googlePicker: boole
   const store = opts.storageOrigins ?? [];
   return {
     defaultSrc: ["'self'"],
-    scriptSrc: picker ? ["'self'", "https://apis.google.com"] : ["'self'"],
+    // YouTube: the IFrame Player API of the game host screen (background music): its script and the hidden player frame. Nothing else of YouTube.
+    scriptSrc: ["'self'", ...(picker ? ["https://apis.google.com"] : []), "https://www.youtube.com"],
     styleSrc: ["'self'", "'unsafe-inline'"],
     imgSrc: ["'self'", "data:", ...(picker ? ["https://*.googleusercontent.com", "https://ssl.gstatic.com"] : []), ...store],
     connectSrc: picker ? ["'self'", "https://*.googleapis.com"] : ["'self'"],
-    ...(picker ? { frameSrc: ["'self'", "https://docs.google.com", "https://drive.google.com"] } : {}),
+    frameSrc: ["'self'", ...(picker ? ["https://docs.google.com", "https://drive.google.com"] : []), "https://www.youtube.com", "https://www.youtube-nocookie.com"],
+    // Game background music: an audio file by link (any https host the host pastes) or from the file store; never a script or a frame.
+    mediaSrc: ["'self'", "https:", "blob:"],
     frameAncestors: ["'none'"],
     baseUri: ["'none'"],
     objectSrc: ["'none'"],

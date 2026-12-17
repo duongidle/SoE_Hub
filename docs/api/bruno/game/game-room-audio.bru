@@ -1,0 +1,20 @@
+meta {
+  name: game.room.audio
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/api/v1/game/rooms/{{roomId}}/audio
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Nhạc nền và giao diện của phòng (chụp lúc mở phòng). Chỉ host.
+  Quyền: `form:form:create`.
+}

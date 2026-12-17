@@ -5,7 +5,7 @@ import { AppError } from "@soe/shared";
 import { newId } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
-import { GAME_DEFAULTS, emptyConfig, gameKindOf, gameQuestions, type Question } from "../form/config";
+import { GAME_DEFAULTS, emptyConfig, gameKindOf, gameQuestions, gameSettingsOf, type Question } from "../form/config";
 import { createFormIn } from "../form/ops";
 import { canEditForm } from "../form/editors";
 import { Id, loadFormRow, versionConfig } from "../form/shared";
@@ -136,7 +136,7 @@ export const roomOperations = [
     aiAllowed: true,
     list: true,
     input: z.object({}),
-    output: z.object({ id: Id, name: z.string(), question_count: z.number().int(), published_version: z.number().int(), has_unpublished: z.boolean(), live_room_id: Id.nullable(), updated_at: z.string(), role: z.enum(["owner", "editor"]), owner_name: z.string(), cover_image: Id.nullable(), last_played_at: z.string().nullable() }),
+    output: z.object({ id: Id, name: z.string(), question_count: z.number().int(), published_version: z.number().int(), has_unpublished: z.boolean(), live_room_id: Id.nullable(), updated_at: z.string(), role: z.enum(["owner", "editor"]), owner_name: z.string(), cover_image: Id.nullable(), last_played_at: z.string().nullable(), theme: z.string() }),
     http: { method: "GET", path: "/game/games" },
     handler: async (ctx) => {
       const r = await ctx.db.execute(sql`/*scope:system*/ SELECT f.id, f.name, f.published_version, f.updated_at, f.draft, f.owner_id, (SELECT u.full_name FROM users u WHERE u.id = f.owner_id) AS owner_name,
@@ -161,6 +161,7 @@ export const roomOperations = [
           owner_name: (x.owner_name as string | null) ?? "",
           cover_image: cover ?? null,
           last_played_at: played ? (played instanceof Date ? played.toISOString() : String(played)) : null,
+          theme: gameSettingsOf(x.draft as Parameters<typeof gameSettingsOf>[0]).theme,
         };
       });
       return { items, nextCursor: null, total: items.length };
@@ -196,9 +197,10 @@ export const roomOperations = [
       const live = (await ctx.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM game_rooms WHERE host_id = ${ctx.actor.userId}::uuid AND status NOT IN ('ended', 'cancelled')`)).rows[0] as { n: number };
       if (live.n >= LIVE_ROOMS_PER_HOST) throw new AppError("conflict", `Đang có ${LIVE_ROOMS_PER_HOST} phòng chưa kết thúc. Kết thúc bớt phòng cũ trước khi mở phòng mới.`, { reason: "too_many_rooms" });
       const questions = gameQuestions(cfg).map(snapshot);
+      const settings = gameSettingsOf(cfg);
       for (let n = 0; n < 20; n++) {
-        const r = await ctx.db.execute(sql`/*scope:system*/ INSERT INTO game_rooms (id, form_id, form_version, host_id, pin, questions, trial)
-          VALUES (${newId()}::uuid, ${f.id}::uuid, ${f.publishedVersion}::int, ${ctx.actor.userId}::uuid, ${pinOf()}, ${JSON.stringify(questions)}::jsonb, ${!!i.trial})
+        const r = await ctx.db.execute(sql`/*scope:system*/ INSERT INTO game_rooms (id, form_id, form_version, host_id, pin, questions, settings, trial)
+          VALUES (${newId()}::uuid, ${f.id}::uuid, ${f.publishedVersion}::int, ${ctx.actor.userId}::uuid, ${pinOf()}, ${JSON.stringify(questions)}::jsonb, ${JSON.stringify(settings)}::jsonb, ${!!i.trial})
           ON CONFLICT DO NOTHING RETURNING *`);
         if (!r.rows[0]) continue;
         const room = roomFromDb(r.rows[0] as Raw);
