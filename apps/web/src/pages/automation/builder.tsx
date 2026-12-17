@@ -19,7 +19,9 @@ import { cn } from "@/lib/utils";
 import { AU, auKeys, checkPublish, getAutomation, publish, saveDraft, setStatus, testDraft, useCatalog, type AutoDetail, type PublishResult, type TestResult } from "./api";
 import { FlowCanvas, type CanvasApi, type FocusRequest, type RunMark } from "./canvas";
 import { describeNode, stepName, useLookups } from "./describe";
-import { changeType, cloneNode, flowWithTrigger, hasBranches, insertAt, newNodeId, patchNode, removeNode, slotsOf, stepNumbers, triggerOf } from "./model";
+import { allSlots, changeType, cloneNode, defOf, flowWithTrigger, hasBranches, insertAt, moveNode, newNodeId, patchNode, removeNode, slotId, slotsOf, stepNumbers, subtreeOf, triggerOf, validSlots, type Slot, type SlotState } from "./model";
+import { beginPick, type DragItem } from "./drag";
+import { StepTray } from "./tray";
 import { NodePanel, type SampleCard } from "./node-panel";
 import { SettingsTab } from "./settings-tab";
 import { sampleText, subjectOf, trialOf, valueAt } from "./trial";
@@ -108,6 +110,9 @@ function Builder({ detail }: { detail: AutoDetail }) {
   const [published, setPublished] = useState<PublishResult | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [jump, setJump] = useState<FocusRequest | null>(null);
+  const [trayOpen, setTrayOpen] = useState(false);
+  /** The last move by hand: the flow before it and a fingerprint of the flow after it (Ctrl+Z only undoes it while nothing else changed). */
+  const lastMove = useRef<{ before: Flow; after: string } | null>(null);
   useReportSave("automation-draft", saveState, { prefix: "Đã lưu" });
   useEffect(() => { if (tabState.step) setTab({ step: "" }); /* the step of the address was read once */ }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -227,6 +232,41 @@ function Builder({ detail }: { detail: AutoDetail }) {
     setSelected(copy.id);
   };
 
+  const nameOf = (nid: string) => { const n = flow.nodes.find((x) => x.id === nid); return n ? stepName(n, catalog, lk) : nid; };
+  const undoRef = useRef<() => boolean>(() => false);
+  const undoMove = (): boolean => {
+    const m = lastMove.current;
+    if (!m || stable(flow) !== m.after) return false;
+    lastMove.current = null;
+    edit(() => m.before);
+    return true;
+  };
+  const moveTo = (nid: string, slot: Slot) => {
+    const r = moveNode(flow, catalog, nid, slot, nameOf);
+    if (!r.ok) { notify.error(r.reason); return; }
+    lastMove.current = { before: flow, after: stable(r.flow) };
+    edit(() => r.flow);
+    setSelected(nid);
+    notify.ok(`Đã chuyển ${nameOf(nid)}`, { label: "Hoàn tác", onClick: () => { if (!undoRef.current()) notify.info("Luồng đã đổi sau đó nên chưa hoàn tác được."); } });
+  };
+  const carry = (nid: string): DragItem | null => {
+    const n = flow.nodes.find((x) => x.id === nid);
+    if (!n) return null;
+    return { kind: "move", id: nid, title: nameOf(nid), type: n.type, group: defOf(catalog, n.type)?.group ?? "logic", dim: slotsOf(catalog, n.type).length > 1 ? subtreeOf(flow, nid) : new Set([nid]) };
+  };
+  useEffect(() => { undoRef.current = undoMove; });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.shiftKey || e.key.toLowerCase() !== "z") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName) || t.closest(".cm-editor"))) return;
+      if (undoRef.current()) e.preventDefault();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const traySlots = (): SlotState[] => allSlots(flow, catalog).map((s) => ({ ...s, id: slotId(s), ok: true }));
+
   const canvasApi: CanvasApi = {
     catalog, flow, selected, issues, marks, trial: trial.nodes, walked: trial.walked, readOnly, canPaste: !!clip,
     describe: (nid) => { const n = flow.nodes.find((x) => x.id === nid); return n ? describeNode(n, flow, lk) : []; },
@@ -236,6 +276,11 @@ function Builder({ detail }: { detail: AutoDetail }) {
     onAdd: (parent, slot) => { setSelected(null); setPicker({ kind: "insert", parent, slot }); },
     onChange: (nid) => { setSelected(null); setPicker({ kind: "change", id: nid }); },
     onDuplicate, onPaste, onRemove,
+    slotsFor: (nid) => validSlots(flow, catalog, nid, nameOf),
+    onMoveTo: moveTo,
+    onPickMove: (nid) => { const item = carry(nid); if (!item) return; setSelected(null); setPicker(null); beginPick(item, validSlots(flow, catalog, nid, nameOf), (s) => moveTo(nid, s)); },
+    trayOpen,
+    onToggleTray: readOnly ? undefined : () => setTrayOpen((v) => !v),
   };
 
   // ---- run, publish, status -------------------------------------------------------------------------------------------------------------
@@ -369,14 +414,15 @@ function Builder({ detail }: { detail: AutoDetail }) {
       {!canEdit && <p className="mx-4 mt-3 rounded-[10px] bg-muted px-3 py-2 text-xs text-muted-foreground sm:mx-6" data-testid="readonly-note">{detail.kind === "tree" ? "Chỉ Admin hoặc chủ cây sửa được." : "Chỉ người tạo sửa được."}</p>}
       {tab === "flow" && (
         <div className="flex min-h-0 flex-1">
+          {trig && trayOpen && !readOnly && <StepTray catalog={catalog} slots={traySlots} onDrop={(type, s) => insert(s.parent, s.slot, type as NodeType)} onClose={() => setTrayOpen(false)} />}
           <div className="flex min-h-[420px] min-w-0 flex-1 flex-col">
           <div className="relative min-h-0 flex-1 overflow-hidden bg-workspace">
             {trig ? (
               <>
-                <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} focus={jump} fitKey={`${sidePanel}-${!!result}`} inset={STORY_W + 32} /></div>
-                <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} trialing={!!result} onSeeRuns={() => setTab({ tab: "runs", status: "failed" })} />
+                <div className={cn("h-full", result && "pt-14")}><FlowCanvas api={canvasApi} focus={jump} fitKey={`${sidePanel}-${!!result}-${trayOpen}`} inset={trayOpen ? 0 : STORY_W + 32} /></div>
+                {!trayOpen && <StoryCard flow={flow} catalog={catalog} lk={lk} failStreak={detail.fail_streak} trialing={!!result} onSeeRuns={() => setTab({ tab: "runs", status: "failed" })} />}
                 {result && (
-                  <div className="absolute left-[292px] right-4 top-4 z-10 flex min-h-10 flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-4 py-1.5 text-sm shadow-surface" data-testid="test-banner" role="status">
+                  <div className={cn("absolute right-4 top-4 z-10 flex min-h-10 flex-wrap items-center gap-3 rounded-[12px] border border-primary-border bg-card px-4 py-1.5 text-sm shadow-surface", trayOpen ? "left-4" : "left-[292px]")} data-testid="test-banner" role="status">
                     <span className="min-w-0 truncate">Chạy thử với <b className="font-medium">{sampleSubject ?? "dữ liệu mẫu"}</b>, không lưu dữ liệu</span>
                     <span className={cn("shrink-0 font-medium", result.status === "failed" ? "text-bad" : "text-ok")} data-testid="test-result-text">{testText}</span>
                     {result.reason && !failedNode && <span className="min-w-0 truncate text-xs text-muted-foreground" title={result.reason}>{result.reason}</span>}

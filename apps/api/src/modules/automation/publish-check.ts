@@ -1,8 +1,8 @@
 import { z } from "zod";
-import { AUTOMATION_MAX_NODES, findVariables, FlowSchema, isTriggerType, type Flow, type FlowNode } from "@soe/shared";
+import { AUTOMATION_MAX_NODES, configReferences, FlowSchema, isTriggerType, type Flow, type FlowNode } from "@soe/shared";
 import type { Operation } from "../../core/types";
 import { checkFormula, formulaNodeIds } from "./expressions";
-import { nodeDef, NO_VARIABLE_KEYS, viIssue } from "./node-catalog";
+import { nodeDef, viIssue } from "./node-catalog";
 import { isOperationAllowedForAutomation } from "./policy";
 
 /** One problem of a flow. `node_id` is null for a problem of the whole flow; `path` points into the node config (`values.c_ab12`). */
@@ -34,22 +34,8 @@ export function parseFlowStructure(raw: unknown): { ok: true; flow: Flow } | { o
   return { ok: false, issues: p.error.issues.map((i) => issue(null, "invalid_flow", viIssue(i), i.path.join("."))) };
 }
 
-/** Every variable and formula reference written in a config: [node id, where]. Code and samples are not scanned. */
-function referencesOf(value: unknown, path: string[] = [], out: { nodeId: string; path: string; formulaError?: string }[] = []): typeof out {
-  if (typeof value === "string") {
-    for (const r of findVariables(value)) out.push({ nodeId: r.nodeId, path: path.join(".") });
-  } else if (Array.isArray(value)) value.forEach((x, i) => referencesOf(x, [...path, String(i)], out));
-  else if (value && typeof value === "object") {
-    const o = value as Record<string, unknown>;
-    if (o.mode === "formula" && typeof o.formula === "string") {
-      const bad = checkFormula(o.formula);
-      if (bad) out.push({ nodeId: "", path: [...path, "formula"].join("."), formulaError: bad });
-      for (const id of formulaNodeIds(o.formula)) out.push({ nodeId: id, path: [...path, "formula"].join(".") });
-    }
-    for (const [k, v] of Object.entries(o)) if (!NO_VARIABLE_KEYS.has(k) && !(k === "formula" && o.mode === "formula")) referencesOf(v, [...path, k], out);
-  }
-  return out;
-}
+/** Every variable and formula reference written in a config: [node id, where]. Code and samples are not scanned. The walker is shared with the builder. */
+const referencesOf = (config: unknown) => configReferences(config, (source) => ({ ids: formulaNodeIds(source), error: checkFormula(source) }));
 
 /**
  * Checks a flow before it can be published (design module13 8.6): exactly one trigger; a tree without loops or orphan nodes; every required cell filled;

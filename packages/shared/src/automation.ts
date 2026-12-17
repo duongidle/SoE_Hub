@@ -121,3 +121,32 @@ export function findVariables(text: string): VariableRef[] {
   for (let m = re.exec(text); m; m = re.exec(text)) out.push({ raw: m[0], nodeId: m[1]!, path: m[2]!, start: m.index, end: m.index + m[0].length });
   return out;
 }
+
+/** Keys whose text is not scanned for variables (code, samples): a `{a.b}` there is just text. */
+export const NO_VARIABLE_KEYS: ReadonlySet<string> = new Set(["code", "sample", "response_sample", "output_sample"]);
+
+export interface ConfigReference {
+  nodeId: string;
+  /** Where in the config (`values.c_ab12`). */
+  path: string;
+  formulaError?: string;
+}
+/**
+ * Every variable and formula reference written in a config: the one walker used by the publish check (server) and by the builder (which steps may move where).
+ * `formula` reads a formula text and returns the node ids it refers to, or an error text; it is injected because the formula compiler is not part of this package.
+ */
+export function configReferences(value: unknown, formula: (source: string) => { ids: string[]; error?: string | null }, path: string[] = [], out: ConfigReference[] = []): ConfigReference[] {
+  if (typeof value === "string") {
+    for (const r of findVariables(value)) out.push({ nodeId: r.nodeId, path: path.join(".") });
+  } else if (Array.isArray(value)) value.forEach((x, i) => configReferences(x, formula, [...path, String(i)], out));
+  else if (value && typeof value === "object") {
+    const o = value as Record<string, unknown>;
+    if (o.mode === "formula" && typeof o.formula === "string") {
+      const f = formula(o.formula);
+      if (f.error) out.push({ nodeId: "", path: [...path, "formula"].join("."), formulaError: f.error });
+      for (const id of f.ids) out.push({ nodeId: id, path: [...path, "formula"].join(".") });
+    }
+    for (const [k, v] of Object.entries(o)) if (!NO_VARIABLE_KEYS.has(k) && !(k === "formula" && o.mode === "formula")) configReferences(v, formula, [...path, k], out);
+  }
+  return out;
+}

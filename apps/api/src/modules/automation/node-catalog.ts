@@ -436,5 +436,4 @@ export const nodeDef = (type: string): NodeTypeDef | undefined => defs.get(type 
 export const allNodeDefs = (): NodeTypeDef[] => NODE_TYPES.map((t) => defs.get(t)!);
 export { isTriggerType };
 
-/** Keys whose text is not scanned for variables (code, samples): a `{a.b}` there is just text. */
-export const NO_VARIABLE_KEYS: ReadonlySet<string> = new Set(["code", "sample", "response_sample", "output_sample"]);
+export { NO_VARIABLE_KEYS } from "@soe/shared";

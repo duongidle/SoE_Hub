@@ -6,6 +6,7 @@ export { NOT_FOUND, type EvalContext, type GroupPlan, type RowInfo, type FnDef }
 export { inferType } from "./infer";
 export { collectDeps, validateCalls, findGroupable, type FormulaDeps, type GroupableCall, type GroupAgg, type Issue } from "./analyze";
 export { toStoredFormula, toDisplayFormula, parseStored, type RefTarget, type StoreResult } from "./refs";
+export { compileFormula, formulaNodeIds, type CompiledFormula, type CompileResult, type FormulaRef } from "./step-refs";
 export { FUNCTION_CATALOG, type FunctionInfo } from "./catalog";
 export { ALL_FUNCTIONS, getFunction, formatText } from "./functions";
 export { buildMatcher, isPlainEquality, equalityKey } from "./criteria";

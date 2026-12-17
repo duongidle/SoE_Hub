@@ -1,5 +1,6 @@
+import { formulaNodeIds } from "@soe/formula";
 import type { EdgeHandle, Flow, FlowEdge, FlowNode, NodeType } from "@soe/shared";
-import { isTriggerType } from "@soe/shared";
+import { configReferences, isTriggerType } from "@soe/shared";
 import type { Catalog, CatalogNode, FlowIssue } from "./api";
 
 /** The pure part of the builder: the flow is a tree (one trigger, a node has one next step or one per branch). Every edit returns a new flow. */
@@ -132,6 +133,91 @@ export const cloneNode = (flow: Flow, id: string): FlowNode | null => {
   const n = flow.nodes.find((x) => x.id === id);
   return n ? { ...n, id: newNodeId(flow), config: structuredClone(n.config), ...(n.on_error ? { on_error: { ...n.on_error } } : {}) } : null;
 };
+
+// ---- moving a step by hand: the tree changes, the picture is laid out again ----------------------------------------------------------------
+
+/** A place a step can hang: under `parent`, on its branch `slot` (the key of the branch, "" for the single one). `id` is the id of the link drawn there. */
+export interface Slot {
+  parent: string;
+  slot: string;
+}
+export const slotId = (s: Slot): string => `${s.parent}:${s.slot}`;
+export type MoveResult = { ok: true; flow: Flow } | { ok: false; reason: string };
+export interface SlotState extends Slot {
+  id: string;
+  ok: boolean;
+  /** Why the step cannot go here (shown as a tooltip). */
+  reason?: string;
+}
+
+/** Variable and formula references of a step config: the same walker as the publish check on the server. */
+const refsOf = (n: FlowNode) => configReferences(n.config, (source) => ({ ids: formulaNodeIds(source) })).filter((r) => r.nodeId && r.nodeId !== n.id);
+
+/** The first sentence that says a move would cut a reference that works now ("A uses the data of B, so B must stay above A"); null when none is cut. */
+function brokenReference(before: Flow, after: Flow, name: (id: string) => string): string | null {
+  const byId = nodeMap(after);
+  for (const n of after.nodes) {
+    for (const r of refsOf(n)) {
+      if (!byId.has(r.nodeId)) continue;
+      if (ancestorsOf(before, n.id).includes(r.nodeId) && !ancestorsOf(after, n.id).includes(r.nodeId)) return `"${name(n.id)}" dùng dữ liệu của "${name(r.nodeId)}", nên bước đó phải đứng trước.`;
+    }
+  }
+  return null;
+}
+
+/**
+ * Moves a step to another slot. A plain step goes alone (the step under it takes its place); a step with branches (condition, loop) goes with everything under it.
+ * What hung on the target slot moves under the moved step (a plain step: its next; a step with branches: its last free branch). The trigger never moves.
+ * Refuses a slot inside the moved branches, a place that is where the step already is, and a place that would put a step above one whose data it uses.
+ */
+export function moveNode(flow: Flow, cat: Catalog | undefined, id: string, to: Slot, name: (id: string) => string = (x) => x): MoveResult {
+  const byId = nodeMap(flow);
+  const node = byId.get(id);
+  const target = byId.get(to.parent);
+  if (!node || !target) return { ok: false, reason: "Không tìm thấy bước." };
+  if (isTriggerType(node.type)) return { ok: false, reason: "Bước khởi chạy luôn ở đầu luồng." };
+  if (!slotsOf(cat, target.type).includes(to.slot)) return { ok: false, reason: "Bước này không có nhánh đó." };
+  const slots = slotsOf(cat, node.type);
+  const branching = slots.length > 1;
+  const up = parentOf(flow, id);
+  if (!up) return { ok: false, reason: "Bước này chưa nối vào luồng." };
+  if (branching && subtreeOf(flow, id).has(to.parent)) return { ok: false, reason: "Không thả được vào các nhánh của chính bước này." };
+  if (to.parent === id || (to.parent === up.parent && to.slot === up.slot)) return { ok: false, reason: "Bước đang ở đúng chỗ này." };
+
+  const own = kidsOf(flow).get(id);
+  let edges = flow.edges.filter((e) => e.target !== id && (branching || e.source !== id));
+  if (!branching) {
+    const next = own?.size === 1 ? [...own.values()][0]! : null;
+    if (next) edges = setEdge(edges, up.parent, up.slot, next);
+  }
+  const old = kidsOf({ nodes: flow.nodes, edges }).get(to.parent)?.get(to.slot) ?? null;
+  edges = setEdge(edges, to.parent, to.slot, id);
+  if (old) {
+    const taken = kidsOf({ nodes: flow.nodes, edges }).get(id);
+    const free = branching ? [...slots].reverse().find((s) => !taken?.has(s)) : slots[0];
+    if (free === undefined) return { ok: false, reason: "Bước này đã đủ nhánh, không còn chỗ nối bước phía sau." };
+    edges = setEdge(edges, id, free, old);
+  }
+  const next: Flow = { nodes: flow.nodes, edges };
+  const broken = brokenReference(flow, next, name);
+  return broken ? { ok: false, reason: broken } : { ok: true, flow: next };
+}
+
+/** Every place a step can hang in the flow: one per branch of every step (the links drawn on the canvas). */
+export const allSlots = (flow: Flow, cat: Catalog | undefined): Slot[] => flow.nodes.flatMap((n) => slotsOf(cat, n.type).map((slot) => ({ parent: n.id, slot })));
+
+/** Every slot of the flow with whether the step can be dropped there (and why not): what the canvas lights up while a step is dragged. */
+export function validSlots(flow: Flow, cat: Catalog | undefined, id: string, name?: (id: string) => string): SlotState[] {
+  return allSlots(flow, cat).map((s) => {
+    const r = moveNode(flow, cat, id, s, name);
+    return { ...s, id: slotId(s), ok: r.ok, ...(r.ok ? {} : { reason: r.reason }) };
+  });
+}
+
+/** A new step from the tray dropped on a slot: the same insert as the "+" button. */
+export function insertFromPalette(flow: Flow, cat: Catalog | undefined, type: NodeType, to: Slot, id: string = newNodeId(flow)): { flow: Flow; id: string } {
+  return { flow: insertAt(flow, cat, to.parent, to.slot, { id, type, label: "", config: {} }), id };
+}
 
 // ---- the picture: where each node sits -------------------------------------------------------------------------------------------------
 

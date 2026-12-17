@@ -1,15 +1,15 @@
 import { Search, X } from "lucide-react";
-import { useState } from "react";
+import { useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { NodeType } from "@soe/shared";
 import { Button, Input } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
-import type { Catalog } from "./api";
+import type { Catalog, CatalogNode } from "./api";
 import { GROUP_ICON, NodeIcon, toneOf } from "./meta";
 
 const fold = (s: string) => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
 
 /** The list of steps by group, with a search box, drawn in the side panel (and in the "Tạo automation" box for triggers). */
-export function StepList({ catalog, triggers, onPick, exclude }: { catalog: Catalog | undefined; triggers: boolean; onPick: (t: NodeType) => void; exclude?: NodeType }) {
+export function StepList({ catalog, triggers, onPick, exclude, onPress, autoFocus = true }: { catalog: Catalog | undefined; triggers: boolean; onPick: (t: NodeType) => void; exclude?: NodeType; /** The tray: a press on a kind starts carrying it (the click itself does nothing). */ onPress?: (e: ReactPointerEvent, n: CatalogNode) => void; autoFocus?: boolean }) {
   const [q, setQ] = useState("");
   const needle = fold(q.trim());
   const nodes = (catalog?.nodes ?? []).filter((n) => (n.group === "trigger") === triggers && n.type !== exclude && (!needle || fold(n.label + " " + n.description).includes(needle)));
@@ -19,7 +19,7 @@ export function StepList({ catalog, triggers, onPick, exclude }: { catalog: Cata
     <div className="flex min-h-0 flex-1 flex-col gap-3" data-testid="node-list">
       <div className="relative">
         <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
-        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bước" aria-label="Tìm bước" className="!min-h-9 !pl-8 !text-[13px]" autoFocus />
+        <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm bước" aria-label="Tìm bước" className="!min-h-9 !pl-8 !text-[13px]" autoFocus={autoFocus} />
       </div>
       <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto pr-1">
         {groups.length === 0 && <p className="px-2 py-3 text-xs text-muted-foreground">Không có bước khớp.</p>}
@@ -30,7 +30,7 @@ export function StepList({ catalog, triggers, onPick, exclude }: { catalog: Cata
               <h4 className="flex items-center gap-1.5 px-2 pb-1 text-xs font-semibold text-muted-foreground">{GI && <GI size={13} aria-hidden />}{g.label}</h4>
               {nodes.filter((n) => n.group === g.key).map((n) => {
                 return (
-                  <button key={n.type} type="button" data-testid={`pick-${n.type}`} onClick={() => onPick(n.type)} className="flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-primary-soft">
+                  <button key={n.type} type="button" data-testid={`pick-${n.type}`} onClick={() => onPick(n.type)} onPointerDown={onPress ? (e) => onPress(e, n) : undefined} className={cn("flex w-full items-center gap-2.5 rounded-[10px] px-2 py-1.5 text-left hover:bg-primary-soft", onPress && "cursor-grab touch-none select-none")}>
                     <span aria-hidden className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-[9px]", toneOf(n.group).tile)}><NodeIcon type={n.type} group={n.group} size={16} /></span>
                     <span className="min-w-0">
                       <span className="block truncate text-[13px] font-medium">{n.label}</span>

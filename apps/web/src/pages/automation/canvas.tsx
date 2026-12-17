@@ -1,6 +1,6 @@
 import { Background, BackgroundVariant, BaseEdge, EdgeLabelRenderer, Handle, getSmoothStepPath, Panel, Position, ReactFlow, ReactFlowProvider, useReactFlow, useViewport, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import "@xyflow/react/dist/style.css";
-import { Check, Circle, CircleAlert, ClipboardPaste, Copy, Maximize2, Minus, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
+import { Ban, Check, Circle, CircleAlert, ClipboardPaste, Copy, LayoutGrid, Maximize2, Minus, Move, MoreHorizontal, Plus, Repeat2, Trash2 } from "lucide-react";
 import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode, type RefObject } from "react";
 import type { Flow } from "@soe/shared";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
@@ -11,7 +11,8 @@ import { Describe, type Seg } from "./describe";
 import { NodeIcon, toneOf } from "./meta";
 import { labelOf } from "./schema-form";
 import type { NodeTrial } from "./trial";
-import { defOf, END_H, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W } from "./model";
+import { beginPointerDrag, chooseSlot, DragLayer, getDrag, refreshOver, useCarried, useDrag } from "./drag";
+import { defOf, END_H, HANDLE_LABEL, issuesOf, layoutFlow, NODE_H, NODE_W, slotsOf, subtreeOf, type Slot, type SlotState } from "./model";
 
 export { GROUP_TONE, toneOf } from "./meta";
 
@@ -40,6 +41,13 @@ export interface CanvasApi {
   onDuplicate: (id: string) => void;
   onPaste: (id: string) => void;
   onRemove: (id: string) => void;
+  /** Every slot with whether the step may be dropped there (and why not): lit up while a step is carried. */
+  slotsFor?: (id: string) => SlotState[];
+  /** A step carried and dropped on a slot (or chosen from the menu "Chuyển tới…"). */
+  onMoveTo?: (id: string, slot: Slot) => void;
+  onPickMove?: (id: string) => void;
+  trayOpen?: boolean;
+  onToggleTray?: () => void;
 }
 type CanvasCtx = CanvasApi & { numbers: Map<string, number> };
 const Ctx = createContext<CanvasCtx | null>(null);
@@ -61,6 +69,7 @@ function issueLine(type: string, i: FlowIssue): string {
 
 function StepCard({ id }: NodeProps) {
   const c = useCanvas();
+  const carried = useCarried(id);
   const node = c.flow.nodes.find((n) => n.id === id);
   if (!node) return null;
   const def: CatalogNode | undefined = defOf(c.catalog, node.type);
@@ -75,6 +84,7 @@ function StepCard({ id }: NodeProps) {
   const title = c.title(id);
   const selected = c.selected === id;
   const showIssue = bad.length > 0 && !mark && !tr;
+  const draggable = !c.readOnly && !isTrigger && !!c.onMoveTo && !!c.slotsFor;
   return (
     <div
       data-testid="flow-node"
@@ -82,8 +92,15 @@ function StepCard({ id }: NodeProps) {
       data-type={node.type}
       data-mark={mark}
       style={{ width: NODE_W }}
+      onPointerDown={draggable ? (e) => {
+        if ((e.target as HTMLElement).closest(".nodrag")) return;
+        const dim = slotsOf(c.catalog, node.type).length > 1 ? subtreeOf(c.flow, id) : new Set([id]);
+        beginPointerDrag(e, { kind: "move", id, title, type: node.type, group, dim }, () => c.slotsFor!(id), (s) => c.onMoveTo!(id, s));
+      } : undefined}
       className={cn(
-        "group relative cursor-pointer rounded-[14px] border bg-card shadow-surface transition-[border-color,box-shadow]",
+        "group relative cursor-pointer rounded-[14px] border bg-card shadow-surface transition-[border-color,box-shadow,opacity]",
+        draggable && "nopan touch-none select-none",
+        carried && "opacity-40",
         selected ? "border-primary ring-1 ring-primary" : "border-border-soft hover:border-primary-border hover:shadow-surface-hover",
         showIssue && !selected && "!border-bad-border",
         tr?.state === "ok" && "!border-ok-border ring-1 ring-ok-border",
@@ -122,6 +139,7 @@ function StepCard({ id }: NodeProps) {
         <span className="nodrag nopan absolute right-2 top-2.5" onClick={(e) => e.stopPropagation()}>
           <Menu trigger={<button type="button" aria-label={`Tuỳ chọn của bước ${title}`} data-testid="node-menu" className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground"><MoreHorizontal size={16} aria-hidden /></button>}>
             <MenuItem data-testid="node-change" onSelect={() => c.onChange(id)}><Repeat2 size={16} aria-hidden /> Đổi bước</MenuItem>
+            <MenuItem data-testid="node-move" disabled={isTrigger || !c.onPickMove} onSelect={() => c.onPickMove?.(id)}><Move size={16} aria-hidden /> Chuyển tới…</MenuItem>
             <MenuItem data-testid="node-duplicate" disabled={isTrigger} onSelect={() => c.onDuplicate(id)}><Copy size={16} aria-hidden /> Nhân bản</MenuItem>
             <MenuItem data-testid="node-paste" disabled={!c.canPaste} onSelect={() => c.onPaste(id)}><ClipboardPaste size={16} aria-hidden /> Dán sau</MenuItem>
             <MenuSeparator />
@@ -149,13 +167,32 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
   const [path, lx, ly] = getSmoothStepPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, borderRadius: 12 });
   const branch = data?.branch ?? null;
   const on = !!data && c.adding?.parent === data.parent && c.adding.slot === data.slot;
+  const drag = useDrag();
+  const zone = drag ? drag.slots.get(id) : undefined;
+  const isOver = !!drag && drag.over === id;
   return (
     <>
       <BaseEdge id={id} path={path} style={{ stroke: data?.walked ? "var(--color-ok-dot)" : "var(--color-border)", strokeWidth: data?.walked ? 2 : 1.5, ...(data?.dashed ? { strokeDasharray: "5 4" } : {}) }} />
       <EdgeLabelRenderer>
         <div className="nodrag nopan absolute flex items-center gap-1.5" style={{ transform: `translate(-50%, -50%) translate(${lx}px, ${ly}px)`, pointerEvents: "all" }}>
           {branch && <span className="rounded-full border border-border-soft bg-card px-2 py-0.5 text-xs font-medium text-muted-foreground" data-testid="branch-label">{branch}</span>}
-          {!c.readOnly && data && (
+          {zone && drag ? (
+            <span
+              data-slot-id={id}
+              data-testid="drop-zone"
+              data-ok={zone.ok}
+              data-over={isOver}
+              title={zone.ok ? undefined : zone.reason}
+              onClick={drag.mode === "pick" ? () => chooseSlot(id) : undefined}
+              className={cn(
+                "inline-flex h-7 items-center gap-1 rounded-full border-2 px-3 text-xs font-medium transition-all duration-150",
+                zone.ok ? (isOver ? "scale-110 border-primary bg-primary text-primary-foreground shadow-surface-hover" : "border-dashed border-primary bg-primary-soft text-primary") : isOver ? "border-dashed border-bad-border bg-bad-bg text-bad" : "border-dashed border-border bg-card text-faint opacity-50",
+                drag.mode === "pick" && zone.ok && "cursor-pointer hover:scale-110",
+              )}
+            >
+              {zone.ok ? (drag.mode === "pick" ? "Đặt vào đây" : "Thả vào đây") : <Ban size={12} aria-label="Không thả được" />}
+            </span>
+          ) : !c.readOnly && data && (
             <button type="button" aria-label="Thêm bước vào đây" data-testid="edge-plus" onClick={() => c.onAdd(data.parent, data.slot)} className={cn("inline-flex size-6 items-center justify-center rounded-full border bg-card shadow-sm hover:border-primary-border hover:text-primary", on ? "border-primary bg-primary text-primary-foreground hover:text-primary-foreground" : "border-border text-muted-foreground")}>
               <Plus size={13} aria-hidden />
             </button>
@@ -167,20 +204,56 @@ function PlusEdge({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targ
 }
 
 /** "− 100% + ⤢": one row at the bottom left of the picture. */
-function ZoomBar() {
+function ZoomBar({ trayOpen, onToggleTray }: { trayOpen?: boolean; onToggleTray?: () => void }) {
   const rf = useReactFlow();
   const { zoom } = useViewport();
   const btn = "inline-flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-foreground";
   return (
-    <Panel position="bottom-left" className="!m-4">
+    <Panel position="bottom-left" className="!m-4 flex items-center gap-2">
       <div className="flex items-center gap-0.5 rounded-[12px] border border-border-soft bg-card px-1 py-1 shadow-surface" data-testid="zoom-bar">
         <button type="button" className={btn} aria-label="Thu nhỏ" onClick={() => void rf.zoomOut({ duration: 150 })}><Minus size={16} aria-hidden /></button>
         <span className="min-w-12 text-center text-sm tabular-nums text-muted-foreground" data-testid="zoom-percent">{Math.round(zoom * 100)}%</span>
         <button type="button" className={btn} aria-label="Phóng to" onClick={() => void rf.zoomIn({ duration: 150 })}><Plus size={16} aria-hidden /></button>
         <button type="button" className={btn} aria-label="Vừa khung" onClick={() => void rf.fitView({ maxZoom: 1, padding: 0.15, duration: 200 })}><Maximize2 size={16} aria-hidden /></button>
       </div>
+      {onToggleTray && (
+        <button type="button" onClick={onToggleTray} aria-pressed={!!trayOpen} data-testid="tray-toggle" className={cn("inline-flex h-10 items-center gap-1.5 rounded-[12px] border bg-card px-3 text-sm font-medium shadow-surface hover:border-primary-border", trayOpen ? "border-primary text-primary" : "border-border-soft text-muted-foreground hover:text-foreground")}>
+          <LayoutGrid size={16} aria-hidden /> Khay bước
+        </button>
+      )}
     </Panel>
   );
+}
+
+/** The ghost, the reason a zone refuses, and the scroll of the picture when a step is carried to its edge. */
+function DragEffects({ wrap }: { wrap: RefObject<HTMLDivElement | null> }) {
+  const rf = useReactFlow();
+  const dragging = useDrag()?.mode === "drag";
+  useEffect(() => {
+    if (!dragging) return;
+    let raf = 0;
+    const EDGE = 64;
+    const tick = () => {
+      const s = getDrag();
+      const el = wrap.current;
+      if (s && el) {
+        const r = el.getBoundingClientRect();
+        const push = (d: number) => (d < EDGE ? (1 - Math.max(d, 0) / EDGE) * 16 : 0);
+        const inside = s.x >= r.left && s.x <= r.right && s.y >= r.top && s.y <= r.bottom;
+        const dx = inside ? push(s.x - r.left) - push(r.right - s.x) : 0;
+        const dy = inside ? push(s.y - r.top) - push(r.bottom - s.y) : 0;
+        if (dx || dy) {
+          const v = rf.getViewport();
+          void rf.setViewport({ x: v.x + dx, y: v.y + dy, zoom: v.zoom });
+          refreshOver();
+        }
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [dragging, rf, wrap]);
+  return <DragLayer />;
 }
 
 /** The text of a step is never smaller than this (a flow that does not fit is scrolled, not shrunk). */
@@ -270,7 +343,8 @@ function Inner({ api, focus, fitKey, wrap, inset }: { api: CanvasApi; focus: Foc
         aria-label="Luồng automation"
       >
         <Background variant={BackgroundVariant.Dots} gap={18} size={1.2} color="var(--color-border)" />
-        <ZoomBar />
+        <ZoomBar trayOpen={api.trayOpen} onToggleTray={api.onToggleTray} />
+        <DragEffects wrap={wrap} />
       </ReactFlow>
     </Ctx.Provider>
   );
