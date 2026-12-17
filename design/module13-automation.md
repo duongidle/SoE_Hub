@@ -101,7 +101,7 @@ Tìm một dòng · Tìm nhiều dòng (≤ 500) · Thêm dòng · Sửa dòng �
 - **Quản lý Deal:** Upsert deal theo Mã ngoài (`deal.upsert`, kèm người tham gia theo email); Gợi ý ghép tiền về (`payment.match_candidates`); Xác nhận tiền về (`payment.confirm`, dòng ghi "Nguồn nhập: Automation", phải "Đã kiểm" khi chốt kỳ). Không có node đặt Won, chốt kỳ, điều chỉnh.
 - **Workhub:** Tạo việc · Áp mẫu list vào dòng · Đổi trạng thái việc · Bình luận. Việc do automation tạo mang `source_module = automation` (không báo "được giao" từng việc; áp mẫu gom một thông báo).
 - **Thông báo:** Gửi thông báo (người nhận: người cụ thể, người trong cột Người dùng, Leading của deal, Leader, Manager; nội dung có biến; người nhận không xem được cột thì phần đó thành "—", Module 6 mục 0).
-- **Gọi thao tác:** mọi lệnh còn lại trong registry trừ nhóm cấm (mục 3); form cấu hình sinh từ schema Zod của lệnh.
+- **Gọi thao tác:** chỉ các lệnh trong danh sách cho phép khai ở một chỗ trên server (`policy.ts` `AUTOMATION_OPERATIONS`), không phải mọi lệnh registry (Dương 17/12, đổi quy định 12/12; bảng giữ/loại ở quyết định khi code 13J-E). Lệnh ngoài danh sách không hiện, publish-check và executor chặn. Không gồm cấu hình/quản trị, xoá cấu trúc, đọc cho giao diện, lệnh trùng node riêng, và phần engine tiền com (snapshot, lịch thanh toán, chốt kỳ). Thêm thao tác = thêm vào danh sách; AI không sửa được danh sách. Form cấu hình sinh từ schema Zod của lệnh.
 
 ### 6.4 Ngoài
 
