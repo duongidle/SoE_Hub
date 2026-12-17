@@ -20,16 +20,15 @@ const noop = () => undefined;
 /** A flow that is only looked at (a published version): the picture, and the panel of a step with its fields locked. */
 export function FlowViewer({ flow, catalog, automationId }: { flow: Flow; catalog: Catalog | undefined; automationId: string }) {
   const [sel, setSel] = useState<string | null>(null);
-  const [tab, setTab] = useState<"setup" | "check">("setup");
   const lk = useLookups([flow], catalog);
   const api: CanvasApi = { catalog, flow, selected: sel, issues: [], marks: new Map(), readOnly: true, canPaste: false, describe: (id, card) => { const n = flow.nodes.find((x) => x.id === id); return n ? describeNode(n, flow, lk, card ? { card: true } : undefined) : []; }, title: (id) => { const n = flow.nodes.find((x) => x.id === id); return n ? stepName(n, catalog, lk) : ""; }, onSelect: setSel, onAdd: noop, onChange: noop, onDuplicate: noop, onPaste: noop, onRemove: noop };
   const node = flow.nodes.find((n) => n.id === sel) ?? null;
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden rounded-card border border-border-soft">
       <div className="min-h-[420px] min-w-0 flex-1 overflow-hidden bg-workspace">
-        {triggerOf(flow) ? <FlowCanvas api={api} foldKey={automationId} focus={null} fitKey={String(!!node)} /> : <p className="p-6 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p>}
+        {triggerOf(flow) ? <FlowCanvas api={api} foldKey={automationId} focus={null} fitKey={String(!!node)} /> : <p className="p-6 text-sm text-muted-foreground">Chưa có bước nào.</p>}
       </div>
-      {node && <NodePanel flow={flow} node={node} catalog={catalog} lk={lk} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} number={stepNumbers(flow, catalog).get(node.id) ?? null} sample={null} onChangeSample={noop} step={null} onTestNode={noop} testing={false} tab={tab} onTab={setTab} />}
+      {node && <NodePanel flow={flow} node={node} catalog={catalog} lk={lk} issues={[]} readOnly automationId={automationId} published secret={null} onSecret={noop} onPatch={noop} onClose={() => setSel(null)} onRemove={noop} number={stepNumbers(flow, catalog).get(node.id) ?? null} sample={null} onChangeSample={noop} step={null} onTestNode={noop} testing={false} />}
     </div>
   );
 }
@@ -67,7 +66,7 @@ export function VersionsTab({ automationId, catalog, canEdit, onRestore }: { aut
               {canEdit && <Button variant="secondary" className="ml-auto" onClick={() => setAsking(true)} data-testid="version-restore">Khôi phục thành bản nháp</Button>}
             </div>
             <FlowViewer key={one.data.id} flow={one.data.flow} catalog={catalog} automationId={automationId} />
-            {asking && <ConfirmDialog title="Khôi phục thành bản nháp" message={`Bản nháp hiện tại sẽ được thay bằng phiên bản ${one.data.version}. Automation đang chạy không đổi cho tới khi bạn phát hành.`} confirmLabel="Khôi phục" onConfirm={() => { setAsking(false); void onRestore(one.data!.flow); }} onClose={() => setAsking(false)} />}
+            {asking && <ConfirmDialog title="Khôi phục thành bản nháp" message={`Bản nháp hiện tại sẽ được thay bằng phiên bản ${one.data.version}. Bản đang chạy giữ nguyên cho tới khi phát hành.`} confirmLabel="Khôi phục" onConfirm={() => { setAsking(false); void onRestore(one.data!.flow); }} onClose={() => setAsking(false)} />}
           </>
         ) : <Skeleton className="h-96" />}
       </div>

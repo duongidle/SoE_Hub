@@ -39,7 +39,7 @@ export function SentenceForm({ lines, value, set, readOnly, errors, renderField 
     if (s.slot === "number") return <NumberBox value={v} onChange={(x) => set(s.key, x)} min={s.min} max={s.max} label={s.label} invalid={bad(s.key)} disabled={readOnly} />;
     if (s.slot === "enum") return <EnumBox value={str(v)} options={s.options} label={s.label} invalid={bad(s.key)} disabled={readOnly} onChange={(x) => set(s.key, x === "" ? undefined : s.numeric ? Number(x) : x)} />;
     if (s.slot === "time") return <TimeSelect value={str(v)} onChange={(x) => set(s.key, x)} aria-label={s.label} aria-invalid={bad(s.key) || undefined} disabled={readOnly} className={BOX} />;
-    if (s.slot === "choice") return <Segmented role="radio" label={s.label} fill value={str(v)} onChange={(x) => set(s.key, x)} items={s.options.map((o) => ({ value: o.value, label: o.label, disabled: readOnly }))} />;
+    if (s.slot === "choice") return <Segmented role="radio" label={s.label} className="self-start" value={str(v)} onChange={(x) => set(s.key, x)} items={s.options.map((o) => ({ value: o.value, label: o.label, disabled: readOnly }))} />;
     return <div className={cn("min-w-[9rem] flex-1", bad(s.key) && "[&_[role=combobox]]:!border-bad [&_button]:!border-bad")}>{renderField(s.key)}</div>;
   };
   const told = [...new Set(slotsOf(lines).map((s) => errors?.[s.key]).filter((m): m is string => !!m))];

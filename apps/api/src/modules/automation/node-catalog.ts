@@ -61,11 +61,11 @@ export const ConditionSchema = z.discriminatedUnion("mode", [
   z.object({
     mode: z.literal("rules"),
     match: z.enum(["all", "any"]).default("all"),
-    rules: z.array(z.object({ left: Var, op: ConditionOpSchema, right: z.string().optional() })).min(1, "Cần ít nhất một điều kiện."),
+    rules: z.array(z.object({ left: Var, op: ConditionOpSchema, right: z.string().optional() })).min(1, "Chưa có điều kiện nào."),
   }),
   z.object({ mode: z.literal("formula"), formula: Text }),
 ]);
-const Values = z.record(z.string().min(1), ValueSpecSchema).refine((v) => Object.keys(v).length > 0, "Chọn ít nhất một cột để ghi.");
+const Values = z.record(z.string().min(1), ValueSpecSchema).refine((v) => Object.keys(v).length > 0, "Chưa chọn cột nào để ghi.");
 const Recipient = z.discriminatedUnion("kind", [
   z.object({ kind: z.literal("user"), user_id: Id }),
   z.object({ kind: z.literal("column"), table_id: Id, column: Text, row_id: Var }),
@@ -78,7 +78,7 @@ const Recipient = z.discriminatedUnion("kind", [
 const RowCondition = ConditionSchema.optional();
 const ColumnCodes = z.array(Text).optional();
 const MEANINGS = ["open", "won", "lost", "disqualified", "converted", "cancelled"] as const;
-const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ dạng HH:mm.");
+const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ không hợp lệ.");
 const JsonSample = z.unknown().optional();
 
 // ---- output helpers ------------------------------------------------------------------------------------------------------------------
@@ -119,14 +119,14 @@ const dealFields = (): OutputField[] => [
   f("deal_id", "Deal", "text"),
   f("deal_name", "Tên công ty của deal", "text"),
   f("deal", "Các cột của deal", "json", { dynamic: { kind: "table_columns", table_id: null } }),
-  f("status", "Trạng thái (nghĩa)", "text"),
-  f("status_name", "Trạng thái (tên)", "text"),
+  f("status", "Nhóm trạng thái", "text"),
+  f("status_name", "Tên trạng thái", "text"),
 ];
 def("trigger.deal.status_changed", "trigger", {
   label: "Deal đổi trạng thái",
-  description: "Chạy khi một deal chuyển sang trạng thái bạn chọn.",
+  description: "Chạy khi deal chuyển sang trạng thái đã chọn.",
   config: z.object({ to: z.array(z.enum(MEANINGS)).default([]), from: z.array(z.enum(MEANINGS)).default([]) }),
-  outputSchema: () => [...dealFields(), f("previous_status", "Trạng thái trước (nghĩa)", "text")],
+  outputSchema: () => [...dealFields(), f("previous_status", "Nhóm trạng thái trước", "text")],
 });
 def("trigger.deal.payment_confirmed", "trigger", {
   label: "Tiền về một đợt",
@@ -141,10 +141,10 @@ def("trigger.deal.participants_changed", "trigger", {
   outputSchema: () => [...dealFields(), f("participants", "Người tham gia", "list")],
 });
 def("trigger.form.submitted", "trigger", {
-  label: "Có phiếu nộp",
+  label: "Form được nộp",
   description: "Chạy khi có người nộp một form.",
   config: z.object({ form_id: Id }),
-  outputSchema: () => [f("response_id", "Phiếu nộp", "text"), f("answers", "Câu trả lời", "json"), f("score", "Điểm", "number"), f("submitter_id", "Người nộp", "person")],
+  outputSchema: () => [f("response_id", "Lượt nộp", "text"), f("answers", "Câu trả lời", "json"), f("score", "Điểm", "number"), f("submitter_id", "Người nộp", "person")],
 });
 const taskFields = (): OutputField[] => [
   f("task_id", "Việc", "text"),
@@ -189,7 +189,7 @@ def("trigger.date_offset", "trigger", {
     more: z.array(z.object({ direction: z.enum(["before", "after"]), amount: z.number().int().min(0).max(3650), unit: z.enum(["minute", "hour", "day"]).default("day") })).max(4).default([]),
     condition: RowCondition,
   }),
-  outputSchema: (c) => [...rowFields(c), f("due_at", "Mốc", "datetime"), f("date_vn", "Ngày của cột (dd/mm/yyyy)", "text"), f("offset_index", "Mốc thứ mấy (từ 0)", "number"), f("deal_id", "Deal", "text"), f("deal_name", "Tên công ty của deal", "text")],
+  outputSchema: (c) => [...rowFields(c), f("due_at", "Thời điểm", "datetime"), f("date_vn", "Ngày của cột", "text"), f("offset_index", "Thứ tự mốc", "number"), f("deal_id", "Deal", "text"), f("deal_name", "Tên công ty của deal", "text")],
 });
 def("trigger.schedule", "trigger", {
   label: "Lịch định kỳ",
@@ -203,21 +203,21 @@ def("trigger.schedule", "trigger", {
       day_of_month: z.number().int().min(1).max(31).optional(),
     })
     .superRefine((c, ctx) => {
-      if (c.frequency !== "hourly" && !c.time) ctx.addIssue({ code: "custom", path: ["time"], message: "Chọn giờ chạy." });
-      if (c.frequency === "weekly" && c.weekday === undefined) ctx.addIssue({ code: "custom", path: ["weekday"], message: "Chọn thứ trong tuần." });
-      if (c.frequency === "monthly" && c.day_of_month === undefined) ctx.addIssue({ code: "custom", path: ["day_of_month"], message: "Chọn ngày trong tháng." });
+      if (c.frequency !== "hourly" && !c.time) ctx.addIssue({ code: "custom", path: ["time"], message: "Chưa chọn giờ chạy." });
+      if (c.frequency === "weekly" && c.weekday === undefined) ctx.addIssue({ code: "custom", path: ["weekday"], message: "Chưa chọn thứ." });
+      if (c.frequency === "monthly" && c.day_of_month === undefined) ctx.addIssue({ code: "custom", path: ["day_of_month"], message: "Chưa chọn ngày." });
     }),
   outputSchema: () => [f("scheduled_at", "Giờ theo lịch", "datetime")],
 });
 def("trigger.webhook", "trigger", {
   label: "Webhook vào",
-  description: "Chạy khi một hệ thống ngoài gọi vào địa chỉ riêng của automation.",
+  description: "Chạy khi hệ thống ngoài gọi vào địa chỉ webhook của automation.",
   config: z.object({ sample: JsonSample, sync: z.boolean().default(false), idempotency_field: z.string().trim().min(1).optional() }),
   outputSchema: (c) => [f("body", "Nội dung gửi tới", "json", { dynamic: { kind: "json_sample", sample: c.sample ?? null } }), f("headers", "Header", "json")],
 });
 def("trigger.manual", "trigger", {
   label: "Chạy tay",
-  description: "Chạy khi bạn bấm nút, trên một dòng hoặc nhiều dòng.",
+  description: "Chạy khi bấm nút, trên một hoặc nhiều dòng.",
   config: z.object({ table_id: Id.optional() }),
   outputSchema: rowFields,
 });
@@ -231,22 +231,22 @@ def("logic.condition", "logic", {
   outputSchema: () => [f("result", "Kết quả", "boolean")],
 });
 def("logic.filter", "logic", {
-  label: "Chỉ đi tiếp nếu",
-  description: "Chỉ đi tiếp khi điều kiện đúng.",
+  label: "Chỉ tiếp tục nếu",
+  description: "Chỉ tiếp tục khi điều kiện đúng.",
   config: z.object({ condition: ConditionSchema }),
   outputSchema: () => [f("result", "Kết quả", "boolean")],
 });
 def("logic.loop", "logic", {
   label: "Lặp",
-  description: "Làm cùng một việc cho từng phần tử của một danh sách.",
+  description: "Lặp các bước cho từng phần tử của danh sách.",
   config: z
     .object({ source: z.enum(["list", "count"]), list: Var.optional(), count: z.number().int().min(1).max(500).optional() })
     .superRefine((c, ctx) => {
-      if (c.source === "list" && !c.list) ctx.addIssue({ code: "custom", path: ["list"], message: "Chọn danh sách để lặp." });
-      if (c.source === "count" && c.count === undefined) ctx.addIssue({ code: "custom", path: ["count"], message: "Nhập số lần lặp." });
+      if (c.source === "list" && !c.list) ctx.addIssue({ code: "custom", path: ["list"], message: "Chưa chọn danh sách." });
+      if (c.source === "count" && c.count === undefined) ctx.addIssue({ code: "custom", path: ["count"], message: "Chưa nhập số lần lặp." });
     }),
   handles: ["body", "done"],
-  outputSchema: () => [f("item", "Phần tử hiện tại", "json"), f("index", "Thứ tự (từ 0)", "number"), f("total", "Tổng số", "number")],
+  outputSchema: () => [f("item", "Phần tử hiện tại", "json"), f("index", "Thứ tự", "number"), f("total", "Tổng số", "number")],
 });
 def("logic.delay", "logic", {
   label: "Trì hoãn",
@@ -254,15 +254,15 @@ def("logic.delay", "logic", {
   config: z
     .object({ mode: z.enum(["duration", "until"]), amount: z.number().int().min(1).max(100000).optional(), unit: z.enum(["minute", "hour", "day", "week", "month"]).optional(), until: Var.optional() })
     .superRefine((c, ctx) => {
-      if (c.mode === "duration" && (c.amount === undefined || !c.unit)) ctx.addIssue({ code: "custom", path: ["amount"], message: "Nhập khoảng chờ." });
-      if (c.mode === "until" && !c.until) ctx.addIssue({ code: "custom", path: ["until"], message: "Chọn thời điểm chạy tiếp." });
+      if (c.mode === "duration" && (c.amount === undefined || !c.unit)) ctx.addIssue({ code: "custom", path: ["amount"], message: "Chưa nhập thời gian chờ." });
+      if (c.mode === "until" && !c.until) ctx.addIssue({ code: "custom", path: ["until"], message: "Chưa chọn thời điểm." });
     }),
   outputSchema: () => [f("resumed_at", "Giờ chạy tiếp", "datetime")],
 });
 def("logic.set_variable", "logic", {
   label: "Đặt biến",
   description: "Lưu một giá trị để các bước sau dùng.",
-  config: z.object({ variables: z.array(z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,40}$/, "Tên biến gồm chữ, số, gạch dưới."), value: ValueSpecSchema })).min(1, "Cần ít nhất một biến.") }),
+  config: z.object({ variables: z.array(z.object({ name: z.string().regex(/^[A-Za-z][A-Za-z0-9_]{0,40}$/, "Tên biến chỉ gồm chữ, số và dấu gạch dưới."), value: ValueSpecSchema })).min(1, "Chưa có biến nào.") }),
   outputSchema: (c) => (Array.isArray(c.variables) ? (c.variables as { name?: unknown }[]).filter((v) => typeof v.name === "string").map((v) => f(v.name as string, v.name as string, "json")) : []),
 });
 def("logic.stop", "logic", {
@@ -281,7 +281,7 @@ const dataFind = (many: boolean): Def => ({
   outputSchema: (c) =>
     many
       ? [f("rows", "Các dòng", "list", { dynamic: { kind: "table_columns", table_id: tableId(c) } }), f("count", "Số dòng", "number")]
-      : [f("found", "Có tìm thấy", "boolean"), ...rowFields(c)],
+      : [f("found", "Đã tìm thấy", "boolean"), ...rowFields(c)],
 });
 def("data.row.find_one", "data", dataFind(false));
 def("data.row.find_many", "data", dataFind(true));
@@ -291,13 +291,13 @@ def("data.row.upsert", "data", {
   label: "Thêm hoặc sửa dòng",
   description: "Tìm theo cột khoá: có thì sửa, chưa có thì thêm, không tạo dòng trùng.",
   config: z.object({ table_id: Id, key_column: Text, values: Values }),
-  outputSchema: (c) => [...rowFields(c), f("created", "Là dòng mới", "boolean")],
+  outputSchema: (c) => [...rowFields(c), f("created", "Dòng mới", "boolean")],
 });
 def("data.row.delete", "data", { label: "Xoá dòng", description: "Xoá một dòng.", config: z.object({ table_id: Id, row_id: Var }), outputSchema: () => [f("row_id", "Dòng", "text")] });
 
 // deal
 def("deal.upsert", "deal", {
-  label: "Thêm hoặc sửa deal theo mã ngoài",
+  label: "Thêm hoặc sửa deal",
   description: "Có deal rồi thì sửa, chưa có thì thêm.",
   config: z.object({
     source: Text,
@@ -306,14 +306,14 @@ def("deal.upsert", "deal", {
     /** Replaces the people of the deal when not empty (by email); the cap of the % com still holds. Percent as people write it, 0-100. */
     participants: z.array(z.object({ email: Var, role: z.string().trim().min(1).max(40).optional(), revenue_percent: z.number().min(0).max(100).optional(), com_percent: z.number().min(0).max(100).optional() })).default([]),
   }),
-  outputSchema: () => [f("deal_id", "Deal", "text"), f("created", "Là deal mới", "boolean")],
+  outputSchema: () => [f("deal_id", "Deal", "text"), f("created", "Deal mới", "boolean")],
 });
 def("payment.match", "deal", {
-  label: "Gợi ý ghép tiền về",
+  label: "Tìm đợt khớp tiền về",
   description: "Tìm đợt thanh toán khớp một khoản tiền về.",
   config: z.object({ amount: Var, reference: Var.optional(), payer_name: Var.optional(), account_no: Var.optional(), tax_code: Var.optional(), received_on: Var.optional() }),
   retryable: true,
-  outputSchema: () => [f("candidates", "Các đợt gợi ý", "list"), f("count", "Số đợt gợi ý", "number"), f("strong_payment_id", "Đợt khớp mạnh duy nhất", "text")],
+  outputSchema: () => [f("candidates", "Các đợt khớp", "list"), f("count", "Số đợt khớp", "number"), f("strong_payment_id", "Đợt khớp duy nhất", "text")],
 });
 def("payment.confirm", "deal", {
   label: "Xác nhận tiền về",
@@ -329,7 +329,7 @@ def("payment.confirm", "deal", {
     account_no: Var.optional(),
     reference: Var.optional(),
   }),
-  outputSchema: () => [f("payment_id", "Đợt thanh toán", "text"), f("confirmed", "Đã xác nhận", "boolean"), f("receipt_id", "Dòng Tiền về", "text"), f("won", "Deal thành Won", "boolean")],
+  outputSchema: () => [f("payment_id", "Đợt thanh toán", "text"), f("confirmed", "Đã xác nhận", "boolean"), f("receipt_id", "Dòng tiền về", "text"), f("won", "Deal chuyển Won", "boolean")],
 });
 
 // workhub
@@ -348,7 +348,7 @@ def("task.create", "workhub", {
   outputSchema: () => [f("task_id", "Việc", "text")],
 });
 def("task.apply_template", "workhub", {
-  label: "Áp mẫu list vào dòng",
+  label: "Tạo việc từ mẫu list",
   description: "Tạo các việc của một mẫu list cho một dòng.",
   config: z.object({ template_id: Id, row_table_id: Id, row_id: Var, assignee_id: z.string().trim().min(1).optional() }),
   outputSchema: () => [f("task_ids", "Các việc đã tạo", "list"), f("count", "Số việc", "number")],
@@ -361,7 +361,7 @@ def("notify.send", "notify", {
   label: "Gửi thông báo",
   description: "Gửi thông báo trong ứng dụng cho một hoặc nhiều người.",
   config: z.object({
-    recipients: z.array(Recipient).min(1, "Chọn ít nhất một người nhận."),
+    recipients: z.array(Recipient).min(1, "Chưa chọn người nhận."),
     title: Text,
     body: Text,
     link: z.string().trim().optional(),
@@ -376,8 +376,8 @@ def("notify.send", "notify", {
 });
 def("operation.call", "operation", {
   label: "Gọi thao tác",
-  description: "Làm một việc khác trong hệ thống.",
-  config: z.object({ operation: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/, "Chọn một thao tác."), input: z.record(z.string(), z.unknown()).default({}) }),
+  description: "Gọi một thao tác của hệ thống.",
+  config: z.object({ operation: z.string().regex(/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*){1,3}$/, "Chưa chọn thao tác."), input: z.record(z.string(), z.unknown()).default({}) }),
   outputSchema: (c) => [f("result", "Kết quả", "json", { dynamic: { kind: "operation_output", operation: typeof c.operation === "string" ? c.operation : null } })],
 });
 
@@ -388,7 +388,7 @@ def("http.request", "external", {
   description: "Gửi yêu cầu tới một địa chỉ ngoài.",
   config: z.object({
     method: z.enum(["GET", "POST", "PUT", "PATCH", "DELETE"]).default("GET"),
-    url: z.string().trim().regex(/^https?:\/\//i, "Địa chỉ phải bắt đầu bằng http:// hoặc https://."),
+    url: z.string().trim().regex(/^https?:\/\//i, "Địa chỉ phải bắt đầu bằng http:// hoặc https://"),
     headers: z.array(Header).default([]),
     query: z.array(Header).default([]),
     body_mode: z.enum(["none", "json", "form"]).default("none"),
@@ -408,10 +408,10 @@ def("webhook.respond", "external", {
 });
 def("code.js", "code", {
   label: "JavaScript",
-  description: "Tự tính một kết quả bằng mã JavaScript.",
+  description: "Chạy mã JavaScript để tính kết quả.",
   config: z.object({
     code: z.string().min(1, "Chưa có mã."),
-    inputs: z.array(z.object({ name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/, "Tên input gồm chữ, số, gạch dưới."), value: z.string() })).default([]),
+    inputs: z.array(z.object({ name: z.string().regex(/^[A-Za-z_][A-Za-z0-9_]{0,40}$/, "Tên input chỉ gồm chữ, số và dấu gạch dưới."), value: z.string() })).default([]),
     timeout_ms: z.number().int().min(100).max(5000).default(1000),
     output_sample: JsonSample,
   }),
@@ -426,10 +426,10 @@ export function viIssue(i: { code: string; message: string }): string {
   if (!/^(Invalid|Too (small|big)|Unrecognized|Input not)/.test(i.message)) return i.message;
   if (i.code === "invalid_type") return /received undefined/.test(i.message) ? "Ô này chưa điền." : "Giá trị chưa đúng kiểu.";
   if (i.code === "too_small") return "Ô này còn trống hoặc quá ngắn.";
-  if (i.code === "too_big") return "Giá trị quá lớn hoặc quá dài.";
+  if (i.code === "too_big") return "Giá trị vượt giới hạn.";
   if (i.code === "invalid_value" || i.code === "invalid_union") return "Chọn một mục trong danh sách.";
-  if (i.code === "invalid_format") return "Giá trị chưa đúng định dạng.";
-  return "Giá trị chưa hợp lệ.";
+  if (i.code === "invalid_format") return "Định dạng không hợp lệ.";
+  return "Giá trị không hợp lệ.";
 }
 /** What a person calls a step in a sentence: the name they gave it, else the name of its type ("Gửi thông báo"), never its id. */
 export const stepName = (node: { label?: string | null; type: string; id: string }): string => node.label?.trim() || nodeDef(node.type)?.label || node.id;

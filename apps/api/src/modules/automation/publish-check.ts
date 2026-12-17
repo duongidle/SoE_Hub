@@ -46,12 +46,12 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
   if (!parsed.ok) return parsed.issues;
   const { nodes, edges } = parsed.flow;
   const issues: FlowIssue[] = [];
-  if (nodes.length === 0) return [issue(null, "empty", "Luồng chưa có bước nào.")];
-  if (nodes.length > AUTOMATION_MAX_NODES) issues.push(issue(null, "too_many_nodes", `Một luồng tối đa ${AUTOMATION_MAX_NODES} bước.`));
+  if (nodes.length === 0) return [issue(null, "empty", "Chưa có bước nào.")];
+  if (nodes.length > AUTOMATION_MAX_NODES) issues.push(issue(null, "too_many_nodes", `Tối đa ${AUTOMATION_MAX_NODES} bước.`));
 
   const byId = new Map<string, FlowNode>(nodes.map((n) => [n.id, n]));
   const triggers = nodes.filter((n) => isTriggerType(n.type));
-  if (triggers.length !== 1) issues.push(issue(null, "trigger_count", triggers.length === 0 ? "Luồng cần một bước khởi chạy (trigger)." : "Luồng chỉ được có một bước khởi chạy (trigger)."));
+  if (triggers.length !== 1) issues.push(issue(null, "trigger_count", triggers.length === 0 ? "Chưa có Kích hoạt." : "Chỉ được có một Kích hoạt."));
 
   // edges
   const inbound = new Map<string, number>();
@@ -60,20 +60,20 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
     const src = byId.get(e.source);
     const dst = byId.get(e.target);
     if (!src || !dst) {
-      issues.push(issue(null, "edge_unknown_node", `Đường nối ${e.source} → ${e.target} trỏ tới bước không có.`));
+      issues.push(issue(null, "edge_unknown_node", `Đường nối ${e.source} → ${e.target} trỏ tới bước không tồn tại.`));
       continue;
     }
-    if (isTriggerType(dst.type)) issues.push(issue(dst.id, "trigger_has_input", "Bước khởi chạy không có bước đứng trước."));
+    if (isTriggerType(dst.type)) issues.push(issue(dst.id, "trigger_has_input", "Kích hoạt không nhận bước đứng trước."));
     inbound.set(dst.id, (inbound.get(dst.id) ?? 0) + 1);
     const handles = nodeDef(src.type)?.handles ?? [];
     const key = e.handle ?? "";
-    if (handles.length === 0 ? e.handle !== null : e.handle === null || !handles.includes(e.handle)) issues.push(issue(src.id, "edge_handle", `Nhánh "${e.handle ?? "thường"}" không hợp lệ cho bước này.`));
+    if (handles.length === 0 ? e.handle !== null : e.handle === null || !handles.includes(e.handle)) issues.push(issue(src.id, "edge_handle", `Nhánh "${e.handle ?? "thường"}" không dùng được cho bước này.`));
     const used = outHandles.get(src.id) ?? new Set<string>();
     if (used.has(key)) issues.push(issue(src.id, "edge_duplicate", handles.length ? `Nhánh "${key}" chỉ nối được một bước.` : "Bước này chỉ nối được một bước kế tiếp."));
     used.add(key);
     outHandles.set(src.id, used);
   }
-  for (const [id, n] of inbound) if (n > 1) issues.push(issue(id, "merge_not_allowed", "Luồng hình cây: một bước chỉ có một bước đứng trước."));
+  for (const [id, n] of inbound) if (n > 1) issues.push(issue(id, "merge_not_allowed", "Mỗi bước chỉ nhận một bước đứng trước."));
 
   // reachability and ancestors (a reference may only point above the node)
   const children = new Map<string, string[]>();
@@ -85,14 +85,14 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
     while (stack.length) {
       const [id, above] = stack.pop()!;
       if (ancestors.has(id)) {
-        issues.push(issue(id, "cycle", "Luồng có vòng lặp: một bước nối ngược về bước đã chạy."));
+        issues.push(issue(id, "cycle", "Có đường nối ngược về bước trước đó."));
         continue;
       }
       ancestors.set(id, above);
       const next = new Set(above).add(id);
       for (const c of children.get(id) ?? []) stack.push([c, next]);
     }
-    for (const n of nodes) if (!ancestors.has(n.id)) issues.push(issue(n.id, "orphan", "Bước này không nối được tới bước khởi chạy."));
+    for (const n of nodes) if (!ancestors.has(n.id)) issues.push(issue(n.id, "orphan", "Bước này chưa nối với Kích hoạt."));
   }
 
   // per node: config, retry, references, operation
@@ -101,24 +101,24 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
     if (!d) continue;
     const cfg = d.config.safeParse(n.config);
     if (!cfg.success) for (const i of cfg.error.issues) issues.push(issue(n.id, "config_invalid", viIssue(i), i.path.join(".")));
-    if (n.on_error?.mode === "retry" && !d.retryable) issues.push(issue(n.id, "retry_not_allowed", "Bước ghi dữ liệu không tự thử lại; chọn Dừng hoặc Bỏ qua."));
-    if (n.on_error && !d.onError) issues.push(issue(n.id, "on_error_not_allowed", "Bước khởi chạy không có mục Khi lỗi."));
+    if (n.on_error?.mode === "retry" && !d.retryable) issues.push(issue(n.id, "retry_not_allowed", "Bước ghi dữ liệu không thử lại được. Chọn Dừng hoặc Bỏ qua."));
+    if (n.on_error && !d.onError) issues.push(issue(n.id, "on_error_not_allowed", "Kích hoạt không có mục Khi bước này lỗi."));
     for (const r of referencesOf(n.config)) {
       if (r.formulaError) {
         issues.push(issue(n.id, "formula_invalid", r.formulaError, r.path));
         continue;
       }
-      if (!byId.has(r.nodeId)) issues.push(issue(n.id, "variable_unknown_node", `Biến trỏ tới bước "${r.nodeId}" không có.`, r.path));
-      else if (r.nodeId === n.id ? !isTriggerType(n.type) : !(ancestors.get(n.id)?.has(r.nodeId) ?? false)) issues.push(issue(n.id, "variable_not_above", `Biến trỏ tới bước "${r.nodeId}" không nằm phía trên bước này.`, r.path));
+      if (!byId.has(r.nodeId)) issues.push(issue(n.id, "variable_unknown_node", `Biến trỏ tới bước "${r.nodeId}" không tồn tại.`, r.path));
+      else if (r.nodeId === n.id ? !isTriggerType(n.type) : !(ancestors.get(n.id)?.has(r.nodeId) ?? false)) issues.push(issue(n.id, "variable_not_above", `Biến trỏ tới bước "${r.nodeId}" chưa chạy trước bước này.`, r.path));
     }
     if (n.type === "operation.call" && typeof n.config.operation === "string") {
       const op = env.operation(n.config.operation);
       const ok = isOperationOfferedToAutomation(op);
       if (!ok.allowed) issues.push(issue(n.id, ok.reason === "no_menu" && !op ? "operation_unknown" : "operation_forbidden", ok.message, "operation"));
     }
-    if (n.type === "notify.send" && n.config.mandatory === true && kind === "personal") issues.push(issue(n.id, "mandatory_tree_only", "Thông báo không tắt được chỉ dùng trong automation của cây.", "mandatory"));
-    if (n.type === "http.request" && n.config.sign_hmac === true && !n.config.connection_id) issues.push(issue(n.id, "hmac_needs_connection", "Ký HMAC cần chọn một Kết nối (khoá của Kết nối dùng để ký).", "connection_id"));
-    if (n.type === "webhook.respond" && triggers[0]?.type !== "trigger.webhook") issues.push(issue(n.id, "respond_without_webhook", "Trả lời webhook chỉ dùng trong luồng khởi chạy bằng Webhook vào."));
+    if (n.type === "notify.send" && n.config.mandatory === true && kind === "personal") issues.push(issue(n.id, "mandatory_tree_only", "Thông báo bắt buộc chỉ dùng trong automation Quản lý Deal.", "mandatory"));
+    if (n.type === "http.request" && n.config.sign_hmac === true && !n.config.connection_id) issues.push(issue(n.id, "hmac_needs_connection", "Ký HMAC cần chọn Kết nối.", "connection_id"));
+    if (n.type === "webhook.respond" && triggers[0]?.type !== "trigger.webhook") issues.push(issue(n.id, "respond_without_webhook", "Trả lời webhook chỉ dùng khi Kích hoạt là Webhook vào."));
   }
   return issues;
 }

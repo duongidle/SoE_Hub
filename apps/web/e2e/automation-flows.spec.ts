@@ -164,6 +164,7 @@ test("(b) chạy thử: thấy kết quả từng node, không để lại dòng
   await page.goto(`/automation/${a.id}`);
   await expect(page.getByTestId("flow-node")).toHaveCount(2);
   // The card "Luồng này làm gì" reads the flow as one short paragraph with the real table names.
+  await page.getByTestId("flow-story-open").click();
   await expect(page.getByTestId("flow-story")).toBeVisible();
   await expect(page.getByTestId("flow-story-text")).toContainText("Khi có dòng mới");
   await page.getByTestId("auto-test").click();
@@ -202,7 +203,7 @@ test("(c) lượt lỗi: Cần xử lý, Chạy lại tạo lượt mới, Đã 
   // The detail of the failed run: the step error, the button "Chạy lại", a new run opens.
   const item = page.getByTestId("list-attention").getByTestId("attention-run").filter({ hasText: `Gây lỗi ${RUN}` });
   await expect(item).toBeVisible();
-  await expect(item.getByTestId("attention-hint")).toContainText("không tìm thấy dữ liệu");
+  await expect(item.getByTestId("attention-hint")).toContainText("Không tìm thấy dữ liệu");
   await item.getByTestId("attention-open").click();
   await expect(page.getByTestId("run-detail")).toHaveAttribute("data-status", "failed");
   await page.getByTestId("flow-node").last().click();

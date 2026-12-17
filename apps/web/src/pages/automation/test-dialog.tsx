@@ -31,7 +31,7 @@ export function RowPicker({ tableId, value, onChange, onBlocked }: { tableId: st
     const first = (cols.data ?? []).find((c) => ["text", "long_text", "email", "phone"].includes(c.type) && typeof r.data[c.key] === "string" && r.data[c.key]);
     return `#${r.row_no ?? "?"}${first ? ` · ${String(r.data[first.key]).slice(0, 60)}` : ""}`;
   };
-  if (blocked) return <p className="rounded-[10px] bg-muted px-3 py-3 text-sm text-muted-foreground" data-testid="sample-blocked">Cậu không xem được dữ liệu của bảng này nên chưa chạy thử được. Chủ cây hoặc người có quyền xem bảng chạy thử được.</p>;
+  if (blocked) return <p className="rounded-[10px] bg-muted px-3 py-3 text-sm text-muted-foreground" data-testid="sample-blocked">Không có quyền xem dữ liệu của bảng này nên không chạy thử được.</p>;
   return (
     <div className="flex flex-col gap-2">
       <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm dòng" aria-label="Tìm dòng mẫu" />

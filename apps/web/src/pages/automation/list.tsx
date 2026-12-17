@@ -152,7 +152,7 @@ export function AutomationListPage() {
   const cnt = (n: number) => (list.data ? n : undefined);
   const groups = (["tree", "personal"] as const).map((kind) => ({ kind, rows: shown.filter((a) => a.kind === kind) })).filter((g) => g.rows.length > 0);
   const treeOwners = [...new Set(all.filter((a) => a.kind === "tree").map((a) => a.owner_name).filter((x): x is string => !!x))];
-  const caption = (kind: AutomationKind) => (kind === "personal" ? "Chạy bằng quyền của bạn, trên dữ liệu của bạn" : `Chạy cho cả cây ${treeOwners.length === 1 ? `của ${treeOwners[0]}` : "deal"}, chỉ Admin và chủ cây sửa được`);
+  const caption = (kind: AutomationKind) => (kind === "personal" ? "Chạy với quyền của chủ automation" : `Chạy cho cả cây ${treeOwners.length === 1 ? `của ${treeOwners[0]}` : "deal"}, chỉ Admin và chủ cây sửa được`);
   const need = attentionCount(att.data);
   const create = (
     <>
@@ -242,8 +242,8 @@ export function AutomationListPage() {
         <FilterSearch value={url.q} onChange={(q) => setUrl({ q })} placeholder="Tìm automation" label="Tìm automation" />
       </FilterCard>
       {att.data && need > 0 && (
-        <section className="flex flex-col gap-2.5" aria-label="Cần bạn xử lý" data-testid="list-attention">
-          <SectionTitle count={need}>Cần bạn xử lý</SectionTitle>
+        <section className="flex flex-col gap-2.5" aria-label="Cần xử lý" data-testid="list-attention">
+          <SectionTitle count={need}>Cần xử lý</SectionTitle>
           <ul className="grid gap-3 md:grid-cols-2">
             {att.data.groups.map((g) => <FailedCard key={g.key} group={g} />)}
             {att.data.paused.map((a) => <PausedCard key={a.id} a={a} />)}
@@ -272,7 +272,7 @@ export function AutomationListPage() {
               </div>
               <div role="table" aria-label={`Automation ${KIND_LABEL[g.kind]}`} className="overflow-hidden rounded-card bg-card shadow-surface">
                 <div role="row" className={cn(LIST_HEAD_CLS, COLS, "max-md:[&>:nth-child(n+2):nth-child(-n+4)]:hidden")}>
-                  <span role="columnheader">Automation làm gì</span><span role="columnheader">Kích hoạt</span><span role="columnheader">20 lượt gần nhất</span><span role="columnheader">Tình hình</span><span role="columnheader" className="justify-self-center">Bật</span><span />
+                  <span role="columnheader">Automation</span><span role="columnheader">Kích hoạt</span><span role="columnheader">20 lượt gần nhất</span><span role="columnheader">Tình hình</span><span role="columnheader" className="justify-self-center">Bật</span><span />
                 </div>
                 {g.rows.map(row)}
               </div>

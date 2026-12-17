@@ -225,7 +225,7 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
           if (!ROW_BOTH.has(ctx.type) || !hasCondition(value.condition)) return null;
           return (
             <Field key={k} label="Nếu dòng đã khớp từ trước" group>
-              <Segmented role="radio" label="Nếu dòng đã khớp từ trước" fill value={value[k] === true ? "once" : "again"} onChange={(x) => set(k, x === "once" ? true : undefined)} items={[{ value: "again", label: "Vẫn chạy", disabled: scopeRo }, { value: "once", label: "Không chạy lại", disabled: scopeRo }]} />
+              <Segmented role="radio" label="Nếu dòng đã khớp từ trước" className="self-start" value={value[k] === true ? "once" : "again"} onChange={(x) => set(k, x === "once" ? true : undefined)} items={[{ value: "again", label: "Vẫn chạy", disabled: scopeRo }, { value: "once", label: "Không chạy lại", disabled: scopeRo }]} />
             </Field>
           );
         }
@@ -346,7 +346,7 @@ function UnionInput({ schema, variants, value, onChange, ctx, label, required }:
   return (
     <div className="flex flex-col gap-2" data-testid={`union-${disc}`}>
       {consts.length <= 3 ? (
-        <Segmented role="radio" label={label} fill value={picked} onChange={choose} items={consts.map((c) => ({ value: c, label: enumLabel(c), disabled: !!scope?.readOnly }))} />
+        <Segmented role="radio" label={label} className="self-start" value={picked} onChange={choose} items={consts.map((c) => ({ value: c, label: enumLabel(c), disabled: !!scope?.readOnly }))} />
       ) : (
         <Select value={picked} onChange={(e) => choose(e.target.value)} aria-label={label} disabled={!!scope?.readOnly}>
           {consts.map((c) => <option key={c} value={c}>{enumLabel(c)}</option>)}

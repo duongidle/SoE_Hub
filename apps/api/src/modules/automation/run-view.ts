@@ -43,7 +43,7 @@ export function eventSentence(t: Partial<RunTrigger> | null, subject: string | n
     case "deal.status_changed": return s ? { text: `Deal ${s} đổi trạng thái`, subject: s } : { text: "Có deal đổi trạng thái", subject: null };
     case "deal.payment_confirmed": return s ? { text: `Tiền về của deal ${s}`, subject: s } : { text: "Có tiền về một đợt", subject: null };
     case "deal.participants_changed": return s ? { text: `Người tham gia deal ${s} đổi`, subject: s } : { text: "Người tham gia deal đổi", subject: null };
-    case "form.submitted": return { text: "Có phiếu nộp", subject: null };
+    case "form.submitted": return { text: "Form được nộp", subject: null };
     case "task.created": return s ? { text: `Việc ${s} được tạo`, subject: s } : { text: "Có việc mới", subject: null };
     case "task.status_changed": return s ? { text: `Việc ${s} đổi trạng thái`, subject: s } : { text: "Việc đổi trạng thái", subject: null };
     case "task.decided": return s ? { text: `Việc ${s} được duyệt`, subject: s } : { text: "Việc được duyệt", subject: null };

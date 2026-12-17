@@ -1,5 +1,5 @@
 import type { Flow, FlowNode } from "@soe/shared";
-import { Sparkles } from "lucide-react";
+import { ChevronUp, Sparkles } from "lucide-react";
 import { useLayoutEffect, useRef, useState } from "react";
 import type { Catalog } from "./api";
 import { conditionSegs, describeNode, Describe, plain, type Lookups, type Seg } from "./describe";
@@ -98,14 +98,21 @@ function build(flow: Flow, catalog: Catalog | undefined, lk: Lookups): Seg[] {
 }
 
 /**
- * "Luồng này làm gì": a card of fixed width over the canvas (the canvas keeps its picture to the right of it): the story as one paragraph of at most six lines
+ * "Tóm tắt": a card of fixed width over the canvas (the canvas keeps its picture to the right of it): the story as one paragraph of at most six lines
  * ("Xem thêm" opens the rest), a line, and the state under it: the failing runs (with "Xem").
  */
 export const STORY_W = 260;
+const SHOWN_KEY = "soe.automation.story";
+/** Whether the card is open: collapsed to a small pill by default, remembered per browser like the folded branches. */
+function useShown(): [boolean, (v: boolean) => void] {
+  const [shown, setShown] = useState(() => { try { return localStorage.getItem(SHOWN_KEY) === "1"; } catch { return false; } });
+  return [shown, (v) => { setShown(v); try { localStorage.setItem(SHOWN_KEY, v ? "1" : "0"); } catch { /* the choice is only not remembered */ } }];
+}
 export function StoryCard({ flow, catalog, lk, failStreak, onSeeRuns }: { flow: Flow; catalog: Catalog | undefined; lk: Lookups; failStreak: number; onSeeRuns: () => void }) {
   const segs = storyBrief(flow, catalog, lk);
   const text = plain(segs);
   const ref = useRef<HTMLParagraphElement>(null);
+  const [shown, setShown] = useShown();
   const [open, setOpen] = useState(false);
   const [clipped, setClipped] = useState(false);
   useLayoutEffect(() => {
@@ -113,9 +120,17 @@ export function StoryCard({ flow, catalog, lk, failStreak, onSeeRuns }: { flow: 
     if (el && !open) setClipped(el.scrollHeight > el.clientHeight + 1);
   }, [text, open]);
   if (segs.length === 0) return null;
+  if (!shown) {
+    return (
+      <button type="button" onClick={() => setShown(true)} aria-expanded={false} className="absolute left-4 top-4 z-10 inline-flex h-9 items-center gap-1.5 rounded-full bg-card px-3 text-sm font-medium text-foreground shadow-surface hover:bg-muted" data-testid="flow-story-open">
+        <Sparkles size={15} aria-hidden className="text-primary" /> Tóm tắt
+        {failStreak > 0 && <span aria-hidden className="size-1.5 rounded-full bg-bad-dot" />}
+      </button>
+    );
+  }
   return (
-    <section className="absolute left-4 top-4 z-10 flex max-h-[calc(100%-32px)] flex-col overflow-y-auto rounded-card bg-card p-4 shadow-surface" style={{ width: STORY_W }} aria-label="Luồng này làm gì" data-testid="flow-story">
-      <h2 className="flex items-center gap-1.5 text-sm font-medium text-foreground"><Sparkles size={16} aria-hidden className="text-primary" /> Luồng này làm gì</h2>
+    <section className="absolute left-4 top-4 z-10 flex max-h-[calc(100%-32px)] flex-col overflow-y-auto rounded-card bg-card p-4 shadow-surface" style={{ width: STORY_W }} aria-label="Tóm tắt" data-testid="flow-story">
+      <div className="flex items-center gap-1.5"><h2 className="flex flex-1 items-center gap-1.5 text-sm font-medium text-foreground"><Sparkles size={16} aria-hidden className="text-primary" /> Tóm tắt</h2><button type="button" onClick={() => setShown(false)} aria-label="Thu gọn Tóm tắt" className="inline-flex size-6 items-center justify-center rounded-md text-faint hover:bg-muted hover:text-foreground" data-testid="flow-story-close"><ChevronUp size={15} aria-hidden /></button></div>
       <p ref={ref} className={open ? "mt-2 text-sm leading-5 text-muted-foreground" : "mt-2 line-clamp-6 text-sm leading-5 text-muted-foreground"} data-testid="flow-story-text"><Describe segs={segs} /></p>
       {(clipped || open) && <button type="button" onClick={() => setOpen((x) => !x)} className="mt-1 self-start text-xs font-medium text-primary hover:underline" data-testid="flow-story-more" aria-expanded={open}>{open ? "Thu gọn" : "Xem thêm"}</button>}
       {failStreak > 0 && (

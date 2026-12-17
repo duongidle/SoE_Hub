@@ -37,7 +37,7 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
     description: "Mỗi khi có người nộp form, tạo một việc trong list đã chọn.",
     to_fill: ["Form", "List nhận việc"],
     build: () => ({
-      nodes: [node("t1", "trigger.form.submitted", { form_id: "" }, "Có phiếu nộp"), node("k1", "task.create", { list_id: "", title: "Xử lý phiếu {t1.response_id}" }, "Tạo việc")],
+      nodes: [node("t1", "trigger.form.submitted", { form_id: "" }, "Form được nộp"), node("k1", "task.create", { list_id: "", title: "Xử lý phiếu {t1.response_id}" }, "Tạo việc")],
       edges: [edge("t1", "k1")],
     }) as Flow,
   },

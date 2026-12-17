@@ -142,7 +142,7 @@ const condition: StepFn = async (env, _n, cfg) => {
 };
 const filter: StepFn = async (env, _n, cfg) => {
   const result = decide(cfg, env);
-  return { output: { result }, ...(result ? {} : { stop: { status: "succeeded" as const, reason: "Dừng ở bước \"Chỉ đi tiếp nếu\": điều kiện không đúng." } }) };
+  return { output: { result }, ...(result ? {} : { stop: { status: "succeeded" as const, reason: "Dừng ở bước \"Chỉ tiếp tục nếu\": điều kiện không đúng." } }) };
 };
 const setVariable: StepFn = async (env, _n, cfg) => {
   const out: Record<string, unknown> = {};

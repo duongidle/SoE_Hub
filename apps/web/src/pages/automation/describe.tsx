@@ -143,9 +143,9 @@ const ENUM: Record<string, string> = { open: "Đang mở", won: "Won", lost: "Lo
 export const ENUM_LABELS: Record<string, string> = {
   eq: "bằng", neq: "khác", gt: "lớn hơn", gte: "lớn hơn hoặc bằng", lt: "nhỏ hơn", lte: "nhỏ hơn hoặc bằng", contains: "chứa", not_contains: "không chứa", starts_with: "bắt đầu bằng", ends_with: "kết thúc bằng",
   empty: "để trống", not_empty: "không trống", in: "nằm trong", all: "Tất cả điều kiện", any: "Một trong các điều kiện", before: "Trước", after: "Sau", minute: "Phút", hour: "Giờ", day: "Ngày", week: "Tuần", month: "Tháng",
-  hourly: "Mỗi giờ", daily: "Mỗi ngày", weekly: "Mỗi tuần", monthly: "Mỗi tháng", list: "Một danh sách", count: "Số lần cố định", duration: "Chờ một khoảng", until: "Chờ tới một giờ", succeeded: "Thành công",
+  hourly: "Mỗi giờ", daily: "Mỗi ngày", weekly: "Mỗi tuần", monthly: "Mỗi tháng", list: "Danh sách", count: "Số lần", duration: "Khoảng thời gian", until: "Đến thời điểm", succeeded: "Thành công",
   failed: "Thất bại", open: "Đang mở", won: "Won", lost: "Lost", disqualified: "Disqualified", converted: "Convert", cancelled: "Huỷ", approved: "Được duyệt", returned: "Bị trả lại", none: "Không có", json: "JSON", form: "Form",
-  rules: "Bộ lọc", formula: "Công thức", fixed: "Cố định", user: "Một người", column: "Người trong cột Người dùng", deal_leading: "Leading của deal", deal_participants: "Người tham gia deal",
+  rules: "Quy tắc", formula: "Công thức", fixed: "Cố định", user: "Một người", column: "Người ở cột", deal_leading: "Leading của deal", deal_participants: "Người tham gia deal",
   deal_leader: "Leader của deal", deal_payment: "Đợt thanh toán", leader: "Leader của người chạy", manager: "Manager", closed: "Đã đóng", reopen: "Mở lại", true: "Có", false: "Không",
 };
 
@@ -434,7 +434,7 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     case "trigger.webhook": return [t("Khi hệ thống ngoài gọi vào địa chỉ riêng của automation")];
     case "trigger.manual": return [t("Khi bấm nút chạy tay"), ...(c.table_id ? [t(" ở "), tb(c.table_id)] : [])];
     case "logic.condition": return brief ? cond(c.condition) : [t("Nếu "), ...cond(c.condition)];
-    case "logic.filter": return [t("Chỉ đi tiếp nếu "), ...cond(c.condition)];
+    case "logic.filter": return [t("Chỉ tiếp tục nếu "), ...cond(c.condition)];
     case "logic.loop": return c.source === "count" ? [t("Lặp "), v(String(c.count ?? "…")), t(" lần")] : [t("Với mỗi phần tử của "), ...T(c.list ?? "")];
     case "logic.delay": return c.mode === "until" ? [t("Chờ tới "), ...T(typeof c.until === "string" ? shownDate(c.until) : c.until ?? "")] : [t("Chờ "), v(`${c.amount ?? "…"} ${UNIT[String(c.unit)] ?? ""}`.trim())];
     case "logic.set_variable": { const names = Array.isArray(c.variables) ? c.variables.map((x: { name?: string }) => x.name).filter(Boolean) : []; return [t("Đặt biến "), v(names.length ? names.join(", ") : "…")]; }

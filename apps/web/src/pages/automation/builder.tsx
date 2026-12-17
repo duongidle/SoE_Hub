@@ -100,12 +100,22 @@ function Builder({ detail }: { detail: AutoDetail }) {
   useEffect(() => { if (LEGACY_DIALOG[tabState.tab]) setTab({ tab: "flow" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [selected, setSelected] = useState<string | null>(() => (tabState.step && detail.draft?.nodes?.some((n) => n.id === tabState.step) ? tabState.step : null));
   const [picker, setPicker] = useState<Picker>(null);
-  const [panelTab, setPanelTab] = useState<"setup" | "check">("setup");
   const [saveState, setSaveState] = useState<SaveState>("idle");
   const [conflict, setConflict] = useState(false);
   const [removing, setRemoving] = useState<string | null>(null);
   const [clip, setClip] = useState<FlowNode | null>(null);
   const [testOpen, setTestOpen] = useState(false);
+  // Esc closes the step panel unless something above it (a menu, a picker, a window) takes the key.
+  useEffect(() => {
+    if (!selected || picker || testOpen || dialog) return;
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || e.defaultPrevented) return;
+      if (document.querySelector("[data-radix-popper-content-wrapper], [role=listbox], [role=menu], [role=dialog], [aria-modal=true]")) return;
+      setSelected(null);
+    };
+    document.addEventListener("keydown", esc);
+    return () => document.removeEventListener("keydown", esc);
+  }, [selected, picker, testOpen, dialog]);
   const [result, setResult] = useState<TestResult | null>(null);
   /** The last trial run, kept after the banner is closed: the values the "Chèn dữ liệu" list shows come from it. */
   const [lastRun, setLastRun] = useState<TestResult | null>(null);
@@ -200,21 +210,19 @@ function Builder({ detail }: { detail: AutoDetail }) {
   } : null;
   const unpublished = detail.published_version ? (currentQ.data ? stable(currentQ.data.flow) !== stable(flow) : false) : flow.nodes.length > 0;
 
-  const select = (nid: string | null) => { setSelected(nid); if (nid) setPicker(null); setPanelTab(result && nid && marks.has(nid) ? "check" : "setup"); };
+  const select = (nid: string | null) => { setSelected(nid); if (nid) setPicker(null); };
   const insert = (parent: string, slot: string, pick: Pick) => {
     const nid = newNodeId(flow);
     const n: FlowNode = { id: nid, type: pick.type, label: "", config: configOfPick(pick) };
     edit((f) => insertAt(f, catalog, parent, slot, n));
     setPicker(null);
     setSelected(nid);
-    setPanelTab("setup");
   };
   const addTrigger = (type: NodeType) => {
     const nid = "t1";
     edit(() => flowWithTrigger({ id: nid, type, label: "", config: {} }));
     setPicker(null);
     setSelected(nid);
-    setPanelTab("setup");
   };
   const doRemove = (nid: string, branches: boolean) => {
     const before = flow;
@@ -301,7 +309,6 @@ function Builder({ detail }: { detail: AutoDetail }) {
       setTestOpen(false);
       setPicker(null);
       setSelected(v.node_id ?? r.steps.find((s) => s.status === "failed")?.node_id ?? r.steps[r.steps.length - 1]?.node_id ?? null);
-      setPanelTab("check");
     },
   });
   const testNode = (nid: string) => {
@@ -412,7 +419,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
       {confirmStatus.dialog}
       {conflict && (
         <div role="alert" className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-[12px] border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn sm:mx-6" data-testid="conflict">
-          Bản nháp đã được sửa ở nơi khác, nên bản của bạn chưa lưu.
+          Bản nháp đã được sửa ở nơi khác. Thay đổi của bạn chưa được lưu.
           <Button variant="secondary" onClick={() => void reload()}>Tải lại bản mới</Button>
         </div>
       )}
@@ -434,14 +441,14 @@ function Builder({ detail }: { detail: AutoDetail }) {
                     <span className="hidden shrink-0 text-xs text-muted-foreground md:inline">· không lưu dữ liệu</span>
                     <span className="flex shrink-0 items-center">
                       <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50" onClick={() => run.mutate({ sample: lastSample ?? {} })} disabled={readOnly || run.isPending} aria-label="Chạy lại" title="Chạy lại" data-testid="test-rerun"><RotateCcw size={15} aria-hidden className={run.isPending ? "animate-spin" : undefined} /></button>
-                      <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => { setResult(null); setPanelTab("setup"); }} aria-label="Đóng kết quả chạy thử" title="Đóng" data-testid="test-close"><X size={15} aria-hidden /></button>
+                      <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => { setResult(null); }} aria-label="Đóng kết quả chạy thử" title="Đóng" data-testid="test-close"><X size={15} aria-hidden /></button>
                     </span>
                   </div>
                 )}
               </>
             ) : (
               <div className="flex h-full flex-col items-center justify-center" style={{ backgroundImage: "radial-gradient(var(--color-border) 1.2px, transparent 1.2px)", backgroundSize: "18px 18px" }}>
-                {readOnly ? <p className="rounded-[10px] bg-card px-4 py-3 text-sm text-muted-foreground">Luồng này chưa có bước nào.</p> : (
+                {readOnly ? <p className="rounded-[10px] bg-card px-4 py-3 text-sm text-muted-foreground">Chưa có bước nào.</p> : (
                   <button type="button" data-testid="pick-trigger" onClick={() => { setSelected(null); setPicker({ kind: "trigger" }); }} className={cn("flex h-[84px] w-[300px] items-center justify-center gap-2 rounded-[14px] border-2 border-dashed bg-card text-sm font-semibold text-primary hover:border-primary-border", picker?.kind === "trigger" ? "border-primary" : "border-border")}>
                     <Plus size={16} aria-hidden /> Chọn khi nào chạy
                   </button>
@@ -460,7 +467,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
               onPick={(t) => {
                 if (picker.kind === "trigger") addTrigger(t.type);
                 else if (picker.kind === "insert") insert(picker.parent, picker.slot, t);
-                else { const nid = picker.id; setPicker(null); edit((f) => changeType(f, catalog, nid, t.type, configOfPick(t))); setSelected(nid); setPanelTab("setup"); }
+                else { const nid = picker.id; setPicker(null); edit((f) => changeType(f, catalog, nid, t.type, configOfPick(t))); setSelected(nid); }
               }}
             />
           ) : panelNode ? (
@@ -485,8 +492,6 @@ function Builder({ detail }: { detail: AutoDetail }) {
               step={[...(result?.steps ?? [])].reverse().find((s) => s.node_id === panelNode.id) ?? null}
               onTestNode={() => testNode(panelNode.id)}
               testing={run.isPending}
-              tab={panelTab}
-              onTab={setPanelTab}
               onHint={(a) => (a === "settings" ? setDialog("settings") : a === "connections" ? void nav({ to: "/automation/ket-noi" }) : undefined)}
             />
             </SampleContext.Provider>
