@@ -65,7 +65,7 @@ Menu trái **Automation** (mọi người dùng): Tổng quan · Cần xử lý 
 
 Builder: tab **Luồng · Đã phát hành · Phiên bản · Lượt chạy · Cài đặt**; nút **Chạy thử · Phát hành**; trạng thái `Nháp` / `Đang chạy` / `Tạm dừng`.
 
-- Canvas dọc tự xếp: TRIGGER → các bước → KẾT THÚC. Chèn bằng "+" giữa hai node; menu ⋯ của node: Đổi node · Nhân bản · Dán sau · Xoá. Điều kiện có hai nhánh "Đúng" / "Sai"; Lặp có nhánh "Mỗi phần tử" và "Xong". Không kéo thả tự do; zoom và kéo khung nhìn được. Dùng React Flow (`@xyflow/react`, MIT) để vẽ, vị trí do bộ xếp tự tính.
+- Canvas dọc tự xếp: TRIGGER → các bước → KẾT THÚC. Chèn bằng "+" giữa hai node; menu ⋯ của node: Đổi node · Nhân bản · Dán sau · Xoá. Điều kiện có hai nhánh "Đúng" / "Sai"; Lặp có nhánh "Mỗi phần tử" và "Xong". Bố cục vẫn tự xếp (không lưu toạ độ, không nối dây tay), nhưng thao tác mượt (Dương 17/12, đổi quy định 12/12): kéo một bước hoặc cả nhánh để đổi chỗ, thả vào khe "+" sáng lên; kéo loại bước từ khay trái thả vào khe; thẻ trượt về chỗ mới khi chèn/xoá/đổi chỗ; kéo nền để di chuyển, cuộn hai ngón/pinch để zoom, bản đồ thu nhỏ, gập nhánh; đường nối bo cong, chạy thử có chấm chạy dọc đường đã đi, rê vào đường nối hiện "+". Chi tiết: quyết định khi code 13J. Dùng React Flow (`@xyflow/react`, MIT) để vẽ, vị trí do bộ xếp tự tính.
 - Panel phải 360px cấu hình node. Ô chọn datahub, bảng, cột, người, list, mẫu là ô chọn từ danh sách (chuẩn giao diện "chọn thay vì gõ"). Ô văn bản chèn biến bằng nút **Chèn biến** (chip). Ô giá trị đổi được giữa **Cố định** và **Công thức**.
 - Cài đặt: chạy lại cho cùng bản ghi (cho / không), bỏ qua thay đổi do chính automation này gây ra (mặc định bật), chạy với dữ liệu nhập hàng loạt (mặc định tắt), trần lượt chạy mỗi giờ, báo lỗi (ngay, tối đa 1 lần/giờ).
 - Lượt chạy: danh sách (lọc trạng thái, thời gian), chi tiết lượt mở canvas tô màu từng node, đầu vào/đầu ra từng bước, lỗi, nút **Chạy lại**.
@@ -207,7 +207,7 @@ Timeout 10 giây; phản hồi ≤ 1 MB; chặn địa chỉ nội bộ/loopback
 | Chờ người duyệt trong luồng | Dùng chuỗi duyệt Workhub + trigger |
 | Gộp nhánh (Merge), rẽ theo tỉ lệ (A/B) | Luồng hình cây đủ cho nhu cầu hiện có |
 | Thư mục automation | Số automation còn ít |
-| Kéo thả tự do trên canvas | Tự xếp + "+" đủ dùng, dễ dùng bằng bàn phím |
+| Kéo thả tự do trên canvas (lưu toạ độ, nối dây tay) | Luồng là cây, tự xếp không bao giờ rối; nối dây tay biến luồng thành đồ thị, phải sửa engine. Thay bằng tự xếp + kéo đổi chỗ, khay kéo thả, hiệu ứng (Dương 17/12) |
 
 ## 14. Đổi quy định đã chốt
 
