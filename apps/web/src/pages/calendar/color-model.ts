@@ -83,8 +83,8 @@ export const contrast = (a: string, b: string): number => { const x = luminance(
 
 export const WHITE = "#FFFFFF";
 export const DARK_TEXT = "#1F1F1F";
-/** White text on a solid block, like Google. Only a colour white cannot be read on (Banana) takes dark text. */
-export const MIN_WHITE_CONTRAST = 2.5;
+/** White text on a solid block, like Google (Dương 18/12): white on every palette colour except the yellow-green group (Banana, Citron, Avocado, contrast with white 1.8 or less), which takes dark text. The threshold splits exactly those two groups (the next colour, Mango, is 2.37). Everything that paints a calendar colour goes through `textOn`. */
+export const MIN_WHITE_CONTRAST = 2.2;
 export const textOn = (hex: string): string => (contrast(hex, WHITE) >= MIN_WHITE_CONTRAST ? WHITE : DARK_TEXT);
 
 interface CalLike { id: string; primary: boolean; owned?: boolean; color: string | null }

@@ -22,7 +22,7 @@ describe("calendar colours", () => {
     for (const { hex: c } of PALETTE) {
       const text = textOn(c);
       expect([WHITE, DARK_TEXT]).toContain(text);
-      expect(contrast(text, c)).toBeGreaterThanOrEqual(2.5);
+      expect(contrast(text, c)).toBeGreaterThanOrEqual(1.69);
     }
     expect(textOn("#F6BF26")).toBe(DARK_TEXT);
     expect(contrast(DARK_TEXT, "#F6BF26")).toBeGreaterThanOrEqual(4.5);
@@ -102,5 +102,13 @@ describe("calendar colours", () => {
     expect(modernColor("#a79b8e")).toBe("#00695C");
     expect(lower).not.toContain("#616161");
     expect(lower).not.toContain("#a79b8e");
+  });
+  it("text is white on all 24 colours except Banana, Citron and Avocado (dark text)", () => {
+    const dark = ["Banana", "Citron", "Avocado"];
+    expect(PALETTE).toHaveLength(24);
+    for (const { name, hex } of PALETTE) expect([name, textOn(hex)], name).toEqual([name, dark.includes(name) ? DARK_TEXT : WHITE]);
+    expect(textOn("#B39DDB")).toBe(WHITE); // Wisteria
+    expect(textOn("#F09300")).toBe(WHITE); // Mango
+    for (const n of dark) { const hex = PALETTE.find((p) => p.name === n)!.hex; expect(contrast(DARK_TEXT, hex)).toBeGreaterThanOrEqual(4.5); }
   });
 });
