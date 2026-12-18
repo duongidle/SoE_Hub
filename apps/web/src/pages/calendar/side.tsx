@@ -21,18 +21,18 @@ export function MiniMonth({ anchor, today, inView, onPick }: { anchor: string; t
       <div className="mb-1 flex items-center justify-between px-1">
         <span className="text-[13px] font-semibold tabular-nums">{title}</span>
         <span className="flex">
-          <button type="button" aria-label="Tháng trước" onClick={() => setShown(step(shown, -1))} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted"><ChevronLeft size={14} aria-hidden /></button>
-          <button type="button" aria-label="Tháng sau" onClick={() => setShown(step(shown, 1))} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted"><ChevronRight size={14} aria-hidden /></button>
+          <button type="button" aria-label="Tháng trước" onClick={() => setShown(step(shown, -1))} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-border/60"><ChevronLeft size={14} aria-hidden /></button>
+          <button type="button" aria-label="Tháng sau" onClick={() => setShown(step(shown, 1))} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-border/60"><ChevronRight size={14} aria-hidden /></button>
         </span>
       </div>
-      <div className="grid grid-cols-7 text-center text-[10px] text-faint">{[1, 2, 3, 4, 5, 6, 7].map((w) => <span key={w} className="py-0.5">{weekdayName(w)}</span>)}</div>
+      <div className="grid grid-cols-7 text-center text-[11px] text-muted-foreground">{[1, 2, 3, 4, 5, 6, 7].map((w) => <span key={w} className="py-0.5">{weekdayName(w)}</span>)}</div>
       {monthGrid(`${shown}-01`).map((week) => (
         <div key={week[0]} className="grid grid-cols-7">
           {week.map((d) => {
             const inRange = d >= inView.from && d <= inView.to;
             return (
               <button key={d} type="button" onClick={() => onPick(d)} aria-label={`Chọn ngày ${d.slice(8, 10)}/${d.slice(5, 7)}`} aria-current={d === today ? "date" : undefined}
-                className={cn("m-px grid h-7 place-items-center rounded-full text-[11px] tabular-nums hover:bg-primary-soft", monthOf(d) !== shown && "text-faint", inRange && "bg-primary-soft", d === today && "bg-primary font-semibold text-primary-foreground hover:bg-primary")}>
+                className={cn("m-px grid h-7 place-items-center rounded-full text-[11px] tabular-nums hover:bg-primary-soft", monthOf(d) !== shown && "text-muted-foreground/60", inRange && "bg-primary-soft", d === today && "bg-primary font-semibold text-primary-foreground hover:bg-primary")}>
                 {Number(d.slice(8, 10))}
               </button>
             );
@@ -64,7 +64,7 @@ function Group({ id, title, testid, children }: { id: string; title: string; tes
     <section aria-label={title} className="flex flex-col gap-0.5" data-testid={testid}>
       <div className="mb-1 flex items-center justify-between px-1">
         <h3 className="text-[13px] font-semibold">{title}</h3>
-        <button type="button" onClick={flip} aria-expanded={open} aria-label={`${open ? "Thu gọn" : "Mở"} ${title}`} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-muted" data-testid={`${testid}-fold`}>
+        <button type="button" onClick={flip} aria-expanded={open} aria-label={`${open ? "Thu gọn" : "Mở"} ${title}`} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-border/60" data-testid={`${testid}-fold`}>
           {open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
         </button>
       </div>
@@ -73,7 +73,7 @@ function Group({ id, title, testid, children }: { id: string; title: string; tes
   );
 }
 
-const ROW = "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-1 text-sm hover:bg-muted";
+const ROW = "flex min-h-8 cursor-pointer items-center gap-2.5 rounded-md px-1 text-sm hover:bg-border/60";
 
 /**
  * The left column like Google Calendar (10U-G): "Lịch của tôi" (my calendars and the tasks of Workhub, all of ONE colour) and "Lịch khác" (calendars I subscribed to in Google and the people

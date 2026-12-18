@@ -10,7 +10,8 @@ import type { EventDetail } from "./event-model";
 
 export interface CalendarInfo { id: string; summary: string; primary: boolean; color: string | null; selected: boolean; /** I own it; false = subscribed to (shown in "Lịch khác", read live). */ owned: boolean }
 export interface CalItem { id: string | null; calendar_id: string; event_id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean; source: "cache" | "google";
-  /** My answer to the invitation, when the server sends it (Google events I was invited to). */ response_status?: "needsAction" | "declined" | "tentative" | "accepted" | null }
+  /** My answer to the invitation, when the server sends it (Google events I was invited to). */ response_status?: "needsAction" | "declined" | "tentative" | "accepted" | null;
+  /** The colour picked for this event in Google (colorId "1".."11"); null/absent = the colour of its calendar. */ color_id?: string | null }
 export interface CalendarList {
   linked: boolean; state: "ok" | "revoked" | "needs_reconsent" | null; calendars: CalendarInfo[]; calendars_loaded: boolean;
   items: CalItem[]; last_sync_at: string | null; last_error: string | null; syncing: boolean;

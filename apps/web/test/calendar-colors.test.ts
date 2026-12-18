@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { APP_INDIGO, colorsOf, contrast, DARK_TEXT, EVENT_COLOR_IDS, mineColor, modernColor, PALETTE, textOn, WHITE } from "../src/pages/calendar/color-model";
+import { APP_INDIGO, blockStyle, colorsOf, contrast, DARK_TEXT, EVENT_COLOR_IDS, freeColor, inkHex, isOutlined, mineColor, modernColor, OLD_CALENDAR_COLORS, PALETTE, textOn, themeCard, WHITE } from "../src/pages/calendar/color-model";
 
 const lower = PALETTE.map((p) => p.hex.toLowerCase());
 
 describe("calendar colours", () => {
   it("maps the pale calendar colours of Google to a dark palette colour", () => {
     expect(modernColor("#9fe1e7")).toBe("#039BE5");
-    expect(modernColor("#a4bdfc")).toBe("#3F51B5");
+    expect(modernColor("#a4bdfc")).toBe("#4285F4"); // a pale blue: the nearest of the 24 by hue
     expect(modernColor("#4285f4")).not.toBe("#7986CB");
   });
   it("never gives white, grey or an unreadable colour", () => {
@@ -45,5 +45,54 @@ describe("calendar colours", () => {
     expect(modernColor(APP_INDIGO)).toBe(APP_INDIGO);
     expect(contrast(WHITE, APP_INDIGO)).toBeGreaterThanOrEqual(4.5);
     expect(colorsOf([{ id: "g", primary: true, color: "#9e9e9e" }]).get("g")).toBe("#3F51B5");
+  });
+
+  it("the palette has the 24 colours of Google, all different (10U-H)", () => {
+    expect(PALETTE).toHaveLength(24);
+    expect(new Set(lower).size).toBe(24);
+  });
+  it("the 24 colours of the old calendar API each map to a palette colour, and to 24 different ones", () => {
+    const old = Object.entries(OLD_CALENDAR_COLORS);
+    expect(old).toHaveLength(24);
+    for (const [raw, modern] of old) expect(modernColor(raw)).toBe(modern);
+    expect(new Set(old.map(([, m]) => m)).size).toBe(24);
+    for (const [, m] of old) expect(lower).toContain(m.toLowerCase());
+  });
+  it("two calendars with two different colours in Google come out as two different colours", () => {
+    const raws = Object.keys(OLD_CALENDAR_COLORS);
+    const out = new Set(raws.map((r) => modernColor(r)));
+    expect(out.size).toBe(raws.length);
+    expect(modernColor("#fad165")).not.toBe(modernColor("#fbe983"));
+    expect(modernColor("#9fe1e7")).not.toBe(modernColor("#9fc6e7"));
+  });
+  it("a person looked up takes the first colour that nobody uses", () => {
+    const taken = [modernColor("#9fe1e7"), "#8E24AA"];
+    const first = freeColor(taken);
+    expect(taken).not.toContain(first);
+    const second = freeColor([...taken, first]);
+    expect(second).not.toBe(first);
+    expect(taken).not.toContain(second);
+    const all = PALETTE.map((p) => p.hex);
+    expect(freeColor(all)).toBeTruthy();
+    const seen = new Set<string>();
+    const used: string[] = [];
+    for (let i = 0; i < 24; i++) { const c = freeColor(used); expect(seen.has(c)).toBe(false); seen.add(c); used.push(c); }
+  });
+  it("an invitation not accepted is an outline block: card behind, frame and text in the colour; accepted or no guests is solid", () => {
+    for (const r of ["needsAction", "tentative", "declined"] as const) {
+      expect(isOutlined(r)).toBe(true);
+      const s = blockStyle("#039BE5", r);
+      expect(s.backgroundColor).toBe("var(--card)");
+      expect(s.boxShadow).toContain("inset 0 0 0 1.5px #039BE5");
+    }
+    for (const r of ["accepted", null, undefined] as const) {
+      expect(isOutlined(r)).toBe(false);
+      expect(blockStyle("#039BE5", r).backgroundColor).toBe("#039BE5");
+    }
+  });
+  it("the text of an outline block reaches a contrast of 4.5 on the card, in the light and in the dark theme, for every colour of the palette", () => {
+    for (const { hex } of PALETTE) {
+      for (const theme of [0, 1] as const) expect(contrast(inkHex(hex, theme), themeCard(theme)), `${hex} theme ${theme}`).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

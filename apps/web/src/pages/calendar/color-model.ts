@@ -5,8 +5,20 @@ export interface PaletteColor { name: string; hex: string }
 export const PALETTE: PaletteColor[] = [
   { name: "Tomato", hex: "#D50000" }, { name: "Flamingo", hex: "#E67C73" }, { name: "Tangerine", hex: "#F4511E" }, { name: "Banana", hex: "#F6BF26" }, { name: "Sage", hex: "#33B679" },
   { name: "Basil", hex: "#0B8043" }, { name: "Peacock", hex: "#039BE5" }, { name: "Blueberry", hex: "#3F51B5" }, { name: "Lavender", hex: "#7986CB" }, { name: "Grape", hex: "#8E24AA" },
+  // The rest of the 24 colours a calendar can have in Google today.
+  { name: "Beetroot", hex: "#AD1457" }, { name: "Raspberry", hex: "#D81B60" }, { name: "Pumpkin", hex: "#EF6C00" }, { name: "Mango", hex: "#F09300" }, { name: "Citron", hex: "#E4C441" },
+  { name: "Avocado", hex: "#C0CA33" }, { name: "Pistachio", hex: "#7CB342" }, { name: "Eucalyptus", hex: "#009688" }, { name: "Cobalt", hex: "#4285F4" }, { name: "Wisteria", hex: "#B39DDB" },
+  { name: "Amethyst", hex: "#9E69AF" }, { name: "Cocoa", hex: "#795548" }, { name: "Graphite", hex: "#616161" }, { name: "Birch", hex: "#A79B8E" },
 ];
+/** The 24 colours of the old calendar colour API of Google ("1".."24" -> hex), each mapped to the colour Google shows for it today. All 24 map to 24 different colours. */
+export const OLD_CALENDAR_COLORS: Record<string, string> = {
+  "#ac725e": "#795548", "#d06b64": "#E67C73", "#f83a22": "#D50000", "#fa573c": "#F4511E", "#ff7537": "#EF6C00", "#ffad46": "#F09300",
+  "#42d692": "#33B679", "#16a765": "#0B8043", "#7bd148": "#7CB342", "#b3dc6c": "#C0CA33", "#fbe983": "#E4C441", "#fad165": "#F6BF26",
+  "#92e1c0": "#009688", "#9fe1e7": "#039BE5", "#9fc6e7": "#4285F4", "#4986e7": "#3F51B5", "#9a9cff": "#7986CB", "#b99aff": "#B39DDB",
+  "#c2c2c2": "#616161", "#cabdbf": "#A79B8E", "#cca6ac": "#AD1457", "#f691b2": "#D81B60", "#cd74e6": "#9E69AF", "#a47ae2": "#8E24AA",
+};
 const BLUEBERRY = "#3F51B5";
+const PALE_NAMES = new Set(["Lavender", "Wisteria", "Graphite", "Birch", "Cocoa"]);
 /** The indigo of the app: the colour of everything of mine while Google does not say which one my own calendar has. */
 export const APP_INDIGO = "#4F46E5";
 
@@ -41,12 +53,14 @@ export function modernColor(raw: string | null | undefined): string {
   if (!rgb) return BLUEBERRY;
   const hex = `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
   if (hex === APP_INDIGO || PALETTE.some((p) => p.hex === hex)) return hex;
+  const old = OLD_CALENDAR_COLORS[hex.toLowerCase()];
+  if (old) return old;
   const c = hsl(rgb);
   if (c.s < 0.15) return BLUEBERRY;
   let best = PALETTE[7]!.hex;
   let bestD = Infinity;
   for (const p of PALETTE) {
-    if (p.name === "Lavender") continue; // too pale to be picked by guess: only when Google names it
+    if (PALE_NAMES.has(p.name)) continue; // too pale or too grey to be picked by guess: only when Google names it exactly
     const q = hsl(parse(p.hex)!);
     const dh = Math.min(Math.abs(c.h - q.h), 360 - Math.abs(c.h - q.h)) / 180;
     const d = dh + 0.4 * Math.abs(c.l - q.l);
@@ -70,8 +84,6 @@ export const DARK_TEXT = "#1F1F1F";
 /** White text on a solid block, like Google. Only a colour white cannot be read on (Banana) takes dark text. */
 export const MIN_WHITE_CONTRAST = 2.5;
 export const textOn = (hex: string): string => (contrast(hex, WHITE) >= MIN_WHITE_CONTRAST ? WHITE : DARK_TEXT);
-/** The same colour, darker (for the stripes of an invitation not answered yet). */
-export const darker = (c: string): string => `color-mix(in srgb, ${c} 86%, #000)`;
 
 interface CalLike { id: string; primary: boolean; owned?: boolean; color: string | null }
 /** The one colour of "Lịch của tôi" (10U-G, Dương 18/12): the colour of my primary calendar, or the indigo of the app when it is not known. My events, my other calendars, my tasks and the ticks of that group all use it. */
@@ -80,3 +92,41 @@ export const mineColor = (cals: readonly CalLike[]): string => { const p = cals.
 export const colorsOf = (cals: readonly CalLike[]): Map<string, string> => { const mine = mineColor(cals); return new Map(cals.map((c) => [c.id, c.owned === false ? modernColor(c.color) : mine])); };
 /** Solid block style for a colour. */
 export const solid = (c: string): { backgroundColor: string; color: string } => ({ backgroundColor: c, color: textOn(c) });
+
+// ---- the block of an event whose invitation is not accepted (10U-H): outline, not solid ----------------------------------------------------------------------------------------
+const mixRgb = (a: [number, number, number], b: [number, number, number], pb: number): [number, number, number] => [0, 1, 2].map((i) => Math.round(a[i]! * (1 - pb) + b[i]! * pb)) as [number, number, number];
+const toHex = (rgb: [number, number, number]): string => `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`;
+/** The foreground and the card of the light and the dark theme (index.css), for the contrast of the ink. */
+const THEMES: { fg: [number, number, number]; card: string }[] = [{ fg: [0x1e, 0x1b, 0x3a], card: "#ffffff" }, { fg: [0xe6, 0xe8, 0xf2], card: "#1a1d2b" }];
+export const INK_CONTRAST = 4.5;
+/** How much of the foreground colour (0-1, steps of 5%) the colour must take to read on the card in both themes. */
+export function inkShare(color: string): number {
+  const rgb = parse(color) ?? [0, 0, 0];
+  for (let p = 0; p <= 100; p += 5) {
+    if (THEMES.every((t) => contrast(toHex(mixRgb(rgb, t.fg, p / 100)), t.card) >= INK_CONTRAST)) return p / 100;
+  }
+  return 1;
+}
+/** The colour of text (and icons) on the card for a calendar colour: the colour itself, deepened toward the foreground just enough to reach a contrast of 4.5 (yellow, pink and the like need more). Works in light and dark. */
+export const inkOn = (color: string): string => { const p = Math.round(inkShare(color) * 100); return p === 0 ? color : `color-mix(in srgb, ${color} ${100 - p}%, var(--foreground))`; };
+/** The same ink as a hex in the given theme (for tests): the mix of the colour with the foreground of that theme. */
+export const inkHex = (color: string, theme: 0 | 1): string => toHex(mixRgb(parse(color) ?? [0, 0, 0], THEMES[theme]!.fg, inkShare(color)));
+export const themeCard = (theme: 0 | 1): string => THEMES[theme]!.card;
+/** Outline block: the card behind, the frame and the text in the colour of the calendar. */
+export const outlined = (c: string): { backgroundColor: string; color: string; boxShadow: string } => ({ backgroundColor: "var(--card)", color: inkOn(c), boxShadow: `inset 0 0 0 1.5px ${c}, 0 0 0 1px var(--card)` });
+/** A thin ring of the card colour around a solid block, so blocks stacked over each other stay apart. */
+export const SEPARATOR_SHADOW = "0 0 0 1px var(--card)";
+export type Answer = "needsAction" | "declined" | "tentative" | "accepted" | null | undefined;
+/** Answered yes, or no guests at all (null): a solid block. Not answered, maybe, declined: an outline block. */
+export const isOutlined = (r: Answer): boolean => r === "needsAction" || r === "tentative" || r === "declined";
+/** The style of a block of an event by my answer (or the answer of the owner of that calendar). */
+export const blockStyle = (c: string, r: Answer): { backgroundColor: string; color: string; boxShadow: string } => (isOutlined(r) ? outlined(c) : { ...solid(c), boxShadow: SEPARATOR_SHADOW });
+export const maybeMark = (r: Answer): string => (r === "tentative" ? "? " : "");
+
+/** The first colour of the palette that nobody uses yet (the vivid colours first); when all 24 are used, the first of the palette again. */
+const PICK_ORDER = ["Grape", "Tangerine", "Basil", "Flamingo", "Peacock", "Tomato", "Sage", "Lavender", "Banana", "Blueberry", "Raspberry", "Pumpkin", "Eucalyptus", "Cobalt", "Beetroot", "Mango", "Pistachio", "Amethyst", "Citron", "Avocado", "Cocoa", "Wisteria", "Birch", "Graphite"];
+export function freeColor(taken: Iterable<string>): string {
+  const used = new Set([...taken].map((c) => c.toUpperCase()));
+  const hex = PICK_ORDER.map((n) => PALETTE.find((p) => p.name === n)!.hex);
+  return hex.find((h) => !used.has(h.toUpperCase())) ?? hex[used.size % hex.length]!;
+}

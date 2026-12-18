@@ -9,12 +9,12 @@ import { useWorkloadConfig } from "../workload/use-workload";
 import { inLunch } from "../workload/workload-model";
 import type { ListDetail, Task } from "../types";
 import { useCalendarList, type CalItem, type CalendarList } from "../../calendar/api";
-import { colorsOf, mineColor, solid } from "../../calendar/color-model";
-import { chipStyle, EventChip, EventResizeEdge } from "../../calendar/event-chip";
+import { colorsOf, mineColor, SEPARATOR_SHADOW, solid } from "../../calendar/color-model";
+import { BlockText, chipStyle, EventChip, EventResizeEdge } from "../../calendar/event-chip";
 import { MineColorContext, useMineColor } from "../../calendar/mine-color";
 import { resizedWhen } from "../../calendar/event-model";
 import { CalendarToolbar, HOUR_PX, MonthCellBox, MonthGrid, TimeGrid, useCalendarNav, useNowMinute } from "../../calendar/grid";
-import { allDayOf, placeBlocks, timedBlocks } from "../../calendar/layout";
+import { allDayOf, placeBlocks, spotOf, timedBlocks } from "../../calendar/layout";
 import { useEventMoves, useEventPanels } from "../../calendar/use-event-moves";
 import { dayBlocks, dueOnly, onDay, parseDropId, resizedEnd, trayOf, type Block } from "./calendar-model";
 import type { TaskMoves } from "./moves";
@@ -32,9 +32,9 @@ function Chip({ task, onOpen, className, style, children, plain }: { task: Task;
   const act = useTaskActions();
   const mine = useMineColor();
   return (
-    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} style={plain ? style : { ...solid(mine), ...style }} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
+    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} style={plain ? style : { ...solid(mine), boxShadow: SEPARATOR_SHADOW, ...style }} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
       onClick={() => onOpen(task.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(task.id); }}
-      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", !isOpenStatus(task.status) && "line-through opacity-60", isDragging && "opacity-30", className)}>
+      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[15px] hover:z-[4] focus-visible:z-[4]", !isOpenStatus(task.status) && "line-through opacity-60", isDragging && "opacity-30", className)}>
       {children ?? task.name}
     </div>
   );
@@ -64,7 +64,7 @@ function DayItems({ day, tasks, events, onOpen, ev, onResize }: { day: string; t
     ...timedBlocks(events, day).map((m) => ({ item: { ev: m.item }, start: m.start, end: m.end })),
   ]), [tasks, events, day]);
   const [grow, setGrow] = useState<{ id: string; end: number } | null>(null);
-  const spot = (p: { start: number; col: number; cols: number }, end: number) => ({ top: (p.start / 60) * HOUR_PX, height: Math.max(20, ((end - p.start) / 60) * HOUR_PX - 2), left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)` });
+  const spot = (p: { start: number; left: number; width: number }, end: number) => ({ top: (p.start / 60) * HOUR_PX, height: Math.max(20, ((end - p.start) / 60) * HOUR_PX - 2), ...spotOf(p) });
   return (
     <>
       {placed.map((p) => {
@@ -74,8 +74,7 @@ function DayItems({ day, tasks, events, onOpen, ev, onResize }: { day: string; t
           const grown = ev.moves.grow?.key === key ? ev.moves.grow.end : p.end;
           return (
             <EventChip key={key} item={e} day={day} color={ev.colors.get(e.calendar_id)} dragId={`ev|${key}|${day}`} onOpen={ev.onEvent} className="absolute z-[2] flex flex-col px-1.5 py-0.5" style={spot(p, grown)}>
-              <span className="block truncate font-medium">{e.title || "(Không có tiêu đề)"}</span>
-              <span className="block truncate opacity-80">{vnTime(e.start)} - {vnTime(e.end)}</span>
+              <BlockText title={e.title || "(Không có tiêu đề)"} time={`${vnTime(e.start)} - ${vnTime(e.end)}`} height={spot(p, grown).height} />
               <EventResizeEdge item={e} start={p.start} end={p.end} onDrag={(end) => ev.moves.setGrow(end === null ? null : { key, end })} onDone={(end) => void ev.moves.commit(e, resizedWhen(day, end))} />
             </EventChip>
           );
@@ -83,8 +82,7 @@ function DayItems({ day, tasks, events, onOpen, ev, onResize }: { day: string; t
         const t = p.item.task;
         return (
           <Chip key={t.id} task={t} onOpen={onOpen} className="absolute z-[2] flex flex-col rounded-lg px-[7px] py-1" style={spot(p, grow?.id === t.id ? grow.end : p.end)}>
-            <span className="block truncate font-medium">{t.kind === "meeting" ? "[Họp] " : ""}{t.name}</span>
-            <span className="block truncate opacity-80">{vnTime(t.plan_start!)}{t.plan_end ? `–${vnTime(t.plan_end)}` : ""}</span>
+            <BlockText title={`${t.kind === "meeting" ? "[Họp] " : ""}${t.name}`} time={`${vnTime(t.plan_start!)}${t.plan_end ? `–${vnTime(t.plan_end)}` : ""}`} height={spot(p, grow?.id === t.id ? grow.end : p.end).height} />
             {canDrag(t) && <ResizeEdge block={{ task: t, start: p.start, end: p.end, col: p.col, cols: p.cols }} onDrag={(end) => setGrow(end === null ? null : { id: t.id, end })} onDone={(end) => onResize(t, day, end)} />}
           </Chip>
         );

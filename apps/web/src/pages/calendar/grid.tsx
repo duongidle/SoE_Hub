@@ -52,9 +52,9 @@ export function CalendarToolbar({ nav, before, after, className }: { nav: Calend
   return (
     <div className={cn("flex flex-wrap items-center gap-1.5 px-4 pb-2.5 pt-3", className)}>
       {before}
-      <button type="button" onClick={() => setAnchor(today)} className="mr-1 h-8 rounded-full border border-border bg-card px-4 text-[13px] font-medium hover:bg-muted">Hôm nay</button>
-      <button type="button" aria-label="Kỳ trước" onClick={() => step(-1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronLeft size={18} aria-hidden /></button>
-      <button type="button" aria-label="Kỳ sau" onClick={() => step(1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronRight size={18} aria-hidden /></button>
+      <button type="button" onClick={() => setAnchor(today)} className="mr-1 h-8 rounded-full border border-border bg-card px-4 text-[13px] font-medium hover:bg-border/60">Hôm nay</button>
+      <button type="button" aria-label="Kỳ trước" onClick={() => step(-1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-border/60 hover:text-foreground"><ChevronLeft size={18} aria-hidden /></button>
+      <button type="button" aria-label="Kỳ sau" onClick={() => step(1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-border/60 hover:text-foreground"><ChevronRight size={18} aria-hidden /></button>
       <h2 className="ml-1.5 text-lg font-medium tabular-nums" data-testid="cal-title">{title}</h2>
       <span className="flex-1" />
       {after}
@@ -66,7 +66,7 @@ export function CalendarToolbar({ nav, before, after, className }: { nav: Calend
 
 function Slot({ day, minute }: { day: string; minute: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: slotId(day, minute) });
-  return <div ref={setNodeRef} data-slot style={{ height: SLOT_PX }} className={cn(minute % 60 === 0 && "border-t border-border-soft", isOver && "bg-primary-soft")} />;
+  return <div ref={setNodeRef} data-slot style={{ height: SLOT_PX }} className={cn(minute % 60 === 0 && "border-t border-border", isOver ? "bg-primary-soft" : "hover:bg-primary-soft/50")} />;
 }
 
 const snap15 = (m: number): number => Math.round(m / 15) * 15;
@@ -78,7 +78,7 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
   const [drag, setDrag] = useState<{ from: number; to: number; y0: number; moved: boolean } | null>(null);
   const minuteAt = (clientY: number): number => Math.min(1440, Math.max(0, ((clientY - box.current!.getBoundingClientRect().top) / HOUR_PX) * 60));
   return (
-    <div ref={box} className="relative min-w-0 flex-1 border-l border-border-soft" data-testid={`cal-day-${day}`}
+    <div ref={box} className="relative min-w-0 flex-1 border-l border-border" data-testid={`cal-day-${day}`}
       onPointerDown={onCreate ? (e) => {
         if (e.button !== 0 || e.pointerType !== "mouse" || !(e.target as HTMLElement).closest("[data-slot]")) return;
         const m = minuteAt(e.clientY);
@@ -98,7 +98,7 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
       }}
       onPointerCancel={() => setDrag(null)}>
       {Array.from({ length: SLOTS }, (_, i) => <Slot key={i} day={day} minute={i * SLOT} />)}
-      {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className="pointer-events-none absolute inset-x-0 z-[1] overflow-hidden opacity-50 [background-image:repeating-linear-gradient(135deg,var(--workspace)_0_6px,var(--lane)_6px_12px)]" style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }} />}
+      {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className="pointer-events-none absolute inset-x-0 z-[1] overflow-hidden [background-image:repeating-linear-gradient(135deg,color-mix(in_srgb,var(--border)_75%,var(--card))_0_5px,var(--lane)_5px_10px)]" style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }} />}
       {children}
       {drag?.moved && <div aria-hidden data-testid="cal-ghost" className="pointer-events-none absolute inset-x-1 z-[3] rounded-md bg-primary/25 ring-1 ring-primary" style={{ top: (Math.min(drag.from, drag.to) / 60) * HOUR_PX, height: Math.max(8, (Math.abs(drag.to - drag.from) / 60) * HOUR_PX) }} />}
       {day === today && <div aria-hidden className="pointer-events-none absolute -left-1 right-0 z-10 h-0.5 bg-bad-dot" style={{ top: (nowMin / 60) * HOUR_PX }}><span className="absolute left-0 -top-[3px] size-2 rounded-full bg-bad-dot" /></div>}
@@ -109,7 +109,7 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
 /** The strip of whole-day items of a day (a drop target for "set the day"). */
 export function DayStripBox({ day, children }: { day: string; children?: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: dayId(day) });
-  return <div ref={setNodeRef} data-testid={`cal-strip-${day}`} className={cn("flex min-h-[34px] min-w-0 flex-1 flex-col gap-[3px] border-l border-border-soft p-1", isOver && "bg-primary-soft")}>{children}</div>;
+  return <div ref={setNodeRef} data-testid={`cal-strip-${day}`} className={cn("flex min-h-[34px] min-w-0 flex-1 flex-col gap-[3px] border-l border-border p-1", isOver && "bg-primary-soft")}>{children}</div>;
 }
 
 /** Ngày, N ngày, Tuần: the heads of the days, the strip of whole-day items and the hours. `column(day)` and `strip(day)` are the host's items. */
@@ -117,26 +117,26 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
   const scroller = useRef<HTMLDivElement>(null);
   // Open an hour before now (when today is in view), else at 8:00.
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX; }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The right edge lines up with the mode switch of the toolbar; the head and the all-day strip keep the same gutter as the scroll area, so the column lines match from top to bottom even when the browser always shows its scrollbar.
+  // A little room at the right edge inside the card; the head and the all-day strip keep the same gutter as the scroll area, so the column lines match from top to bottom even when the browser always shows its scrollbar.
   return (
-    <div className="flex min-h-0 flex-1 flex-col pr-3 sm:pr-4" data-testid="cal-time-grid">
+    <div className="flex min-h-0 flex-1 flex-col pr-2 sm:pr-4" data-testid="cal-time-grid">
       <div className="flex overflow-y-hidden [scrollbar-gutter:stable]">
         <div className="w-12 shrink-0" />
         {days.map((d) => (
-          <div key={d} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 border-l border-border-soft pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+          <div key={d} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 border-l border-border pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
             {weekdayName(isoWeekday(d))}
             <button type="button" disabled={!onDayHead || days.length === 1} onClick={() => onDayHead?.(d)} aria-label={`Xem ngày ${dm(d)}`} data-testid={`cal-head-${d}`}
-              className={cn("grid size-9 place-items-center rounded-full text-lg font-normal normal-case tracking-normal enabled:hover:bg-muted", d === today ? "bg-primary text-primary-foreground enabled:hover:bg-primary" : "text-foreground")}>{Number(d.slice(8, 10))}</button>
+              className={cn("grid size-9 place-items-center rounded-full text-lg font-normal normal-case tracking-normal enabled:hover:bg-border/60", d === today ? "bg-primary text-primary-foreground enabled:hover:bg-primary" : "text-foreground")}>{Number(d.slice(8, 10))}</button>
           </div>
         ))}
       </div>
-      <div className="flex overflow-y-hidden border-b border-border-soft [scrollbar-gutter:stable]">
-        <div className="flex w-12 shrink-0 items-start justify-end px-1 pt-1.5 whitespace-nowrap text-[10px] text-faint">Cả ngày</div>
+      <div className="flex overflow-y-hidden border-b border-border [scrollbar-gutter:stable]">
+        <div className="flex w-12 shrink-0 items-start justify-end px-1 pt-1.5 whitespace-nowrap text-[10px] text-muted-foreground">Cả ngày</div>
         {days.map((d) => <DayStripBox key={d} day={d}>{strip(d)}</DayStripBox>)}
       </div>
       <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto pt-3 [scrollbar-gutter:stable]" data-testid="cal-scroll">
         <div className="flex" style={{ height: 24 * HOUR_PX }}>
-          <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] leading-none tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
+          <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] leading-none tabular-nums text-muted-foreground" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
           {days.map((d) => <TimeColumn key={d} day={d} today={today} nowMin={nowMin} lunch={lunch} onCreate={onCreate}>{column(d)}</TimeColumn>)}
         </div>
       </div>
@@ -148,7 +148,7 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
 export function MonthCellBox({ day, month, today, onDay, onCreate, children }: { day: string; month: string; today: string; onDay: (d: string) => void; onCreate?: (d: string) => void; children?: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: dayId(day) });
   return (
-    <div ref={setNodeRef} data-testid={`cal-cell-${day}`} onClick={onCreate ? (e) => { if (e.target === e.currentTarget) onCreate(day); } : undefined} className={cn("flex min-h-[100px] min-w-0 flex-col gap-[3px] border-b border-l border-border-soft p-1.5", (isoWeekday(day) > 5 || day.slice(0, 7) !== month) && "bg-workspace", day.slice(0, 7) !== month && "text-faint", isOver && "bg-primary-soft")}>
+    <div ref={setNodeRef} data-testid={`cal-cell-${day}`} onClick={onCreate ? (e) => { if (e.target === e.currentTarget) onCreate(day); } : undefined} className={cn("flex min-h-[100px] min-w-0 flex-col gap-[3px] border-b border-l border-border p-1.5", (isoWeekday(day) > 5 || day.slice(0, 7) !== month) && "bg-lane", day.slice(0, 7) !== month && "text-muted-foreground/60", isOver && "bg-primary-soft")}>
       <button type="button" onClick={() => onDay(day)} aria-label={`Xem ngày ${dm(day)}`} className={cn("grid size-5 place-items-center self-start rounded-full text-xs tabular-nums hover:bg-primary-soft", day === today && "bg-primary font-semibold text-primary-foreground hover:bg-primary")}>{Number(day.slice(8, 10))}</button>
       {children}
     </div>
@@ -157,10 +157,10 @@ export function MonthCellBox({ day, month, today, onDay, onCreate, children }: {
 
 export function MonthGrid({ anchor, cell }: { anchor: string; cell: (day: string) => React.ReactNode }) {
   return (
-    <div className="flex min-h-0 flex-1 flex-col pr-3 sm:pr-4" data-testid="cal-month-grid">
+    <div className="flex min-h-0 flex-1 flex-col pr-2 sm:pr-4" data-testid="cal-month-grid">
     <div className="contain-scroll-y min-h-0 flex-1 overflow-auto">
       <div className="flex min-h-full min-w-[34rem] flex-col pr-px">
-        <div className="grid grid-cols-7 border-b border-border-soft text-xs text-muted-foreground">{[1, 2, 3, 4, 5, 6, 7].map((w) => <div key={w} className="border-l border-border-soft px-2 py-1.5">{weekdayName(w)}</div>)}</div>
+        <div className="grid grid-cols-7 border-b border-border text-xs text-muted-foreground">{[1, 2, 3, 4, 5, 6, 7].map((w) => <div key={w} className="border-l border-border px-2 py-1.5">{weekdayName(w)}</div>)}</div>
         {monthGrid(anchor).map((week) => <div key={week[0]} className="grid flex-1 grid-cols-7">{week.map((d) => <div key={d} className="contents">{cell(d)}</div>)}</div>)}
       </div>
     </div>

@@ -18,13 +18,13 @@ import { inLunch } from "../workhub/workload/workload-model";
 import { useWorkloadConfig } from "../workhub/workload/use-workload";
 import { failed, useCalendarList, useCalendarSelection, useCalendarSync, useConnectGoogle, useQuickPref, type CalItem, type CalendarList } from "./api";
 import { ANCHOR_ATTR } from "./anchored";
-import { chipStyle, EventChip, EventResizeEdge } from "./event-chip";
+import { BlockText, chipStyle, linesFit, EventChip, EventResizeEdge } from "./event-chip";
 import { primaryOf } from "./event-form";
 import { hhmm, newAllDayDraft, newDraft, resizedWhen, toMinutes, type Draft } from "./event-model";
-import { colorsOf, mineColor, solid } from "./color-model";
+import { colorsOf, maybeMark, mineColor, solid } from "./color-model";
 import { MineColorContext } from "./mine-color";
 import { CalendarToolbar, HOUR_PX, MonthCellBox, MonthGrid, TimeGrid, useCalendarNav, useNowMinute } from "./grid";
-import { allDayOf, timedBlocks, type Timed } from "./layout";
+import { allDayOf, spotOf, timedBlocks, type Timed } from "./layout";
 import { PeopleSearch, PersonCard, PersonChip, personEntry, useOverlay, type PersonEntry } from "./people";
 import { QuickCreate } from "./quick-create";
 import { CalendarList as CalendarListBox, MiniMonth } from "./side";
@@ -72,7 +72,7 @@ export function CalendarPage() {
   const subs = useMemo(() => calendars.filter((c) => !c.owned), [calendars]);
   const colors = useMemo(() => colorsOf(calendars), [calendars]);
   const mine = useMemo(() => mineColor(calendars), [calendars]);
-  const overlay = useOverlay(range.from, range.to, subs);
+  const overlay = useOverlay(range.from, range.to, subs, [mine]);
   const [tasksOn, setTasksOn] = useState(true);
   const taskQ = useTaskPages("cal-page", "/workspace/tasks", { assignee_id: uid, status: "open" }, tasksOn && !!uid);
   const tasks = useMemo(() => (tasksOn ? taskQ.rows.filter((t) => !t.parent_id && isOpenStatus(t.status) && (t.plan_start || t.due_date)) : []), [taskQ.rows, tasksOn]);
@@ -106,7 +106,8 @@ export function CalendarPage() {
   const toggle = (id: string) => select.mutate(calendars.filter((c) => (c.id === id ? !c.selected : c.selected)).map((c) => c.id), { onError: failed });
   const openTask = (id: string) => setOpenTaskId(id);
 
-  const pos = (b: { start: number; end: number; col: number; cols: number }, key: string) => ({ top: (b.start / 60) * HOUR_PX, height: Math.max(20, (((grow?.key === key ? grow.end : b.end) - b.start) / 60) * HOUR_PX - 2), left: `calc(${(b.col / b.cols) * 100}% + 2px)`, width: `calc(${100 / b.cols}% - 4px)` });
+  const heightOf = (start: number, end: number): number => Math.max(20, ((end - start) / 60) * HOUR_PX - 2);
+  const pos = (b: { start: number; end: number; left: number; width: number }, key: string) => ({ top: (b.start / 60) * HOUR_PX, height: heightOf(b.start, grow?.key === key ? grow.end : b.end), ...spotOf(b) });
   const dragEnd = (e: DragEndEvent) => {
     if (moves.onDragEnd(e)) return;
     setActiveTask(null);
@@ -137,15 +138,14 @@ export function CalendarPage() {
   const column = (day: string) => [
     ...timedBlocks(entries, day).map((b) => {
       const it = b.item;
-      const short = b.end - b.start <= 30;
+      const short = linesFit(pos(b, it.key).height) <= 1;
       if (it.person) return personChip(it.person, "absolute z-[2] px-1.5 py-0.5", pos(b, it.key), true);
       if (it.task) {
         const t = it.task;
         const growEnd = taskGrow?.id === t.id ? taskGrow.end : b.end;
         return (
-          <TaskChip key={t.id} task={t} onOpen={openTask} className="absolute z-[2] flex flex-col px-1.5 py-0.5" style={{ top: (b.start / 60) * HOUR_PX, height: Math.max(20, ((growEnd - b.start) / 60) * HOUR_PX - 2), left: `calc(${(b.col / b.cols) * 100}% + 2px)`, width: `calc(${100 / b.cols}% - 4px)` }}>
-            <span className="block truncate font-medium">{t.kind === "meeting" ? "[Họp] " : ""}{t.name}</span>
-            {!short && <span className="block truncate opacity-80">{vnTime(it.start)}{t.plan_end ? ` - ${vnTime(t.plan_end)}` : ""}</span>}
+          <TaskChip key={t.id} task={t} onOpen={openTask} className="absolute z-[2] flex flex-col px-1.5 py-0.5" style={{ top: (b.start / 60) * HOUR_PX, height: heightOf(b.start, growEnd), ...spotOf(b) }}>
+            <BlockText title={`${t.kind === "meeting" ? "[Họp] " : ""}${t.name}`} time={`${vnTime(it.start)}${t.plan_end ? ` - ${vnTime(t.plan_end)}` : ""}`} height={heightOf(b.start, growEnd)} />
             <TaskResizeEdge task={t} start={b.start} end={b.end} onDrag={(end) => setTaskGrow(end === null ? null : { id: t.id, end })} onDone={(end) => { void taskMoves.resizeCalendar(t, day, end); }} />
           </TaskChip>
         );
@@ -153,12 +153,7 @@ export function CalendarPage() {
       const ev = it.ev!;
       return (
         <EventChip key={`${it.key}|${day}`} item={ev} day={day} color={colors.get(ev.calendar_id)} dragId={`ev|${ev.calendar_id}|${ev.event_id}|${day}`} onOpen={panels.open} className="absolute z-[2] flex flex-col px-1.5 py-0.5" style={pos(b, it.key)}>
-          {short ? <span className="block truncate"><span className="font-semibold">{ev.title || "(Không có tiêu đề)"}</span>, {vnTime(ev.start)}</span> : (
-            <>
-              <span className="block truncate font-semibold">{ev.title || "(Không có tiêu đề)"}</span>
-              <span className="block truncate">{vnTime(ev.start)} - {vnTime(ev.end)}</span>
-            </>
-          )}
+          <BlockText title={ev.title || "(Không có tiêu đề)"} mark={maybeMark(ev.response_status)} time={short ? vnTime(ev.start) : `${vnTime(ev.start)} - ${vnTime(ev.end)}`} height={pos(b, it.key).height} />
           <EventResizeEdge item={ev} start={b.start} end={b.end} onDrag={(end) => setGrow(end === null ? null : { key: it.key, end })} onDone={(end) => void moves.commit(ev, resizedWhen(day, end))} />
         </EventChip>
       );
@@ -168,8 +163,7 @@ export function CalendarPage() {
   const evChip = (e: CalItem, day: string, cls: string) => <EventChip key={`${e.calendar_id}|${e.event_id}|${day}`} item={e} day={day} color={colors.get(e.calendar_id)} dragId={`ev|${e.calendar_id}|${e.event_id}|${day}`} onOpen={panels.open} className={cls}><span className="block truncate font-medium">{e.title || "(Không có tiêu đề)"}</span></EventChip>;
   const personChip = (p: PersonEntry, cls: string, style?: React.CSSProperties, timed?: boolean) => (
     <PersonChip key={`${p.key}|${style ? "t" : "s"}`} entry={p} onOpen={setWho} className={cls} style={style}>
-      <span className="block truncate font-medium">{p.who.label}</span>
-      {timed && <span className="block truncate opacity-80">{vnTime(p.start)} - {vnTime(p.end)}</span>}
+      {timed ? <BlockText title={p.who.label} mark={maybeMark(p.who.response)} time={`${vnTime(p.start)} - ${vnTime(p.end)}`} height={Number(style?.height ?? 20)} /> : <span className="block truncate font-medium">{maybeMark(p.who.response)}{p.who.label}</span>}
     </PersonChip>
   );
   const strip = (day: string) => (
@@ -205,14 +199,14 @@ export function CalendarPage() {
 
   return (
     <MineColorContext.Provider value={mine}>
-    <div className="flex min-h-0 flex-1" data-testid="calendar-page">
+    <div className="flex min-h-0 flex-1 gap-3 p-2 sm:gap-4 sm:p-4" data-testid="calendar-page">
       <PageTitle actions={<Button disabled={!canCreate} onClick={createButton} data-testid="calendar-create"><Plus size={16} aria-hidden />Tạo</Button>}>Lịch</PageTitle>
-      <aside aria-label="Lịch" className="contain-scroll-y hidden w-[256px] shrink-0 flex-col gap-5 overflow-y-auto border-r border-border-soft px-4 py-4 lg:flex">
+      <aside aria-label="Lịch" className="contain-scroll-y hidden w-[256px] shrink-0 flex-col gap-5 overflow-y-auto rounded-card bg-card px-4 py-4 shadow-surface lg:flex">
         <MiniMonth anchor={anchor} today={today} inView={range} onPick={(d) => { setAnchor(d); }} />
         <PeopleSearch o={overlay} />
         <CalendarListBox calendars={calendars} onToggle={toggle} tasksOn={tasksOn} onTasks={setTasksOn} busy={select.isPending} mine={mine} o={overlay} />
       </aside>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-card shadow-surface" data-testid="calendar-main">
         {banner && (
           <div role="status" className="flex flex-wrap items-center gap-3 border-b border-warn-border bg-warn-bg px-5 py-2 text-sm" data-testid="calendar-banner">
             <span>{banner.text}</span>
@@ -226,7 +220,7 @@ export function CalendarPage() {
               <RefreshCw size={15} aria-hidden className={cn((sync.isPending || data?.syncing) && "animate-spin motion-reduce:animate-none")} />
             </button>
           )} />
-          <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border-soft" data-testid="calendar">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden border-t border-border" data-testid="calendar">
             {list.isError ? <div className="p-5"><ErrorText error={list.error} /></div> : mode === "month" ? (
               <MonthGrid anchor={anchor} cell={monthCell} />
             ) : (

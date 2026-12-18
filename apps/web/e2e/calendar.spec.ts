@@ -399,7 +399,7 @@ test("thẻ sự kiện: Tạo việc chép tên, chọn list, ưu tiên; làm x
 
 const dayOf = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(Date.parse(`${today}T12:00:00+07:00`) + n * 86_400_000));
 
-test("màu đặc như Google: lịch xanh nhạt vẫn ra khối đậm, đã qua không mờ, chưa trả lời có sọc, từ chối gạch", async () => {
+test("màu đặc như Google: lịch xanh nhạt vẫn ra khối đậm, đã qua không mờ; chưa trả lời và từ chối ra dạng viền (10U-H), từ chối gạch", async () => {
   const page = leadS.page;
   const ev = (id: string, title: string, h: string, e: string, d: number, extra: Record<string, unknown> = {}) => ({ id: null, calendar_id: "primary", event_id: id, title, start: at(h, dayOf(d)), end: at(e, dayOf(d)), all_day: false, busy: true, source: "cache", ...extra });
   const items = [
@@ -420,13 +420,21 @@ test("màu đặc như Google: lịch xanh nhạt vẫn ra khối đậm, đã q
   await expect(page.getByTestId("cal-event").filter({ hasText: "Họp khách hàng" })).toBeVisible();
   await expect(page.getByTestId("cal-task").first()).toBeVisible();
   // every block is a solid, dark colour: never pale, white, grey or see-through
-  const blocks = await page.locator('[data-testid="cal-event"], [data-testid="cal-task"]').evaluateAll((els) => els.map((el) => { const cs = getComputedStyle(el); return { t: (el.textContent ?? "").slice(0, 24), bg: cs.backgroundColor, op: cs.opacity }; }));
+  const blocks = await page.locator('[data-testid="cal-event"], [data-testid="cal-task"]').evaluateAll((els) => els.map((el) => { const cs = getComputedStyle(el); return { t: (el.textContent ?? "").slice(0, 24), bg: cs.backgroundColor, op: cs.opacity, fg: cs.color, shadow: cs.boxShadow }; }));
   expect(blocks.length).toBeGreaterThan(8);
   for (const b of blocks) {
     expect(b.op, b.t).toBe("1");
     const m = b.bg.match(/\d+(\.\d+)?/g)!.map(Number);
     const [r, g, bl] = m as [number, number, number];
     expect(m[3] ?? 1, b.t).toBe(1);
+    if (/chưa trả lời|Demo sản phẩm|đã từ chối/.test(b.t)) {
+      // not accepted: the card behind (not see-through), the frame and the text in the colour of the calendar
+      expect(b.bg, b.t).toBe("rgb(255, 255, 255)");
+      expect(b.shadow, b.t).toContain("inset");
+      const [fr, fg, fb] = b.fg.match(/\d+/g)!.map(Number) as [number, number, number];
+      expect(Math.max(fr, fg, fb) - Math.min(fr, fg, fb), `${b.t} text ${b.fg}`).toBeGreaterThan(40);
+      continue;
+    }
     expect(Math.max(r, g, bl) - Math.min(r, g, bl), `${b.t} ${b.bg}`).toBeGreaterThan(60); // not grey or white
   }
   await expect(page.getByTestId("cal-event").filter({ hasText: "Họp đã từ chối" })).toHaveClass(/line-through/);
@@ -531,4 +539,52 @@ test("Lịch của tôi một màu; Lịch khác có lịch đã đăng ký (kh�
   expect(Math.abs(mg.x + mg.width - 16 - (sw.x + sw.width))).toBeLessThanOrEqual(1);
   await page.waitForTimeout(250);
   await leadS.shot("lich-mot-mau-thang");
+});
+
+test("xếp chồng như Google, chữ canh từ trên xuống, hai khối trên hình nền (10U-H)", async () => {
+  const page = leadS.page;
+  const ev = (id: string, title: string, h: string, e: string, extra: Record<string, unknown> = {}) => ({ id: null, calendar_id: "primary", event_id: id, title, start: at(h, dayOf(0)), end: at(e, dayOf(0)), all_day: false, busy: true, source: "cache", ...extra });
+  const items = [ev("s1", "Khối dài đầu ngày", "09:00", "13:00"), ev("s2", "Khối cùng giờ", "09:00", "10:00", { response_status: "needsAction" }), ev("s3", "Khối đến muộn", "11:00", "11:30"), ev("s4", "Khối nối đuôi", "13:00", "14:00")];
+  const cals = [{ id: "primary", summary: "Lịch của tôi", primary: true, color: "#9fe1e7", selected: true, owned: true }];
+  await fakeCalendar(page, { items, overlay: [{ email: "minh@congty.vn", name: "Minh" }], people: { "minh@congty.vn": { access: "details", items: [PERSON("Họp của Minh", "16:00", "17:30")] } } });
+  await page.route(/\/api\/v1\/calendar\/events(\?|$)/, (r) => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { linked: true, state: "ok", calendars: cals, calendars_loaded: true, items, last_sync_at: null, last_error: null, syncing: false } }) }) : r.fallback());
+  await page.goto("/lich");
+  await page.getByTestId("tasks-tick").uncheck(); // the tasks of the earlier tests are not part of this check
+  await page.getByRole("radio", { name: "Ngày", exact: true }).click();
+  await page.getByTestId("cal-scroll").evaluate((e) => { e.scrollTop = 8 * 56; });
+  const one = (t: string) => page.getByTestId("cal-event").filter({ hasText: t });
+  await expect(one("Khối dài đầu ngày")).toBeVisible();
+  const box = async (loc: Locator) => (await loc.first().boundingBox())!;
+  const col = await box(page.getByTestId(`cal-day-${today}`));
+  const a = await box(one("Khối dài đầu ngày"));
+  const b = await box(one("Khối cùng giờ"));
+  const c = await box(one("Khối đến muộn"));
+  const d = await box(one("Khối nối đuôi"));
+  // the same start: the later block is on the right half, over the first; the first keeps a strip on the left and is wider than half
+  expect(b.x - col.x).toBeGreaterThan(col.width * 0.4);
+  expect(a.width).toBeGreaterThan(col.width * 0.5);
+  expect(a.x + a.width).toBeGreaterThan(b.x + 10);
+  expect(Math.abs(b.x + b.width - (col.x + col.width))).toBeLessThanOrEqual(3);
+  // late over a long block: steps in a little and takes almost all the width
+  expect(c.x - a.x).toBeGreaterThan(8);
+  expect(c.x - a.x).toBeLessThan(col.width * 0.25);
+  expect(Math.abs(c.x + c.width - (col.x + col.width))).toBeLessThanOrEqual(3);
+  // a block that follows the long one (13:00 after 13:00) is not overlapping: the whole width
+  expect(d.width).toBeGreaterThan(col.width - 6);
+  // hover lifts a block over the ones around it
+  await one("Khối dài đầu ngày").hover({ position: { x: 6, y: 100 } });
+  expect(await one("Khối dài đầu ngày").evaluate((el) => getComputedStyle(el).zIndex)).toBe("4");
+  // the text starts at the top of the block, also for another person's event
+  const top = (loc: Locator) => loc.first().evaluate((el) => { const r = el.getBoundingClientRect(); const t = el.querySelector("span")!.getBoundingClientRect(); return t.top - r.top; });
+  expect(await top(one("Khối dài đầu ngày"))).toBeLessThan(8);
+  expect(await top(page.getByTestId("cal-person-event").filter({ hasText: "Họp của Minh" }))).toBeLessThan(8);
+  await leadS.shot("lich-xep-chong");
+  // two cards on the background: the side card and the grid card, with a gap, and room at the edges
+  const side = await box(page.getByLabel("Lịch", { exact: true }));
+  const main = await box(page.getByTestId("calendar-main"));
+  expect(main.x - (side.x + side.width)).toBeGreaterThanOrEqual(8);
+  expect(await page.getByTestId("calendar-main").evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  expect(await page.getByLabel("Lịch", { exact: true }).evaluate((el) => getComputedStyle(el).backgroundColor)).not.toBe("rgba(0, 0, 0, 0)");
+  const vw = page.viewportSize()!.width;
+  expect(vw - (main.x + main.width)).toBeGreaterThanOrEqual(8);
 });

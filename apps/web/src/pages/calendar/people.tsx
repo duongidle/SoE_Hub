@@ -6,7 +6,7 @@ import { api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { vnDateOf, vnTime } from "../workhub/model";
 import { CAL, CALENDAR_POLL_MS, usePeopleSearch } from "./api";
-import { modernColor, textOn } from "./color-model";
+import { blockStyle, freeColor, modernColor, type Answer } from "./color-model";
 import { isEmail } from "./event-model";
 import type { Timed } from "./layout";
 
@@ -14,14 +14,10 @@ import type { Timed } from "./layout";
 
 export interface Overlaid { email: string; name?: string | null }
 export type Access = "details" | "busy" | "none";
-export interface PersonItem { id: string | null; title: string | null; start: string; end: string; all_day: boolean; busy: boolean; visibility: string | null }
+export interface PersonItem { id: string | null; title: string | null; start: string; end: string; all_day: boolean; busy: boolean; visibility: string | null; /** The answer of the owner of that calendar to the event; null when not a guest or only the busy time is shared. */ response_status?: Answer }
 export interface PersonEvents { email: string; access: Access; items: PersonItem[]; error: string | null }
 
 const MAX_PEOPLE = 10;
-/** One colour per person, in the order they were added (none of them is the blue of my own calendar). */
-export const PEOPLE_COLORS = ["#8E24AA", "#F4511E", "#0B8043", "#E67C73", "#039BE5", "#D50000", "#33B679", "#7986CB", "#F6BF26", "#3F51B5"];
-export const colorOfPerson = (people: Overlaid[], email: string): string => PEOPLE_COLORS[Math.max(0, people.findIndex((p) => p.email === email)) % PEOPLE_COLORS.length]!;
-
 const KEY = [CAL, "overlay"] as const;
 
 /** The people laid over (saved), the ones switched off for now (this screen only), and their events for the days in view. */
@@ -29,7 +25,8 @@ export interface SubCalendar { id: string; summary: string; color: string | null
 const NO_SUBS: readonly SubCalendar[] = [];
 /** A row of "Lịch khác": a calendar I subscribed to in Google, or a person I looked up. Ticking a subscribed one saves it in the same pref (read live, never cached). */
 export interface OtherRow { email: string; name: string; subscribed: boolean; ticked: boolean; color: string }
-export function useOverlay(from: string, to: string, subs: readonly SubCalendar[] = NO_SUBS) {
+/** `taken`: the colours my own calendars already use (the people looked up never take one of them, nor the colour of a subscribed calendar, nor one another's). */
+export function useOverlay(from: string, to: string, subs: readonly SubCalendar[] = NO_SUBS, taken: readonly string[] = NO_COLORS) {
   const qc = useQueryClient();
   const saved = useQuery({ queryKey: KEY, staleTime: 5 * 60_000, queryFn: async () => ((await api<{ value: Overlaid[] | null }>("GET", "/me/prefs/calendar.overlay")).value ?? []) });
   const people = saved.data ?? NONE;
@@ -56,7 +53,16 @@ export function useOverlay(from: string, to: string, subs: readonly SubCalendar[
   };
   const access = useMemo(() => new Map((events.data?.people ?? []).map((p) => [p.email, p])), [events.data]);
   /** The events to paint: only people switched on and that I can see. */
-  const colorOf = (email: string): string => { const s = subMap.get(email); return s ? modernColor(s.color) : colorOfPerson(people.filter((p) => !subMap.has(p.email)), email); };
+  const takenKey = taken.join(",");
+  const subKey = subs.map((s) => s.color ?? "").join(",");
+  // Each person looked up takes the first colour nobody uses yet, in the order they were added.
+  const personColors = useMemo(() => {
+    const used = [...taken, ...subs.map((s) => modernColor(s.color))];
+    const m = new Map<string, string>();
+    for (const p of people) { if (subMap.has(p.email)) continue; const c = freeColor(used); used.push(c); m.set(p.email, c); }
+    return m;
+  }, [people, subMap, takenKey, subKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const colorOf = (email: string): string => { const s = subMap.get(email); return s ? modernColor(s.color) : personColors.get(email) ?? freeColor(taken); };
   const nameOf = (p: Overlaid): string | null => subMap.get(p.email)?.summary ?? p.name ?? null;
   const shown = people.filter((p) => subMap.has(p.email) || !off.includes(p.email)).flatMap((p) => (access.get(p.email)?.items ?? []).map((item) => ({ person: { email: p.email, name: nameOf(p) }, color: colorOf(p.email), item })));
   const rows: OtherRow[] = [
@@ -76,12 +82,13 @@ export function useOverlay(from: string, to: string, subs: readonly SubCalendar[
   };
 }
 const NONE: Overlaid[] = [];
+const NO_COLORS: readonly string[] = [];
 
 /** An event of someone else on the grid, as the grid wants it. */
-export interface PersonEntry extends Timed { key: string; who: { email: string; name: string; color: string; label: string; busyOnly: boolean } }
+export interface PersonEntry extends Timed { key: string; who: { email: string; name: string; color: string; label: string; busyOnly: boolean; response: Answer } }
 export const personEntry = (s: { person: Overlaid; color: string; item: PersonItem }): PersonEntry => ({
   key: `p|${s.person.email}|${s.item.id ?? s.item.start}`, start: s.item.start, end: s.item.end, all_day: s.item.all_day,
-  who: { email: s.person.email, name: s.person.name || s.person.email, color: s.color, label: s.item.title || "Bận", busyOnly: !s.item.title },
+  who: { email: s.person.email, name: s.person.name || s.person.email, color: s.color, label: s.item.title || "Bận", busyOnly: !s.item.title, response: s.item.response_status ?? null },
 });
 
 /** An event of someone else: read only; a click opens a small card. "Bận" when I may see only that the time is taken. */
@@ -89,8 +96,8 @@ export function PersonChip({ entry, onOpen, className, style, children }: { entr
   const w = entry.who;
   return (
     <button type="button" onClick={() => onOpen(entry)} data-testid="cal-person-event" data-email={w.email} aria-label={`${w.name}: ${w.label}`} title={`${w.name}: ${w.label}`}
-      style={{ backgroundColor: w.color, color: textOn(w.color), ...style }}
-      className={cn("overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", className)}>
+      style={{ ...blockStyle(w.color, w.response), ...style }}
+      className={cn("flex flex-col items-stretch justify-start overflow-hidden rounded-md text-left text-[11px] leading-[15px] hover:z-[4] focus-visible:z-[4]", w.response === "declined" && "line-through", className)}>
       {children ?? <span className="block truncate">{w.label}</span>}
     </button>
   );
