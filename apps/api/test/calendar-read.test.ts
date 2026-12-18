@@ -176,6 +176,41 @@ describe("the background read", () => {
     expect(await a1("calendar.sync")).toMatchObject({ calendars: 1 });
     expect(await signals()).toBe(s0 + 1);
   });
+  it("an unchanged read writes no event row; only the rows that differ are written (10U-D)", async () => {
+    const stamp = async (): Promise<Map<string, string>> => new Map(((await t.c.db.db.execute(sql`SELECT event_id, xmin::text AS x FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`)).rows as { event_id: string; x: string }[]).map((r) => [r.event_id, r.x]));
+    await a1("calendar.sync");
+    const before = await stamp();
+    expect(before.size).toBeGreaterThan(1);
+    const s0 = await signals();
+    await a1("calendar.sync");
+    await a1("calendar.sync");
+    expect(await stamp()).toEqual(before);
+    expect(await signals()).toBe(s0);
+    put("e2", day(2), { summary: "Họp e2 đổi tên" });
+    await a1("calendar.sync");
+    const after = await stamp();
+    const moved = [...after].filter(([k, v]) => before.get(k) !== v).map(([k]) => k);
+    expect(moved).toEqual(["e2"]);
+    expect(await signals()).toBe(s0 + 1);
+    store.set(ME + "|e2", { ...store.get(ME + "|e2")!, summary: "Họp e2" });
+    await a1("calendar.sync");
+    expect((await stamp()).size).toBe(before.size);
+  });
+  it("calendar.sync.request asks the worker only when the last read is older than 25 seconds", async () => {
+    expect((await fails(guest("calendar.sync.request"))).code).toBe("forbidden");
+    await a1("calendar.sync");
+    await ageRequests();
+    const r0 = await requests();
+    expect(await a1("calendar.sync.request")).toEqual({ requested: false });
+    expect(await requests()).toBe(r0);
+    await makeStale();
+    expect(await a1("calendar.sync.request")).toEqual({ requested: true });
+    expect(await a1("calendar.sync.request")).toEqual({ requested: true });
+    expect(await requests()).toBe(r0 + 1);
+    await drainOutbox(t);
+    expect(await a1("calendar.sync.request")).toEqual({ requested: false });
+    expect(await a2("calendar.sync.request")).toEqual({ requested: false });
+  });
   it("a failing read is kept on the link and asked again only after a minute", async () => {
     await makeStale();
     await ageRequests();

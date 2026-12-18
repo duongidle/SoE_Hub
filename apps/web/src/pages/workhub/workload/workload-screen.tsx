@@ -1,10 +1,11 @@
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { api } from "@/lib/api";
 import { useGoogle } from "@/lib/google";
+import { useRequestCalendarSync } from "../../calendar/api";
 import { cn } from "@/lib/utils";
 import { patch, taskPath, useAct } from "../api";
 import { PRIORITY_LABEL, vnTime } from "../model";
@@ -196,6 +197,9 @@ export function WorkloadView({ personId, onOpen, initialDate }: { personId?: str
 
 /** "Workload của tôi" (design 8.1, 9.1). */
 export function WorkloadScreen({ onOpen }: { onOpen: (id: string) => void }) {
+  // Opening the Workload reads my own Google calendar again when the last read is old; the server signals the screen when something changed. Not asked again while the screen stays open.
+  const { mutate } = useRequestCalendarSync();
+  useEffect(() => { mutate(); }, [mutate]);
   return <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto" data-testid="screen-workload"><WorkloadView onOpen={onOpen} /></div>;
 }
 

@@ -6,7 +6,7 @@ import { notify } from "@/components/ui/toast";
 import { api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { vnDateOf, vnTime } from "../workhub/model";
-import { CAL, usePeopleSearch } from "./api";
+import { CAL, CALENDAR_POLL_MS, usePeopleSearch } from "./api";
 import { isEmail } from "./event-model";
 import type { Timed } from "./layout";
 
@@ -39,7 +39,7 @@ export function useOverlay(from: string, to: string) {
   /** The list as saved right now (two quick adds must not start from the same old list). */
   const latest = (): Overlaid[] => qc.getQueryData<Overlaid[]>(KEY) ?? people;
   const events = useQuery({
-    queryKey: [CAL, "people-events", emails.join(","), from, to], enabled: emails.length > 0, staleTime: 20_000,
+    queryKey: [CAL, "people-events", emails.join(","), from, to], enabled: emails.length > 0, staleTime: 20_000, refetchInterval: CALENDAR_POLL_MS,
     queryFn: () => api<{ people: PersonEvents[] }>("GET", `/calendar/people/events${qs({ emails: emails.join(","), from, to })}`),
   });
   const access = useMemo(() => new Map((events.data?.people ?? []).map((p) => [p.email, p])), [events.data]);

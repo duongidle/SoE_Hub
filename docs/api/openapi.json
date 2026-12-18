@@ -96812,7 +96812,7 @@
       "get": {
         "operationId": "calendar.event.list",
         "summary": "Sự kiện Google Calendar của tôi trong khoảng ngày (menu Lịch và Lịch của Workhub dùng chung): giờ, tên, bận/rảnh, lịch; kèm danh sách lịch có màu và trạng thái đồng bộ.",
-        "description": "`from`, `to` là ngày (giờ Việt Nam, gồm cả hai đầu), tối đa 100 ngày. Trả từ bộ đệm (lùi 7, tới 60 ngày) nên nhanh; phần ngoài cửa sổ đọc thẳng từ Google (`source: google`, không lưu). `calendar_ids` (ngăn cách bằng dấu phẩy) bỏ trống thì mọi lịch đã chọn. Bộ đệm cũ hơn 1 phút thì đọc lại ở nền (`syncing: true`), xong thấy khác thì có tín hiệu ws.calendar.changed. Chưa nối Google thì `linked: false`. Chi tiết một sự kiện: calendar.event.get.",
+        "description": "`from`, `to` là ngày (giờ Việt Nam, gồm cả hai đầu), tối đa 100 ngày. Trả từ bộ đệm (lùi 7, tới 60 ngày) nên nhanh; phần ngoài cửa sổ đọc thẳng từ Google (`source: google`, không lưu). `calendar_ids` (ngăn cách bằng dấu phẩy) bỏ trống thì mọi lịch đã chọn. Bộ đệm cũ hơn 25 giây thì đọc lại ở nền (`syncing: true`), xong thấy khác thì có tín hiệu ws.calendar.changed. Chưa nối Google thì `linked: false`. Chi tiết một sự kiện: calendar.event.get.",
         "tags": [
           "calendar"
         ],
@@ -97665,6 +97665,140 @@
                       "required": [
                         "events",
                         "calendars"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/calendar/sync/request": {
+      "post": {
+        "operationId": "calendar.sync.request",
+        "summary": "Nhờ đọc lại lịch Google của tôi ở nền nếu lần đọc trước đã cũ (mở màn Workload dùng): không chờ, xong thấy khác thì phát ws.calendar.changed.",
+        "description": "Cùng ngưỡng chống trùng với calendar.event.list (cũ hơn 25 giây và chưa có yêu cầu nào trong 25 giây). Chưa nối Google, chưa bật Calendar hoặc quyền bị thu hồi thì `requested: false`, không lỗi.",
+        "tags": [
+          "calendar"
+        ],
+        "x-command-name": "calendar.sync.request",
+        "x-ai-allowed": false,
+        "x-permission": "workspace:task:read",
+        "parameters": [
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "requested": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "requested"
                       ],
                       "additionalProperties": false
                     }

@@ -16,14 +16,14 @@ import { accessTokenFor, getLink, hasCalendarScope, linkState, type LinkRow } fr
 /**
  * Reading the calendar for the Lịch menu and the Lịch of Workhub (design module10 8.3, 10U-A2). One command reads the range for both screens
  * (`calendar.event.list`): the cache `ws_calendar_events` answers at once, the part of the range outside the cache window is read straight from Google
- * (not kept), and a cache older than a minute is read again in the background (the outbox event `ws.calendar.sync_requested`, handled in the worker),
+ * (not kept), and a cache older than 25 seconds is read again in the background (the outbox event `ws.calendar.sync_requested`, handled in the worker),
  * which sends `ws.calendar.changed` when something differs. Other people's calendars are read straight from Google and never stored.
  */
 const READ = "workspace:task:read" as const;
 const DAY = 86400_000;
 const VN = "+07:00";
-/** The cache is read again in the background when the last sync of the person is older than this. */
-export const STALE_MS = 60_000;
+/** The cache is read again in the background when the last sync of the person is older than this (a screen that stays open asks every 30 seconds, so it must be shorter than that; 10U-D). */
+export const STALE_MS = 25_000;
 const MAX_RANGE_DAYS = 100;
 const MAX_PEOPLE = 10;
 const CALENDARS_TTL_MS = 5 * 60_000;
@@ -105,7 +105,7 @@ function chosenIds(link: LinkRow, list: GoogleCalendar[]): string[] {
 }
 
 // ---- the background read ----------------------------------------------------------------------------------------------------------------------------
-/** Asks the worker for a new read unless one was asked in the last minute (this also keeps a failing read from being asked at every screen open). */
+/** Asks the worker for a new read unless one was asked in the last `STALE_MS` (this also keeps a failing read from being asked at every screen open). */
 async function requestSync(ctx: Ctx, userId: string): Promise<void> {
   const recent = await ctx.db.execute(sql`SELECT 1 FROM outbox /*scope:system*/ WHERE event = 'ws.calendar.sync_requested' AND aggregate_id = ${userId} AND created_at > now() - make_interval(secs => ${STALE_MS / 1000}) LIMIT 1`);
   if (recent.rows.length === 0) await emitCalendarSyncRequested(ctx, userId);
@@ -257,7 +257,7 @@ export function calendarReadOperations(cfg: Config) {
     defineQuery({
       name: "calendar.event.list",
       summary: "Sự kiện Google Calendar của tôi trong khoảng ngày (menu Lịch và Lịch của Workhub dùng chung): giờ, tên, bận/rảnh, lịch; kèm danh sách lịch có màu và trạng thái đồng bộ.",
-      description: "`from`, `to` là ngày (giờ Việt Nam, gồm cả hai đầu), tối đa 100 ngày. Trả từ bộ đệm (lùi 7, tới 60 ngày) nên nhanh; phần ngoài cửa sổ đọc thẳng từ Google (`source: google`, không lưu). `calendar_ids` (ngăn cách bằng dấu phẩy) bỏ trống thì mọi lịch đã chọn. Bộ đệm cũ hơn 1 phút thì đọc lại ở nền (`syncing: true`), xong thấy khác thì có tín hiệu ws.calendar.changed. Chưa nối Google thì `linked: false`. Chi tiết một sự kiện: calendar.event.get.",
+      description: "`from`, `to` là ngày (giờ Việt Nam, gồm cả hai đầu), tối đa 100 ngày. Trả từ bộ đệm (lùi 7, tới 60 ngày) nên nhanh; phần ngoài cửa sổ đọc thẳng từ Google (`source: google`, không lưu). `calendar_ids` (ngăn cách bằng dấu phẩy) bỏ trống thì mọi lịch đã chọn. Bộ đệm cũ hơn 25 giây thì đọc lại ở nền (`syncing: true`), xong thấy khác thì có tín hiệu ws.calendar.changed. Chưa nối Google thì `linked: false`. Chi tiết một sự kiện: calendar.event.get.",
       permission: READ,
       aiAllowed: true,
       input: z.object({ ...RangeIn, calendar_ids: z.preprocess((v) => (typeof v === "string" ? v.split(",").map((x) => x.trim()).filter(Boolean) : v), z.array(z.string().max(300)).max(30)).optional() }),
@@ -278,6 +278,25 @@ export function calendarReadOperations(cfg: Config) {
       handler: async (ctx) => {
         await session(ctx, cfg, false);
         return syncUser(ctx.db, cfg, ctx.actor.userId);
+      },
+    }),
+    defineCommand({
+      name: "calendar.sync.request",
+      summary: "Nhờ đọc lại lịch Google của tôi ở nền nếu lần đọc trước đã cũ (mở màn Workload dùng): không chờ, xong thấy khác thì phát ws.calendar.changed.",
+      description: "Cùng ngưỡng chống trùng với calendar.event.list (cũ hơn 25 giây và chưa có yêu cầu nào trong 25 giây). Chưa nối Google, chưa bật Calendar hoặc quyền bị thu hồi thì `requested: false`, không lỗi.",
+      permission: READ,
+      aiAllowed: false,
+      audit: "none",
+      input: z.object({}),
+      output: z.object({ requested: z.boolean() }),
+      http: { method: "POST", path: "/calendar/sync/request" },
+      handler: async (ctx) => {
+        requireMember(await viewerOf(ctx));
+        const link = googleConfigured(cfg) ? await getLink(ctx.db, ctx.actor.userId) : null;
+        if (!link || !link.calendar_on || link.status !== "ok" || !hasCalendarScope(link.scopes)) return { requested: false };
+        const stale = !link.last_sync_at || Date.now() - new Date(link.last_sync_at).getTime() > STALE_MS;
+        if (stale) await requestSync(ctx, ctx.actor.userId);
+        return { requested: stale };
       },
     }),
     defineQuery({

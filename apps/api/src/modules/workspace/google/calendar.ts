@@ -35,15 +35,37 @@ export async function cacheEvent(db: Executor, userId: string, cal: string, e: G
 export async function uncacheEvent(db: Executor, userId: string, cal: string, eventId: string): Promise<void> {
   await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal} AND event_id = ${eventId}`);
 }
-/** The cache of one calendar made equal to a list read from Google for the window: upsert all, delete what is no longer listed. Returns how many were kept. */
-export async function cacheCalendar(db: Executor, userId: string, cal: string, list: GoogleEvent[], min: Date, max: Date): Promise<number> {
-  const keep: string[] = [];
+/** The cache of one calendar made equal to a list read from Google for the window: only what differs is written (insert, update, delete); an unchanged read writes no row. Returns how many were kept; `stats.written` counts the rows written. */
+export async function cacheCalendar(db: Executor, userId: string, cal: string, list: GoogleEvent[], min: Date, max: Date, stats?: { written: number }): Promise<number> {
   // An event SoE wrote is a task already (its hours are in the Workload by the task): it is not a [M] block and not cached, so the capacity is not cut twice.
-  for (const e of list) if (await cacheEvent(db, userId, cal, e)) keep.push(e.id);
-  await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal} AND starts_at < ${max.toISOString()}::timestamptz AND ends_at > ${min.toISOString()}::timestamptz
-    AND NOT (event_id = ANY(${`{${keep.map((k) => `"${k.replace(/["\\]/g, "")}"`).join(",")}}`}::text[]))`);
-  return keep.length;
+  const want = new Map<string, { title: string; start: Date; end: Date; allDay: boolean; busy: boolean; resp: string | null; e: GoogleEvent }>();
+  for (const e of list) {
+    if (e.soeTaskId || e.status === "cancelled") continue;
+    const b = eventBounds(e);
+    if (!(b.end > b.start)) continue;
+    want.set(e.id, { title: (e.summary ?? "(Không có tiêu đề)").slice(0, 300), start: b.start, end: b.end, allDay: e.allDay, busy: e.busy, resp: e.selfResponse ?? null, e });
+  }
+  const ids = [...want.keys()];
+  const have = await db.execute(sql`SELECT event_id, title, starts_at, ends_at, all_day, busy, self_response FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal}
+    AND ((starts_at < ${max.toISOString()}::timestamptz AND ends_at > ${min.toISOString()}::timestamptz) OR event_id = ANY(${pgArray(ids)}::text[]))`);
+  const rows = new Map((have.rows as { event_id: string; title: string; starts_at: Date | string; ends_at: Date | string; all_day: boolean; busy: boolean; self_response: string | null }[]).map((r) => [r.event_id, r]));
+  let written = 0;
+  for (const [id, w] of want) {
+    const r = rows.get(id);
+    const same = !!r && r.title === w.title && new Date(r.starts_at).getTime() === w.start.getTime() && new Date(r.ends_at).getTime() === w.end.getTime() && r.all_day === w.allDay && r.busy === w.busy && (r.self_response ?? null) === w.resp;
+    if (same) continue;
+    await cacheEvent(db, userId, cal, w.e);
+    written++;
+  }
+  const gone = [...rows.keys()].filter((k) => !want.has(k));
+  if (gone.length > 0) {
+    await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal} AND event_id = ANY(${pgArray(gone)}::text[])`);
+    written += gone.length;
+  }
+  if (stats) stats.written += written;
+  return want.size;
 }
+const pgArray = (xs: string[]): string => `{${xs.map((k) => `"${k.replace(/["\\]/g, "")}"`).join(",")}}`;
 /** The calendars whose events the cache keeps for this person: the chosen ones, or the primary when none was chosen (`null` = the primary is not known without asking Google). */
 export function cachesCalendar(link: { calendar_on: boolean; calendar_ids: string[]; email: string | null }, cal: string): boolean | null {
   if (!link.calendar_on) return false;
@@ -70,14 +92,14 @@ async function cacheDigest(db: Executor, userId: string): Promise<string> {
 const WORKER = { via: "worker" as const, connectionId: null, automationId: null, sessionId: null, scopes: [] as string[], ip: null, userAgent: "soe-calendar-sync" };
 
 /** Reads the calendars again, and tells the person's screens (`ws.calendar.changed`) when the cache is not the same as before. */
-export async function syncUser(db: Executor, cfg: Config, userId: string, now = new Date()): Promise<SyncResult> {
+export async function syncUser(db: Executor, cfg: Config, userId: string, now = new Date(), stats?: { written: number }): Promise<SyncResult> {
   const before = await cacheDigest(db, userId);
-  const r = await syncUserCalendars(db, cfg, userId, now);
+  const r = await syncUserCalendars(db, cfg, userId, now, stats);
   if ((await cacheDigest(db, userId)) !== before) await emitCalendarChanged({ db, actor: { ...WORKER, userId }, requestId: null }, userId);
   return r;
 }
 
-async function syncUserCalendars(db: Executor, cfg: Config, userId: string, now: Date): Promise<SyncResult> {
+async function syncUserCalendars(db: Executor, cfg: Config, userId: string, now: Date, stats?: { written: number }): Promise<SyncResult> {
   const link = await getLink(db, userId);
   if (!link || link.status !== "ok") return { events: 0, calendars: 0 };
   // The calendars read for the capacity (only when the calendar is on), and the ones holding events SoE wrote (those are read for the ties even when it is off).
@@ -95,7 +117,7 @@ async function syncUserCalendars(db: Executor, cfg: Config, userId: string, now:
     const list = (await api.listEvents(token, cal, min, max)).filter((e) => e.status !== "cancelled");
     listed.set(cal, list);
     if (!read.includes(cal)) continue;
-    total += await cacheCalendar(db, userId, cal, list, min, max);
+    total += await cacheCalendar(db, userId, cal, list, min, max, stats);
   }
   await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND NOT (calendar_id = ANY(${`{${read.map((c) => `"${c.replace(/["\\]/g, "")}"`).join(",")}}`}::text[]))`);
   await reconcileUser(db, cfg, userId, listed, token, now);

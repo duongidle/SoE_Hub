@@ -18,11 +18,15 @@ export interface CalendarList {
 export interface Person { email: string; name: string | null; photo: string | null; source: "google" | "soe" }
 
 export const CAL = "calendar" as const;
+/** How often a visible Lịch screen asks the server for news (10U-D). */
+export const CALENDAR_POLL_MS = 30_000;
 
 /** Events and calendars between two days (YYYY-MM-DD, both included). Reloads by itself while the server is still reading from Google. */
 export const useCalendarList = (from: string, to: string, enabled = true) => useQuery({
   queryKey: [CAL, "events", from, to], enabled, staleTime: 20_000,
-  refetchInterval: (q) => (q.state.data?.syncing ? 3000 : false),
+  // Opening the screen asks at once; while it stays open and the tab is visible it asks every 30 seconds (the server reads Google only when its last read is older than 25 seconds); coming back to the tab asks at once. A hidden tab stops (the default of the query client).
+  refetchOnMount: "always", refetchOnWindowFocus: "always",
+  refetchInterval: (q) => (q.state.data?.syncing ? 3000 : CALENDAR_POLL_MS),
   queryFn: () => api<CalendarList>("GET", `/calendar/events${qs({ from, to })}`),
 });
 
@@ -70,6 +74,9 @@ export function useRespond() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: [CAL] }); },
   });
 }
+
+/** Asks the server to read my Google calendar in the background when the last read is old (the Workload does this once when it opens). */
+export const useRequestCalendarSync = () => useMutation({ mutationFn: () => api<{ requested: boolean }>("POST", "/calendar/sync/request", {}) });
 
 export const useCalendarSync = () => {
   const qc = useQueryClient();
