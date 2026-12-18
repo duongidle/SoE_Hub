@@ -20,7 +20,7 @@ export function Avatar({ name, id, size = "sm", className }: { name: string; id?
   const [brokenUrl, setBrokenUrl] = useState<string | null>(null);
   const photo = url && brokenUrl !== url ? url : null;
   return (
-    <span aria-hidden data-initials={initialsOf(name) || "?"} data-photo={photo ? "true" : undefined} className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-primary-soft font-medium text-primary", !photo && "before:content-[attr(data-initials)]", size === "sm" ? "size-5 text-xs" : "size-9 text-sm", className)}>
+    <span aria-hidden data-initials={initialsOf(name) || "?"} data-photo={photo ? "true" : undefined} className={cn("inline-flex shrink-0 items-center justify-center overflow-hidden whitespace-nowrap rounded-full [overflow-wrap:normal] bg-primary-soft font-medium text-primary", !photo && "before:content-[attr(data-initials)]", size === "sm" ? "size-5 text-xs" : "size-9 text-sm", className)}>
       {photo && <img src={storageAddress(photo)} alt="" decoding="async" onError={() => setBrokenUrl(photo)} className="size-full rounded-full object-cover" />}
     </span>
   );

@@ -91,6 +91,34 @@ test("Workload của tôi: dải 14 ngày, ngày quá tải, chi tiết ngày k�
   await userS.shot("workload-me");
 });
 
+test("biểu đồ: xếp từ đáy lên (không xếp được nữa, họp, việc); phần việc nhô qua vạch sức chứa đúng bằng số giờ thiếu", async () => {
+  const page = userS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/workhub?v=workload");
+  const day = page.getByTestId(`workload-day-${target}`);
+  await expect(day).toBeVisible();
+  const wl = await user.call<{ days: { date: string; over_min: number; planned_min: number; elapsed_min: number }[] }>("GET", "/workspace/workload?days=14");
+  const d = wl.days.find((x) => x.date === target)!;
+  const col = (await day.locator("span.relative").boundingBox())!;
+  const task = (await day.getByTestId("workload-bar-task").boundingBox())!;
+  const line = (await day.getByTestId("workload-capacity-line").boundingBox())!;
+  // nothing under the task block on a future day with no meeting: the task block sits on the floor of the column
+  expect(Math.abs(task.y + task.height - (col.y + col.height))).toBeLessThanOrEqual(1.5);
+  const over = line.y + line.height - task.y; // px above the capacity line
+  const scale = task.height / d.planned_min;
+  expect(Math.abs(over / scale - d.over_min)).toBeLessThanOrEqual(d.over_min * 0.06 + 3);
+  // today: the grey block (hours that cannot be planned any more) is the floor, the task block above it
+  const today = wl.days.find((x) => x.elapsed_min > 0);
+  if (today) {
+    const t = page.getByTestId(`workload-day-${today.date}`);
+    const c2 = (await t.locator("span.relative").boundingBox())!;
+    const g = (await t.getByTestId("workload-elapsed").boundingBox())!;
+    expect(Math.abs(g.y + g.height - (c2.y + c2.height))).toBeLessThanOrEqual(1.5);
+    const tb = await t.getByTestId("workload-bar-task").boundingBox();
+    if (tb && tb.height > 0) expect(tb.y + tb.height).toBeLessThanOrEqual(g.y + 1.5);
+  }
+});
+
 test("đề xuất dời: bấm Chấp nhận đổi Lịch làm của việc (chưa bấm thì không đổi gì)", async () => {
   const page = userS.page;
   await page.goto("/workhub?v=workload");

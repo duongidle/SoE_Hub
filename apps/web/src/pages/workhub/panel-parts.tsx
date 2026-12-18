@@ -237,7 +237,7 @@ function DriveSlot({ region, drive, iconBtn, paste, setPaste, sending, onPick, o
           last.current = { type: "mouse", open };
           if (drive.shown) onPick(); else { setTap(true); setWant((n) => n + 1); }
         }}><HardDrive size={15} aria-hidden /></Button>
-      <div className={cn("absolute right-full top-1/2 z-10 mr-1 -translate-y-1/2 overflow-hidden rounded-lg bg-card motion-reduce:![transition:none]", open ? "visible w-[220px] opacity-100 [transition:width_200ms_ease-out,opacity_200ms_ease-out,visibility_0s]" : "invisible w-0 opacity-0 [transition:width_200ms_ease-out,opacity_200ms_ease-out,visibility_0s_200ms]")} aria-hidden={!open}>
+      <div className={cn("absolute right-full top-1/2 z-10 mr-1 -translate-y-1/2 overflow-hidden rounded-xl bg-card p-[3px] motion-reduce:![transition:none]", open ? "visible w-[226px] opacity-100 [transition:width_200ms_ease-out,opacity_200ms_ease-out,visibility_0s]" : "invisible w-0 opacity-0 [transition:width_200ms_ease-out,opacity_200ms_ease-out,visibility_0s_200ms]")} aria-hidden={!open}>
         <Input ref={field} value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void submit(t); } }}
           onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void submit(paste); } }} placeholder={label} aria-label={label} tabIndex={open ? 0 : -1} className="!h-8 !w-[220px] !min-w-0 !text-xs" data-testid={`drive-paste-${region}`} />
       </div>

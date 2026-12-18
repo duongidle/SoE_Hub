@@ -76,14 +76,14 @@ function ValueBoxes({ col, cond, set, meId, names }: { col: AdvColumn; cond: Dra
   return text(0, col.kind === "section" ? "Tên nhóm công việc" : "Nhập giá trị");
 }
 
-function CondRow({ cond, cols, onChange, meId, names }: { cond: DraftCond; cols: AdvColumn[]; onChange: Change; meId: string; names: Map<string, string> }) {
+function CondRow({ cond, cols, onChange, meId, names, depth = 0 }: { depth?: number; cond: DraftCond; cols: AdvColumn[]; onChange: Change; meId: string; names: Map<string, string> }) {
   const col = cols.find((c) => c.key === cond.field);
   const set = (patch: Partial<DraftCond>) => onChange(cond.id, (n) => ({ ...(n as DraftCond), ...patch }));
   const pick = (key: string) => { const c = cols.find((x) => x.key === key); if (c) onChange(cond.id, () => ({ ...newCond(c), id: cond.id })); };
   const dead = !col;
   return (
     <div className="flex flex-col gap-1" data-testid="adv-cond">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className={cn("flex items-center gap-2", depth > 0 ? "flex-nowrap [&_select]:!w-28 [&_select]:min-w-0 [&_input:not([type=checkbox])]:!w-28 [&_input:not([type=checkbox])]:min-w-0" : "flex-wrap")}>
         <Select aria-label="Cột" className={cn("!w-32 max-w-full", dead && "border-bad text-bad")} value={cond.field} onChange={(e) => pick(e.target.value)}>
           {dead && <option value={cond.field}>Cột đã bị xoá</option>}
           {cols.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
@@ -120,7 +120,7 @@ function GroupBox({ node, depth, cols, onChange, meId, names, trailing }: { node
           )}
         </div>
       )}
-      {node.items.map((c) => (c.kind === "group" ? <GroupBox key={c.id} node={c} depth={depth + 1} cols={cols} onChange={onChange} meId={meId} names={names} /> : <CondRow key={c.id} cond={c} cols={cols} onChange={onChange} meId={meId} names={names} />))}
+      {node.items.map((c) => (c.kind === "group" ? <GroupBox key={c.id} node={c} depth={depth + 1} cols={cols} onChange={onChange} meId={meId} names={names} /> : <CondRow key={c.id} depth={depth} cond={c} cols={cols} onChange={onChange} meId={meId} names={names} />))}
       <div className="flex flex-wrap items-center gap-1">
         <Button variant="ghost" className={LINK_BTN} aria-label="Thêm điều kiện" onClick={() => add(newCond(cols[0]!))}>+ Điều kiện</Button>
         {depth === 0 && <Button variant="ghost" className={LINK_BTN} aria-label="Thêm nhóm" onClick={() => add({ kind: "group", id: draftId(), mode: node.mode === "and" ? "or" : "and", items: [newCond(cols[0]!)] })}>+ Nhóm</Button>}

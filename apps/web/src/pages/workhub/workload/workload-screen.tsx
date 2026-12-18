@@ -103,7 +103,7 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
                 <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={title} title={title} data-testid={`workload-day-${d.date}`} data-tone={tone}
                   className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
                   <span className={cn("flex items-center justify-center text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")} style={{ height: HEAD }}>{l.weekday} {l.dm}</span>
-                  <span className="relative flex flex-col justify-end overflow-hidden rounded-xl bg-muted/60" style={{ height: H }}>
+                  <span className="relative flex flex-col-reverse justify-start overflow-hidden rounded-xl bg-muted/60" style={{ height: H }}>
                     {d.elapsed_min > 0 && <span className="block w-full bg-foreground/10" style={{ height: y(d.elapsed_min) }} title="Không xếp được nữa" data-testid="workload-elapsed" />}
                     <span className="block w-full" style={{ height: y(d.meeting_min), background: FILL.meeting }} data-testid="workload-bar-meeting" />
                     <span className="block w-full" style={{ height: y(d.planned_min), background: FILL.task }} data-testid="workload-bar-task" />
