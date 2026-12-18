@@ -92,7 +92,7 @@
   --color-sky-bg: var(--sky-bg);
   --color-sky-border: var(--sky-border);
   --color-sky-dot: var(--sky-dot);
-  --color-lane: var(--lane);
+  --color-week-lane: var(--week-lane);
   --color-pink: var(--pink);
   --color-pink-bg: var(--pink-bg);
   --color-pink-border: var(--pink-border);
@@ -200,7 +200,7 @@
   --sky-border: #bae6fd;
   --sky-dot: #0ea5e9;
   /* A column that holds cards (the weeks of a plan): darker than the page, the white cards lift off it. */
-  --lane: #e8eaf4;
+  --week-lane: #e8eaf4;
   --pink: #be185d;
   --pink-bg: #fdf2f8;
   --pink-border: #fbcfe8;
@@ -290,7 +290,7 @@
   --sky-bg: #0c2a3d;
   --sky-border: #1b4f6e;
   --sky-dot: #38bdf8;
-  --lane: #141725;
+  --week-lane: #141725;
   --pink: #f472b6;
   --pink-bg: #2e1322;
   --pink-border: #6d234b;

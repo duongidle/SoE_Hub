@@ -132,7 +132,7 @@ export function PlanBoard({ stages, setStages, si, forms, reload, onNewForm, err
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={end}>
         <div className="flex gap-3 overflow-x-auto pb-3">
           {stage.weeks.map((w, wi) => (
-            <section key={wi} className={cn("flex min-w-[236px] flex-1 basis-0 flex-col gap-2 rounded-2xl bg-lane p-2.5", w.is_break && "border border-dashed border-border bg-transparent")} data-testid="ed-week" aria-label={`Tuần ${offset + wi + 1}`}>
+            <section key={wi} className={cn("flex min-w-[236px] flex-1 basis-0 flex-col gap-2 rounded-2xl bg-week-lane p-2.5", w.is_break && "border border-dashed border-border bg-transparent")} data-testid="ed-week" aria-label={`Tuần ${offset + wi + 1}`}>
               <div className="flex items-center gap-1">
                 <span className="num shrink-0 pl-1 text-xs font-semibold text-foreground/75">T{offset + wi + 1}</span>
                 <Input className="h-8 min-h-8 flex-1 border-transparent bg-transparent px-1.5 text-[13px] font-semibold hover:border-border focus:bg-card" aria-label={`Tên tuần ${offset + wi + 1}`} value={w.name} onChange={(e) => setWeek(wi, (x) => ({ ...x, name: e.target.value }))} disabled={readOnly} data-testid="ed-week-name" />
