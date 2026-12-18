@@ -68,10 +68,10 @@ const COLUMN_DOT: Record<string, string> = { "st|todo": "bg-faint", "st|doing": 
 function Col({ col, hint, children }: { col: Column; hint?: string; children: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: col.id, disabled: !col.drop });
   return (
-    <section ref={setNodeRef} aria-label={col.label} data-testid={`col-${col.id}`} className={cn("flex min-w-0 flex-col rounded-[14px] bg-lane px-2 py-2.5", hint && "bg-bad-bg outline-dashed outline-[1.5px] -outline-offset-1 outline-bad-border", isOver && !hint && "bg-primary-soft/60 ring-1 ring-primary-border")}>
+    <section ref={setNodeRef} aria-label={col.label} data-testid={`col-${col.id}`} className={cn("flex min-h-0 min-w-0 flex-col rounded-[14px] bg-lane px-2 py-2.5", hint && "bg-bad-bg outline-dashed outline-[1.5px] -outline-offset-1 outline-bad-border", isOver && !hint && "bg-primary-soft/60 ring-1 ring-primary-border")}>
       <h3 className="flex items-center gap-1.5 px-1 pb-2 text-[13px] font-semibold text-foreground"><span aria-hidden className={cn("size-2 shrink-0 rounded-full", COLUMN_DOT[col.id] ?? "bg-border")} /><span className="truncate">{col.label}</span><span className="text-xs font-normal tabular-nums text-faint">{col.tasks.length}</span><span className="flex-1" /><span aria-hidden className="text-base font-normal leading-none text-faint">+</span></h3>
       {hint && <p className="mb-2 rounded-[10px] border border-dashed border-bad-border bg-bad-bg px-2.5 py-2 text-xs text-bad" data-testid="board-block-hint">{hint}</p>}
-      <div className="flex min-h-16 flex-col gap-2">{children}</div>
+      <div className="scroll-room flex min-h-16 flex-col gap-2 sm:min-h-0 sm:flex-1 sm:overflow-y-auto" data-testid="board-col-list">{children}</div>
     </section>
   );
 }
@@ -98,7 +98,7 @@ export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fi
     else if (over.startsWith("fld|") && def) void moves.setField(task, def.id, over === "fld|none" ? null : over.slice(4), values?.get(task.id));
   };
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 rounded-2xl bg-workspace px-3 py-2.5" data-testid="board">
+    <div className="flex min-h-[20rem] flex-1 flex-col gap-2 rounded-2xl bg-workspace px-3 py-2.5" data-testid="board">
       <div className="flex items-center justify-end">
         <Menu trigger={<button type="button" data-testid="board-by" aria-label="Cột Kanban theo" className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"><SlidersHorizontal size={14} aria-hidden />Cột: {by === "status" ? "Trạng thái" : by === "field" ? (def?.name ?? "Trường") : "Nhóm"}<ChevronDown size={12} aria-hidden /></button>}>
           <MenuItem onSelect={() => onBy("section")}>Nhóm</MenuItem>
@@ -107,7 +107,7 @@ export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fi
         </Menu>
       </div>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setActive(rows.find((r) => r.id === e.active.id) ?? null)} onDragEnd={end} onDragCancel={() => setActive(null)}>
-        <div className="contain-scroll-y grid min-h-0 flex-1 items-start gap-3 overflow-x-auto pb-2" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(15rem, 1fr))` }}>
+        <div className="scroll-room grid min-h-0 flex-1 items-start gap-3 overflow-x-auto pb-2 sm:items-stretch sm:grid-rows-[minmax(0,1fr)]" data-testid="board-scroll" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(15rem, 1fr))` }}>
           {cols.map((c) => (
             <Col key={c.id} col={c} hint={active?.approval === "required" && c.id === "st|done" && columnOf(active.status) !== "done" ? "Việc cần duyệt: thả vào đây sẽ báo xong và chuyển sang Chờ duyệt." : undefined}>
               {c.tasks.map((t) => <Card key={t.id} task={t} me={me} today={today} onOpen={onOpen} onTick={(x) => void moves.tick(x)} move={move} />)}

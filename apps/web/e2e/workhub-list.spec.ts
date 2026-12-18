@@ -99,6 +99,38 @@ test("Kanban: kéo thẻ sang cột nhóm và cột trạng thái", async () => 
   await expect(page.getByTestId("col-st|doing").getByText(T("Việc C"))).toBeVisible();
 });
 
+test("Kanban: lấp tới chân màn hình dù ít hay nhiều thẻ, không kéo trang, cuộn trong cột", async () => {
+  const page = leadS.page;
+  const me = (await lead.call<{ user: { id: string } }>("GET", "/auth/me")).user.id;
+  const measure = async () => page.evaluate(() => {
+    const b = document.querySelector('[data-testid="board"]')!.getBoundingClientRect();
+    const sc = document.querySelector('[data-testid="board-scroll"]')!;
+    const cols = [...document.querySelectorAll('[data-testid^="col-"]')].map((c) => c.getBoundingClientRect().height);
+    return { bottom: b.bottom, vh: window.innerHeight, docScroll: document.documentElement.scrollHeight - window.innerHeight, hScroll: sc.scrollWidth > sc.clientWidth, colsEqual: Math.max(...cols) - Math.min(...cols) <= 1 };
+  });
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    const l = await lead.call<{ id: string }>("POST", "/workspace/lists", { name: T(`List Kanban đầy ${size.width}`) });
+    await lead.call("POST", "/workspace/tasks", { name: T("Một thẻ"), list_id: l.id, assignee_id: me });
+    await page.setViewportSize(size);
+    await page.goto(`/workhub?list=${l.id}&xem=board`);
+    await expect(page.getByTestId("board-card")).toHaveCount(1);
+    const few = await measure();
+    await leadS.shot(`h-kanban-few-${size.width}`);
+    expect(few.docScroll).toBeLessThanOrEqual(1);
+    expect(few.colsEqual).toBe(true);
+    expect(few.vh - few.bottom).toBeLessThan(40);
+    for (let i = 0; i < 40; i++) await lead.call("POST", "/workspace/tasks", { name: T(`Thẻ ${i}`), list_id: l.id, assignee_id: me });
+    await page.reload();
+    await expect(page.getByTestId("board-card").first()).toBeVisible();
+    const many = await measure();
+    await leadS.shot(`h-kanban-many-${size.width}`);
+    expect(many.docScroll).toBeLessThanOrEqual(1);
+    expect(Math.abs(many.bottom - few.bottom)).toBeLessThanOrEqual(2);
+    const list = page.getByTestId("board-col-list").first();
+    expect(await list.evaluate((e) => e.scrollHeight > e.clientHeight)).toBe(true);
+  }
+});
+
 test("cài đặt: công tắc Thấy việc của người khác và Tổng quan", async () => {
   const page = leadS.page;
   await page.goto(`/workhub?list=${listId}`);

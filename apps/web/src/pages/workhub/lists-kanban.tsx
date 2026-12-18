@@ -51,7 +51,7 @@ function Column({ status, filters, today, onOpen, onMove }: { status: Status; fi
     <section ref={setNodeRef} data-testid="lists-col" data-status={status} aria-label={STATUS_LABELS[status]}
       className={cn("flex min-h-0 w-72 shrink-0 flex-col gap-2 rounded-card bg-muted/40 p-2 sm:w-auto sm:min-w-0 sm:flex-1 shadow-surface", isOver && "border-primary bg-primary-soft/60")}>
       <h3 className="flex items-center justify-between px-1 text-sm font-semibold"><span>{STATUS_LABELS[status]}</span><span className="text-xs font-normal tabular-nums text-muted-foreground" data-testid="lists-col-count">{d?.total ?? 0}</span></h3>
-      <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
+      <div className="contain-scroll-y scroll-room flex min-h-0 flex-1 flex-col gap-1.5 overflow-y-auto">
         {res.isLoading ? <Skeleton className="h-16 w-full" /> : (d?.items ?? []).length === 0 ? <p className="px-1 py-3 text-center text-xs text-muted-foreground">Không có list</p>
           : d!.items.map((l) => <Card key={l.id} l={l} today={today} onOpen={onOpen} onMove={onMove} />)}
       </div>
