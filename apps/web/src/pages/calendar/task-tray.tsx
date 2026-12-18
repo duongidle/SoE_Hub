@@ -29,7 +29,7 @@ export function TaskTray({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string
   const flip = () => { setOpen(!open); try { localStorage.setItem(KEY, open ? "1" : "0"); } catch { /* private mode: it just does not remember */ } };
   return (
     <section aria-label="Việc chưa xếp lịch" data-testid="cal-tray" className="flex min-h-0 shrink flex-col rounded-lg border border-border bg-muted/40 p-2">
-      <button type="button" onClick={flip} aria-expanded={open} aria-label={`${open ? "Thu gọn" : "Mở"} Việc chưa xếp lịch`} data-testid="group-fold" className="flex min-h-7 w-full shrink-0 items-center justify-between rounded-md px-1 text-left hover:bg-border/40">
+      <button type="button" onClick={flip} aria-expanded={open} aria-label={`${open ? "Thu gọn" : "Mở"} Việc chưa xếp lịch`} data-testid="group-fold" className="flex min-h-7 w-full shrink-0 items-center justify-between rounded-md px-1 text-left">
         <h3 className="text-[13px] font-semibold">Việc chưa xếp lịch<span className="ml-1.5 font-normal tabular-nums text-muted-foreground" data-testid="group-count">{tasks.length}</span></h3>
         {open ? <ChevronUp size={16} aria-hidden className="text-muted-foreground" /> : <ChevronDown size={16} aria-hidden className="text-muted-foreground" />}
       </button>
