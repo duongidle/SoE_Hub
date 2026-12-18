@@ -1,3 +1,4 @@
+import { sql } from "drizzle-orm";
 import { AppError } from "@soe/shared";
 import { EISENHOWER_CELLS, buildEisenhower, buildEisenhowerRowIds, shapeEisenhower, type Eisenhower, type EisenhowerCell, type EisenhowerCellView, type EisenhowerItem, type QueryOverrides } from "@soe/metrics";
 import { loadTableAccess } from "../datahub/access";
@@ -38,8 +39,8 @@ export const eisenhowerCell = (v: unknown): EisenhowerCell => {
 };
 
 /** The first rows of each cell the reader may see; `reason` says why there are none. */
-async function readerItems(vctx: Ctx | null, def: { source?: unknown }, spec: MetricSpec, ov: QueryOverrides, e: Eisenhower, datahubId: string, now: Date): Promise<{ items: Map<string, EisenhowerItem[]> | null; reason: ListReason | null; ms: number }> {
-  if (!vctx) return { items: null, reason: "guest", ms: 0 };
+async function readerItems(vctx: Ctx | null, def: { source?: unknown }, spec: MetricSpec, ov: QueryOverrides, e: Eisenhower, datahubId: string, now: Date): Promise<{ items: Map<string, EisenhowerItem[]> | null; reason: ListReason | null; ms: number; source: { table_id: string; deal: boolean } | null }> {
+  if (!vctx) return { items: null, reason: "guest", ms: 0, source: null };
   try {
     const rs = await resolveSource(vctx, def.source as never, datahubId);
     const { plan, tables } = await planFull(vctx, rs, spec, ov, now, 1);
@@ -48,22 +49,25 @@ async function readerItems(vctx: Ctx | null, def: { source?: unknown }, spec: Me
     const res = await runSql(vctx, q.rows, tables);
     const rows = res.rows as { id: string; q: string; d: string | null; nm: string | null }[];
     let names = new Map<string, string | null>(rows.map((r) => [r.id, r.nm]));
+    let source: { table_id: string; deal: boolean } | null = null;
     if (!workhub && rows.length) {
       const access = await loadTableAccess(vctx, rs.base.id);
+      const hub = (await vctx.db.execute(sql`/*scope:system*/ SELECT system_key FROM dh_datahubs WHERE id = ${access.table.datahubId}::uuid`)).rows[0] as { system_key: string | null } | undefined;
+      source = { table_id: access.table.id, deal: hub?.system_key === "deal" };
       const schema = await TableSchema.load(vctx.db, access);
       const col = e.name_field ? schema.tryResolve(e.name_field) : (schema.alive.find((c) => TEXT_TYPES.has(c.type)) ?? schema.alive[0]);
-      if (!col) return { items: null, reason: "no_column", ms: res.ms };
+      if (!col) return { items: null, reason: "no_column", ms: res.ms, source: null };
       const ids = rows.map((r) => r.id);
       const page = await listRows(vctx.db, access, schema, { filter: { field: "_id", op: "in", value: ids }, labels: true, limit: ids.length });
       names = new Map(page.items.map((it) => [it.id as string, labelOf(it.data[col.key])]));
     }
     const items = new Map<string, EisenhowerItem[]>(EISENHOWER_CELLS.map((k) => [k, []]));
     for (const r of rows) items.get(r.q)?.push({ id: r.id, name: names.get(r.id) ?? null, date: r.d });
-    return { items, reason: null, ms: res.ms };
+    return { items, reason: null, ms: res.ms, source };
   } catch (err) {
     if (err instanceof AppError) {
-      if (err.code === "not_found" || err.code === "forbidden") return { items: null, reason: "no_access", ms: 0 };
-      if (err.code === "validation_error" || err.code === "invalid_filter") return { items: null, reason: "no_column", ms: 0 };
+      if (err.code === "not_found" || err.code === "forbidden") return { items: null, reason: "no_access", ms: 0, source: null };
+      if (err.code === "validation_error" || err.code === "invalid_filter") return { items: null, reason: "no_column", ms: 0, source: null };
     }
     throw err;
   }
@@ -89,7 +93,7 @@ export async function runEisenhower(cctx: Ctx, vctx: Ctx | null, def: { source?:
   const list = await readerItems(vctx, def, spec, ov, e, datahubId, now);
   const cells: EisenhowerCellView[] = shaped.cells.map((c) => ({ ...c, items: list.items ? (list.items.get(c.key) ?? []) : null }));
   return {
-    view: { kind: "eisenhower", cells, rows: shaped.rows, missing: shaped.missing, dated: q.dated, days: e.urgent.kind === "date" ? e.urgent.days : null, has_total: !!e.total_field, list_reason: list.reason, workhub: rs.base.id === WORKHUB_TABLE_ID },
+    view: { kind: "eisenhower", cells, rows: shaped.rows, missing: shaped.missing, dated: q.dated, days: e.urgent.kind === "date" ? e.urgent.days : null, has_total: !!e.total_field, list_reason: list.reason, source: list.source, workhub: rs.base.id === WORKHUB_TABLE_ID },
     ms: counts.ms + list.ms,
     diagnostics: { range: q.range, joins, ...(skipped.length ? { skipped_filters: skipped } : {}) },
   };

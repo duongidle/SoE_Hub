@@ -2,7 +2,7 @@
 
 export const CHART_TYPES = [
   "kpi", "column", "bar", "line", "area", "combo", "pie", "donut", "table", "pivot", "note",
-  "bullet", "gauge", "funnel", "boxplot", "histogram", "scatter", "matrix", "heatmap", "waterfall", "ranking", "cohort",
+  "bullet", "gauge", "funnel", "boxplot", "histogram", "scatter", "matrix", "heatmap", "waterfall", "ranking", "cohort", "eisenhower",
 ] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
 
@@ -73,11 +73,20 @@ export interface ChartOptions {
   ignore_cross?: boolean;
 }
 
+/** Ma trận Eisenhower: what is important, what is urgent (a date within N days, overdue included, or a condition), and the columns that name and add up the rows (module3 7.1). */
+export interface EisenhowerDef {
+  important?: unknown;
+  urgent?: { kind: "date"; field?: string; days: number } | { kind: "filter"; filter?: unknown };
+  name_field?: string;
+  total_field?: string;
+}
+
 export interface ChartDef {
   type: ChartType;
   title?: string;
   series: SeriesDef[];
   text?: string;
+  eisenhower?: EisenhowerDef;
   options?: ChartOptions;
   layout?: Layout;
 }
@@ -228,7 +237,21 @@ export interface CohortView {
   rates: boolean;
   truncated: boolean;
 }
-export type ChartView = FunnelView | WaterfallView | HistogramView | BoxplotView | ScatterView | RankingView | CohortView;
+export type EisenhowerKey = "q1" | "q2" | "q3" | "q4";
+export interface EisenhowerView {
+  kind: "eisenhower";
+  cells: { key: EisenhowerKey; count: number; total: number | null; /** The first rows the READER may see; null = numbers only. */ items: { id: string; name: string | null; date: string | null }[] | null }[];
+  rows: number;
+  missing: number;
+  dated: boolean;
+  days: number | null;
+  has_total: boolean;
+  list_reason: "guest" | "no_access" | "no_column" | null;
+  /** The table the rows belong to (null for tasks of Workhub, and when the reader sees numbers only). */
+  source: { table_id: string; deal: boolean } | null;
+  workhub: boolean;
+}
+export type ChartView = EisenhowerView | FunnelView | WaterfallView | HistogramView | BoxplotView | ScatterView | RankingView | CohortView;
 
 export interface ChartDataResult {
   type: ChartType;

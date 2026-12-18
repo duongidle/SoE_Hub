@@ -36,6 +36,7 @@ let guest: Session;
 let sessions: Session[] = [];
 let ownerApi: ApiClient;
 let viewerApi: ApiClient;
+let viewerId = "";
 let hubId: string;
 let dealsId: string;
 let dealsName: string;
@@ -76,6 +77,7 @@ test.beforeAll(async ({ browser }, info) => {
     ],
     PASSWORD(),
   );
+  viewerId = ids[email("viewer")]!;
   const mgrApi = await new ApiClient(API).login(email("mgr"), PASSWORD());
   ownerApi = await new ApiClient(API).login(email("owner"), PASSWORD());
   viewerApi = await new ApiClient(API).login(email("viewer"), PASSWORD());
@@ -418,4 +420,97 @@ test("Guest được cấp dữ liệu Dashboard chỉ thấy dashboard chủ đ
   const v = await new ApiClient(API).login(email("guest"), PASSWORD()).then((c) => c.call<{ charts: { chart: { series: Record<string, unknown>[] } }[] }>("GET", `/dashboards/${d6.id}/view`));
   expect(JSON.stringify(v.charts[0]!.chart.series)).not.toContain("measure");
   await guest.shot("dashboard-3c2-guest");
+});
+
+test("Ma trận Eisenhower: tạo từ bảng, bốn ô có số và dòng, bấm dòng mở đúng dòng, bấm số mở danh sách; người chỉ được chia sẻ chỉ thấy số; khung nhỏ không vỡ", async () => {
+  const pg = owner.page;
+  const d6 = await ownerApi.call<{ id: string }>("POST", `/datahubs/${hubId}/dashboards`, { name: "Ma trận Eisenhower" });
+  await pg.goto(`/datahub/${hubId}/dashboard/${d6.id}`);
+  await pg.getByTestId("add-chart").click();
+  await pg.getByRole("menuitem", { name: "Ma trận Eisenhower", exact: true }).click();
+  const panel = pg.getByTestId("chart-config");
+  await expect(panel).toBeVisible();
+  await panel.getByLabel("Tiêu đề").fill("Deal cần xếp");
+  await expect(panel.getByTestId("chart-save-state")).toContainText("còn thiếu: chọn nguồn dữ liệu");
+  await chooseOption(panel.getByLabel("Nguồn dữ liệu"), { label: dealsName });
+  await expect(panel.getByTestId("chart-save-state")).toContainText('còn thiếu: đặt điều kiện "Quan trọng khi"');
+  // Quan trọng khi: Loại = POD
+  const imp = panel.getByTestId("eisenhower-important");
+  await imp.getByRole("button", { name: "Thêm điều kiện" }).click();
+  await chooseOption(imp.getByLabel("Cột"), { label: "Loại" });
+  await chooseOption(imp.getByLabel("Giá trị"), { label: "POD" });
+  await expect(panel.getByTestId("chart-save-state")).toContainText('còn thiếu: chọn cách tính "Gấp khi"');
+  // Gấp khi: Ngày chốt trong 0 ngày tới (hôm nay), quá hạn tính cả
+  const urg = panel.getByTestId("eisenhower-urgent");
+  await urg.getByLabel("Theo ngày").check();
+  await chooseOption(urg.getByLabel("Cột ngày"), { label: "Ngày chốt" });
+  await urg.getByTestId("eisenhower-days").fill("0");
+  await chooseOption(panel.getByLabel("Cột làm tên"), { label: "Mã" });
+  await chooseOption(panel.getByLabel("Tổng của cột"), { label: "Số tiền" });
+  await expect(panel.getByTestId("chart-save-state")).toContainText("Đã lưu tự động", { timeout: 15_000 });
+  await owner.shot("ei-config");
+  await panel.getByRole("button", { name: "Đóng cấu hình" }).click();
+  await expect(panel).toBeHidden();
+  const card = cardOf(pg, "Deal cần xếp");
+  const board = card.getByTestId("eisenhower");
+  await expect(board).toBeVisible();
+  // POD: K1 K2 K3 K6 (có ngày chốt, đã qua) gấp và quan trọng; K8 chưa chốt; DCC: K4 K7 gấp; K5 còn lại
+  await expect(board.getByTestId("eisenhower-count-q1")).toHaveText("4");
+  await expect(board.getByTestId("eisenhower-count-q2")).toHaveText("1");
+  await expect(board.getByTestId("eisenhower-count-q3")).toHaveText("2");
+  await expect(board.getByTestId("eisenhower-count-q4")).toHaveText("1");
+  await expect(board.getByTestId("eisenhower-note")).toContainText("2 dòng thiếu dữ liệu");
+  await expect(board.getByTestId("eisenhower-q1")).toContainText("1.350");
+  await expect(board.getByTestId("eisenhower-list-q1").getByTestId("eisenhower-row")).toHaveCount(4);
+  await expect(board.getByTestId("eisenhower-list-q4")).toContainText("K5");
+  await owner.shot("ei-table");
+  // bấm số của ô: danh sách các dòng của ô
+  await board.getByTestId("eisenhower-count-q3").click();
+  const dlg = pg.getByRole("dialog");
+  await expect(dlg.getByTestId("rows-note")).toHaveText("Bạn thấy 2/2 dòng tạo nên con số này.");
+  await expect(dlg.getByTestId("rows-table")).toContainText("K4");
+  await expect(dlg.getByTestId("rows-table")).not.toContainText("K1");
+  await dlg.getByRole("button", { name: "Đóng", exact: true }).click();
+  // bấm một dòng: mở đúng dòng đó
+  await board.getByTestId("eisenhower-list-q4").getByTestId("eisenhower-row").first().click();
+  await expect(pg).toHaveURL(/\/datahub\/bang\/\w+/);
+  await expect(pg.getByRole("dialog").filter({ hasText: "K5" })).toBeVisible();
+  await pg.goto(`/datahub/${hubId}/dashboard/${d6.id}`);
+  // khung nhỏ: chỉ còn tên ô và số
+  const small = await ownerApi.call<{ id: string }>("POST", `/dashboards/${d6.id}/charts`, { chart: { type: "eisenhower", title: "Khung nhỏ", series: [{ metric: { name: "Số dòng", source: dealsId, measure: { agg: "count" } } }], eisenhower: { important: { field: "Loại", op: "eq", value: "POD" }, urgent: { kind: "date", field: "Ngày chốt", days: 0 }, name_field: "Mã" }, layout: { x: 0, y: 40, w: 3, h: 3 } } });
+  void small;
+  await pg.reload();
+  const sm = cardOf(pg, "Khung nhỏ").getByTestId("eisenhower");
+  await expect(sm.getByTestId("eisenhower-count-q1")).toHaveText("4");
+  await expect(sm.getByTestId("eisenhower-list-q1")).toHaveCount(0);
+  await owner.shot("ei-small");
+
+  // người chỉ được chia sẻ dashboard, không có quyền bảng: thấy số, không thấy dòng nào (một datahub riêng chưa chia sẻ cho họ)
+  const hub2 = (await ownerApi.call<{ id: string }>("POST", "/datahubs", { name: `Ma trận riêng ${p} ${RUN}` })).id;
+  const t2 = (await ownerApi.call<{ id: string }>("POST", `/datahubs/${hub2}/tables`, { name: "Việc riêng" })).id;
+  for (const [name, type] of [["Mã", "text"], ["Loại", "single_select"], ["Ngày chốt", "date"]] as const) {
+    await ownerApi.call("POST", `/tables/${t2}/columns`, { name, type, ...(type === "single_select" ? { config: { options: [{ name: "POD" }, { name: "DCC" }] } } : {}) });
+  }
+  await ownerApi.call("POST", `/tables/${t2}/rows/batch`, { ops: [["R1", "POD", "2026-01-05"], ["R2", "POD", "2026-01-06"], ["R3", "DCC", "2026-01-07"]].map(([Mã, Loại, d]) => ({ op: "create", data: { Mã, Loại, "Ngày chốt": d } })) });
+  const d7 = await ownerApi.call<{ id: string }>("POST", `/datahubs/${hub2}/dashboards`, { name: "Ma trận chia sẻ" });
+  await ownerApi.call("POST", `/dashboards/${d7.id}/charts`, { chart: { type: "eisenhower", title: "Việc riêng", series: [{ metric: { name: "Số dòng", source: t2, measure: { agg: "count" } } }], eisenhower: { important: { field: "Loại", op: "eq", value: "POD" }, urgent: { kind: "date", field: "Ngày chốt", days: 0 }, name_field: "Mã" }, layout: { x: 0, y: 0, w: 6, h: 6 } } });
+  await ownerApi.call("PUT", `/dashboards/${d7.id}/shares`, { grantee_id: viewerId });
+  const vp = viewer.page;
+  await vp.goto("/");
+  await vp.getByRole("tab", { name: "Được chia sẻ" }).click();
+  await vp.getByTestId("shared-dashboard").filter({ hasText: "Ma trận chia sẻ" }).click();
+  const vb = cardOf(vp, "Việc riêng").getByTestId("eisenhower");
+  await expect(vb.getByTestId("eisenhower-count-q1")).toHaveText("2");
+  await expect(vb.getByTestId("eisenhower-count-q3")).toHaveText("1");
+  await expect(vb.getByTestId("eisenhower-row")).toHaveCount(0);
+  await expect(vb.getByTestId("eisenhower-note")).toContainText("chưa có quyền xem bảng");
+  await expect(vb.getByRole("button", { name: /xem các dòng/ })).toHaveCount(0);
+  await expect(vb).not.toContainText("R1");
+  await viewer.shot("ei-shared");
+  // có quyền xem bảng: thấy tên các dòng của mình
+  await ownerApi.call("PUT", `/datahubs/${hub2}/shares`, { grantee_id: viewerId, permission: "view" });
+  await vp.reload();
+  const vb2 = cardOf(vp, "Việc riêng").getByTestId("eisenhower");
+  await expect(vb2.getByTestId("eisenhower-list-q1")).toContainText("R1");
+  await expect(vb2.getByTestId("eisenhower-list-q3")).toContainText("R3");
 });

@@ -10,7 +10,7 @@ export function Menu({ trigger, children, align = "end", onCloseAutoFocus }: { t
     <D.Root>
       <D.Trigger asChild>{trigger}</D.Trigger>
       <D.Portal>
-        <D.Content align={align} sideOffset={4} onCloseAutoFocus={(e) => { keepFocusIfMoved(e); if (!e.defaultPrevented) onCloseAutoFocus?.(e); }} className="contain-scroll-y z-[60] min-w-52 max-w-xs fade-up rounded-pop bg-card p-1.5 text-[13px] shadow-pop">
+        <D.Content align={align} sideOffset={4} onCloseAutoFocus={(e) => { keepFocusIfMoved(e); if (!e.defaultPrevented) onCloseAutoFocus?.(e); }} className="contain-scroll-y z-[60] max-h-[var(--radix-dropdown-menu-content-available-height)] min-w-52 max-w-xs fade-up overflow-y-auto rounded-pop bg-card p-1.5 text-[13px] shadow-pop">
           {children}
         </D.Content>
       </D.Portal>

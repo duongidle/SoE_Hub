@@ -24,6 +24,7 @@ import { KpiSizeProvider } from "./kpi-size";
 import { DashboardGrid, type GridCard } from "./grid";
 import type { ChartExport } from "./echart";
 import { RowsDialog, downloadText } from "./rows-dialog";
+import { MATRIX_LABEL, type MatrixCellId } from "@/pages/workhub/list-views/drag-rules";
 
 const DEFAULT_LAYOUT = { x: 0, y: 0, w: 6, h: 5 };
 /** Types drawn on an ECharts canvas: they can be saved as a picture. */
@@ -326,6 +327,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
             onPick={r.chart.options?.ignore_cross === true ? undefined : pickChart(r.id)}
             exportRef={refOf(r.id)}
             onOpenRows={() => setRows({ chartId: r.id, title: chartTitle(r.chart, i), series: 0, group: [] })}
+            onOpenCell={(cell) => setRows({ chartId: r.id, title: `${chartTitle(r.chart, i)} · ${MATRIX_LABEL[cell as MatrixCellId]}`, series: 0, group: [cell] })}
           />
         ),
       })),

@@ -5,11 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
 import { createChart, dashKeys, listMetrics, listSources, saveMetric, saveSource, updateChart } from "@/lib/dashboard/api";
-import { AGG_LABELS, BUCKET_LABELS, FORMAT_LABELS, MAX_SERIES_PER_CHART, TYPE_HINTS, TYPE_LABELS, allowsManySeries, chartReady, emptySeries, isDateCol, isGroupCol, isNumberCol, mirrorGroups, needsTwoSeries, newChart, retype, usesGroups, usesRawValues, usesTime } from "@/lib/dashboard/config";
+import { eisenhowerMissing, AGG_LABELS, BUCKET_LABELS, FORMAT_LABELS, MAX_SERIES_PER_CHART, TYPE_HINTS, TYPE_LABELS, allowsManySeries, chartReady, emptySeries, isDateCol, isGroupCol, isNumberCol, mirrorGroups, needsTwoSeries, newChart, retype, usesGroups, usesRawValues, usesTime } from "@/lib/dashboard/config";
 import { TimeRangePicker } from "@/components/ui/time-range-picker";
 import type { PickerRange } from "@/lib/datahub/time-ui";
 import { bottom, defaultSizeOf } from "@/lib/dashboard/layout";
-import { CHART_TYPES, type Agg, type Bucket, type ChartDef, type ChartRecord, type ChartType, type SavedMetric, type SavedSource, type SeriesDef } from "@/lib/dashboard/types";
+import { CHART_TYPES, type Agg, type Bucket, type ChartDef, type ChartRecord, type EisenhowerDef, type ChartType, type SavedMetric, type SavedSource, type SeriesDef } from "@/lib/dashboard/types";
 import { dhKeys, getTable } from "@/lib/datahub/api";
 import { dealKeys, getDealHome } from "@/lib/datahub/deal-api";
 import type { Column, DatahubBrief } from "@/lib/datahub/types";
@@ -465,6 +465,93 @@ function SeriesEditor({ dh, chart, index, series: s, metrics, sources, onChange,
   );
 }
 
+/** The tasks of Workhub fill the matrix in: priority High is important, due within 2 days (overdue too) is urgent, only open tasks (module3 7.1). */
+const WORKHUB_PRESET = {
+  eisenhower: { important: { field: "priority", op: "eq", value: "high" }, urgent: { kind: "date" as const, field: "Thời hạn", days: 2 }, name_field: "Tên việc" } satisfies EisenhowerDef,
+  filter: { field: "status", op: "in", value: ["todo", "doing"] },
+};
+
+/** Configuration of the Eisenhower matrix: a source, what is important, what is urgent, the column that names a row and the one to add up. */
+function EisenhowerEditor({ dh, chart, sources, onChange }: { dh: DatahubBrief; chart: ChartDef; sources: SavedSource[]; onChange: (c: ChartDef) => void }) {
+  const m = chart.series[0]?.metric;
+  const e: EisenhowerDef = chart.eisenhower ?? {};
+  const sel = typeof m?.source === "string" ? m.source : undefined;
+  const cols = useSourceColumns(dh, sources, sel);
+  const canWorkhub = !!useMe().data?.permissions.includes("workspace:task:read");
+  const dealHome = useQuery({ queryKey: dealKeys.home, queryFn: getDealHome, staleTime: 60_000 });
+  const dealTableIds = new Set((dealHome.data?.tables ?? []).filter((x) => x.template_id !== null).map((x) => x.id));
+  const setE = (p: Partial<EisenhowerDef>) => onChange({ ...chart, eisenhower: { ...e, ...p } });
+  const setSource = (v: string) => {
+    const wh = v === WORKHUB_SOURCE;
+    onChange({ ...chart, series: [{ metric: { name: "Số dòng", ...(v ? { source: v } : {}), measure: { agg: "count" }, ...(wh ? { filter: WORKHUB_PRESET.filter } : {}) } }], eisenhower: wh ? WORKHUB_PRESET.eisenhower : {} });
+  };
+  const urgent = e.urgent;
+  const dateCols = cols.all.filter((c) => !c.role && isDateCol(c.col));
+  return (
+    <fieldset className="flex flex-col gap-3 rounded-lg border border-border-soft p-3" data-testid="eisenhower-editor">
+      <legend className="px-1 text-sm font-medium">Số liệu</legend>
+      <Field label="Nguồn dữ liệu" required>
+        <Select value={sel ?? ""} onChange={(ev) => setSource(ev.target.value)} data-testid="eisenhower-source">
+          <option value="">Chọn bảng…</option>
+          {dh.tables.some((t) => dealTableIds.has(t.id)) && (
+            <optgroup label="Quản lý Deal">{dh.tables.filter((t) => dealTableIds.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+          )}
+          <optgroup label="Bảng">{dh.tables.filter((t) => !dealTableIds.has(t.id)).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>
+          {(canWorkhub || sel === WORKHUB_SOURCE) && <optgroup label="Workhub"><option value={WORKHUB_SOURCE}>Việc (Workhub)</option></optgroup>}
+        </Select>
+      </Field>
+      {sel && cols.loading && <Skeleton className="h-9 w-full" aria-label="Đang tải cột" />}
+      {sel && !cols.loading && (
+        <>
+          <div className="flex flex-col gap-1">
+            <span className="text-sm font-medium">Chỉ tính các dòng</span>
+            <FilterEditor columns={cols.base} value={m?.filter as FilterNode | undefined} onChange={(f) => onChange({ ...chart, series: [{ metric: { ...m!, filter: f } }] })} idPrefix="eis-rows" />
+          </div>
+          <div className="flex flex-col gap-1" data-testid="eisenhower-important">
+            <span className="text-sm font-medium">Quan trọng khi</span>
+            <FilterEditor columns={cols.base} value={e.important as FilterNode | undefined} onChange={(f) => setE({ important: f })} idPrefix="eis-important" />
+          </div>
+          <div className="flex flex-col gap-2" data-testid="eisenhower-urgent">
+            <span className="text-sm font-medium">Gấp khi</span>
+            <div className="flex gap-3 text-sm" role="radiogroup" aria-label="Cách tính gấp">
+              <label className="inline-flex items-center gap-1.5"><input type="radio" name="eis-urgent" checked={urgent?.kind === "date"} onChange={() => setE({ urgent: { kind: "date", field: dateCols[0]?.name, days: 2 } })} /> Theo ngày</label>
+              <label className="inline-flex items-center gap-1.5"><input type="radio" name="eis-urgent" checked={urgent?.kind === "filter"} onChange={() => setE({ urgent: { kind: "filter" } })} /> Theo điều kiện</label>
+            </div>
+            {urgent?.kind === "date" && (
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Cột ngày">
+                  <Select value={urgent.field ?? ""} onChange={(ev) => setE({ urgent: { ...urgent, field: ev.target.value || undefined } })} data-testid="eisenhower-date">
+                    <option value="">Chọn cột…</option>
+                    {colOptions(dateCols)}
+                  </Select>
+                </Field>
+                <Field label="Trong số ngày tới (gồm quá hạn)">
+                  <Input type="number" min={0} max={365} value={urgent.days} onChange={(ev) => setE({ urgent: { ...urgent, days: Math.min(365, Math.max(0, Math.round(Number(ev.target.value) || 0))) } })} data-testid="eisenhower-days" />
+                </Field>
+              </div>
+            )}
+            {urgent?.kind === "filter" && <FilterEditor columns={cols.base} value={urgent.filter as FilterNode | undefined} onChange={(f) => setE({ urgent: { kind: "filter", filter: f } })} idPrefix="eis-urgent" />}
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Field label="Cột làm tên">
+              <Select value={e.name_field ?? ""} onChange={(ev) => setE({ name_field: ev.target.value || undefined })} data-testid="eisenhower-name">
+                <option value="">Tự chọn</option>
+                {colOptions(cols.base.map((c) => ({ name: c.name, col: c })))}
+              </Select>
+            </Field>
+            <Field label="Tổng của cột">
+              <Select value={e.total_field ?? ""} onChange={(ev) => setE({ total_field: ev.target.value || undefined })} data-testid="eisenhower-total">
+                <option value="">Không cộng</option>
+                {colOptions(cols.base.filter((c) => isNumberCol(c)).map((c) => ({ name: c.name, col: c })))}
+              </Select>
+            </Field>
+          </div>
+        </>
+      )}
+    </fieldset>
+  );
+}
+
 type SaveState = { kind: "idle" } | { kind: "saving" } | { kind: "saved" } | { kind: "error"; error: unknown };
 
 /**
@@ -549,7 +636,7 @@ export function ChartConfigPanel({ dh, dashboardId, record, startType, siblings,
         <Button variant="ghost" onClick={() => void close()} aria-label="Đóng cấu hình" className="!px-2"><X size={20} aria-hidden /></Button>
       </div>
       <p className="text-xs text-muted-foreground" role="status" data-testid="chart-save-state">
-        {state.kind === "error" ? "" : dirty || state.kind === "saving" ? "Đang lưu…" : !ready ? "Chưa đủ thông tin nên chưa lưu: chọn bảng, cách tính và cột." : savedStr ? "Đã lưu tự động." : "Mọi thay đổi tự lưu khi biểu đồ đủ thông tin."}
+        {state.kind === "error" ? "" : dirty || state.kind === "saving" ? "Đang lưu…" : !ready ? (t === "eisenhower" ? `Chưa lưu, còn thiếu: ${eisenhowerMissing(draft)}.` : "Chưa đủ thông tin nên chưa lưu: chọn bảng, cách tính và cột.") : savedStr ? "Đã lưu tự động." : "Mọi thay đổi tự lưu khi biểu đồ đủ thông tin."}
       </p>
       {state.kind === "error" && <ErrorText error={state.error} />}
 
@@ -574,7 +661,8 @@ export function ChartConfigPanel({ dh, dashboardId, record, startType, siblings,
         <Skeleton className="h-40 w-full" aria-busy="true" />
       ) : (
         <>
-          {draft.series.map((s, i) => (
+          {t === "eisenhower" && <EisenhowerEditor dh={dh} chart={draft} sources={sources.data ?? []} onChange={setDraft} />}
+          {t !== "eisenhower" && draft.series.map((s, i) => (
             <SeriesEditor key={i} dh={dh} chart={draft} index={i} series={s} metrics={metrics.data ?? []} sources={sources.data ?? []} onChange={(x) => setSeries(i, x)} onRemove={draft.series.length > 1 ? () => setDraft((d) => ({ ...d, series: d.series.filter((_, k) => k !== i) })) : undefined} />
           ))}
           {allowsManySeries(t) && draft.series.length < MAX_SERIES_PER_CHART && (
@@ -612,7 +700,7 @@ export function ChartConfigPanel({ dh, dashboardId, record, startType, siblings,
                 <Input type="number" min={2} max={8} value={o.max_slices ?? 8} onChange={(e) => setOpt({ max_slices: Math.min(8, Math.max(2, Math.round(Number(e.target.value) || 8))) })} />
               </Field>
             )}
-            {!["kpi", "table", "pivot", "note"].includes(t) && (
+            {!["kpi", "table", "pivot", "note", "eisenhower"].includes(t) && (
               <div className="flex flex-wrap gap-4 text-sm">
                 <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={!!o.labels} onChange={(e) => setOpt({ labels: e.target.checked || undefined })} /> Hiện nhãn số</label>
                 <label className="inline-flex items-center gap-1.5"><input type="checkbox" checked={o.legend ?? draft.series.length > 1} onChange={(e) => setOpt({ legend: e.target.checked })} /> Chú giải</label>

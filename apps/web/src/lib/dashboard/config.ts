@@ -27,6 +27,7 @@ export const TYPE_LABELS: Record<ChartType, string> = {
   waterfall: "Waterfall",
   ranking: "Bảng xếp hạng",
   cohort: "Cohort",
+  eisenhower: "Ma trận Eisenhower",
 };
 
 export const TYPE_HINTS: Record<ChartType, string> = {
@@ -52,6 +53,7 @@ export const TYPE_HINTS: Record<ChartType, string> = {
   waterfall: "Từ giá trị đầu cộng trừ từng bước đến giá trị cuối.",
   ranking: "Các nhóm xếp theo giá trị, lớn nhất trước.",
   cohort: "Tam giác cohort: nhóm theo kỳ bắt đầu, cột là số kỳ sau đó.",
+  eisenhower: "Chia dòng vào bốn ô theo quan trọng và gấp: làm ngay, xếp lịch, làm nhanh, để sau.",
 };
 
 export const AGG_LABELS: Record<Agg, string> = {
@@ -79,10 +81,21 @@ export const allowsManySeries = (t: ChartType) => MULTI.has(t);
 export const needsTwoSeries = (t: ChartType) => t === "scatter" || t === "matrix";
 /** Types that read the values of one number column (no choice of calculation). */
 export const usesRawValues = (t: ChartType) => t === "histogram" || t === "boxplot";
-export const usesGroups = (t: ChartType) => t !== "kpi" && t !== "note" && t !== "histogram" && t !== "cohort" && t !== "gauge";
-export const usesTime = (t: ChartType) => t !== "note" && t !== "cohort";
+export const usesGroups = (t: ChartType) => t !== "kpi" && t !== "note" && t !== "eisenhower" && t !== "histogram" && t !== "cohort" && t !== "gauge";
+export const usesTime = (t: ChartType) => t !== "note" && t !== "cohort" && t !== "eisenhower";
 
 export const emptySeries = (): SeriesDef => ({ metric: { name: "Biểu đồ" } });
+
+/** What a person still has to fill in before the Eisenhower matrix can be saved (null when it is complete). */
+export function eisenhowerMissing(c: ChartDef): string | null {
+  const m = c.series[0]?.metric;
+  const e = c.eisenhower;
+  if (!m?.source) return "chọn nguồn dữ liệu";
+  if (!e?.important) return 'đặt điều kiện "Quan trọng khi"';
+  if (!e.urgent) return 'chọn cách tính "Gấp khi"';
+  if (e.urgent.kind === "date" ? !e.urgent.field : !e.urgent.filter) return e.urgent.kind === "date" ? 'chọn cột ngày của "Gấp khi"' : 'đặt điều kiện "Gấp khi"';
+  return null;
+}
 
 export function newChart(type: ChartType): ChartDef {
   return { type, title: "", series: type === "note" ? [] : needsTwoSeries(type) ? [emptySeries(), emptySeries()] : [emptySeries()], ...(type === "note" ? { text: "" } : {}), options: {} };
@@ -93,6 +106,16 @@ export function retype(c: ChartDef, type: ChartType): ChartDef {
   const base = c.series.length ? (needsTwoSeries(type) ? c.series.slice(0, 2) : allowsManySeries(type) ? c.series : c.series.slice(0, 1)) : [emptySeries()];
   const series = type === "note" ? [] : needsTwoSeries(type) && base.length < 2 ? [...base, emptySeries()] : base;
   const options: ChartOptions = { ...c.options };
+  // The matrix counts rows of one source: the metric keeps the source and the row filter, the cell rules live in `eisenhower`.
+  if (type === "eisenhower") {
+    const m = series[0]?.metric;
+    return { ...c, type, series: [{ metric: { name: "Số dòng", ...(m?.source ? { source: m.source } : {}), ...(m?.filter ? { filter: m.filter } : {}), measure: { agg: "count" } } }], options };
+  }
+  if (c.eisenhower) {
+    const { eisenhower: _drop, ...rest } = c;
+    void _drop;
+    c = rest;
+  }
   if (type !== "combo") for (const s of series) {
     delete s.axis;
     delete s.kind;
@@ -111,6 +134,7 @@ export function seriesReady(s: SeriesDef): boolean {
 
 export function chartReady(c: ChartDef): boolean {
   if (c.type === "note") return true;
+  if (c.type === "eisenhower") return eisenhowerMissing(c) === null;
   if (needsTwoSeries(c.type) && c.series.length !== 2) return false;
   if (c.type === "cohort" && !(c.series[0]?.metric?.cohort)) return false;
   if (usesRawValues(c.type)) return c.series.length > 0 && c.series.every((s) => !!s.metric?.source && !!s.metric.measure?.field);

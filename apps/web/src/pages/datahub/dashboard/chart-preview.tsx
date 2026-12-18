@@ -70,6 +70,7 @@ const DRAW: Record<ChartType, () => ReactNode> = {
   waterfall: () => (<><path d="M14 84H146" className={AX} fill="none" strokeWidth="1.5" /><rect x="20" y="30" width="18" height="54" rx="2" className={P} /><rect x="44" y="22" width="18" height="8" rx="2" className={P2} /><rect x="68" y="22" width="18" height="22" rx="2" className={G} /><rect x="92" y="44" width="18" height="14" rx="2" className={P2} /><rect x="116" y="44" width="18" height="40" rx="2" className={P} /><path d="M38 30H44M62 22H68M86 44H92M110 44H116" className={LN2} strokeWidth="1" strokeDasharray="2 2" /></>),
   ranking: () => (<>{[110, 92, 74, 54, 36].map((w, i) => (<g key={i}><text x="16" y={21 + i * 15} className="fill-muted-foreground" fontSize="9">{i + 1}</text><rect x="28" y={13 + i * 15} width={w} height="10" rx="2" className={P} opacity={1 - i * 0.15} /></g>))}</>),
   cohort: () => heat(5, 6, true),
+  eisenhower: () => (<>{[[16, 8, P], [82, 8, P2], [16, 49, P3], [82, 49, G]].map(([x, y, cls], i) => <rect key={i} x={x as number} y={y as number} width="62" height="38" rx="4" className={cls as string} />)}{[[24, 16, 34], [24, 24, 22], [90, 16, 28], [24, 57, 30], [90, 57, 24]].map(([x, y, w], i) => <rect key={i} x={x} y={y} width={w} height="4" rx="2" className="fill-card" opacity="0.85" />)}</>),
 };
 
 export const ChartPreview = ({ type, className }: { type: ChartType; className?: string }) => (

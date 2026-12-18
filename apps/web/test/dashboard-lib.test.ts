@@ -3,6 +3,7 @@ import { compact, place, clampRect, type Item } from "../src/lib/dashboard/layou
 import { cartesianPicks, crossFiltersOf, heatLevel, pickOf, toCartesian, toPivot, toShares, toSlices } from "../src/lib/dashboard/chart-data";
 import { formatCompact, formatValue } from "../src/lib/dashboard/format";
 import type { MetricRow, QueryResult } from "../src/lib/dashboard/types";
+import { chartReady, eisenhowerMissing, newChart, retype } from "../src/lib/dashboard/config";
 
 const it1 = (id: string, x: number, y: number, w = 3, h = 3): Item => ({ id, x, y, w, h });
 
@@ -129,5 +130,31 @@ describe("picks and cross filters", () => {
     const picks = cartesianPicks(inputs, c);
     expect(picks.map((s) => s.map((p) => p?.groups.map((g) => g.label)))).toEqual([[["T1", "POD"], ["T2", "POD"]], [["T1", "DCC"], undefined]]);
     expect(picks[0]![0]!.series).toBe(0);
+  });
+});
+
+describe("Ma trận Eisenhower: what is needed to save", () => {
+  const ready = () => ({ ...newChart("eisenhower"), series: [{ metric: { name: "Số dòng", source: "t1", measure: { agg: "count" as const } } }], eisenhower: { important: { field: "a", op: "eq", value: 1 }, urgent: { kind: "date" as const, field: "d", days: 2 } } });
+  it("says what is missing, in the order a person fills it in", () => {
+    const c = newChart("eisenhower");
+    expect(eisenhowerMissing(c)).toBe("chọn nguồn dữ liệu");
+    c.series = ready().series;
+    expect(eisenhowerMissing(c)).toBe('đặt điều kiện "Quan trọng khi"');
+    c.eisenhower = { important: { field: "a", op: "eq", value: 1 } };
+    expect(eisenhowerMissing(c)).toBe('chọn cách tính "Gấp khi"');
+    c.eisenhower = { ...c.eisenhower, urgent: { kind: "date", days: 2 } };
+    expect(eisenhowerMissing(c)).toBe('chọn cột ngày của "Gấp khi"');
+    c.eisenhower = { ...c.eisenhower, urgent: { kind: "filter" } };
+    expect(eisenhowerMissing(c)).toBe('đặt điều kiện "Gấp khi"');
+    expect(chartReady(c)).toBe(false);
+    expect(chartReady(ready())).toBe(true);
+  });
+  it("keeps the source and the row filter when the type changes to it, and drops its rules when it changes away", () => {
+    const base = { ...newChart("column"), series: [{ metric: { name: "x", source: "t1", filter: { field: "a", op: "eq", value: 1 }, measure: { agg: "sum" as const, field: "n" } } }] };
+    const e = retype(base, "eisenhower");
+    expect(e.series).toHaveLength(1);
+    expect(e.series[0]!.metric).toEqual({ name: "Số dòng", source: "t1", filter: { field: "a", op: "eq", value: 1 }, measure: { agg: "count" } });
+    const back = retype(ready(), "column");
+    expect(back.eisenhower).toBeUndefined();
   });
 });

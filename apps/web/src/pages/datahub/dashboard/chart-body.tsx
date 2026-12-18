@@ -17,6 +17,7 @@ import type { ChartExport } from "./echart";
 import { DataTable, PivotTable } from "./data-views";
 import { useKpiSizes } from "./kpi-size";
 import { useThemeVersion } from "@/lib/appearance";
+import { EisenhowerBoard } from "./eisenhower-board";
 
 const EChart = lazy(() => import("./echart"));
 
@@ -73,22 +74,24 @@ export interface ChartBodyProps {
   exportRef?: { current: ChartExport | null };
   /** KPI card: the number opens the rows behind it. */
   onOpenRows?: () => void;
+  /** Eisenhower matrix: the number of a cell opens its rows (the argument is the cell, q1 to q4). */
+  onOpenCell?: (cell: string) => void;
   /** Cohort chart of deals (`options.mature_cohort`): the last day of the last mature month; later months are drawn pale. */
   matureThrough?: string | null;
 }
 
-export function ChartBody({ chart, datahubId, chartId, version, filters, onPick, exportRef, onOpenRows, matureThrough }: ChartBodyProps) {
+export function ChartBody({ chart, datahubId, chartId, version, filters, onPick, exportRef, onOpenRows, onOpenCell, matureThrough }: ChartBodyProps) {
   const q = useChartData(chart, { datahubId, chartId, version, filters });
   if (chart.type === "note") return <p className="contain-scroll-y h-full overflow-auto whitespace-pre-wrap px-1 text-sm [overflow-wrap:anywhere]">{chart.text?.trim() || "Ô ghi chú trống."}</p>;
   if (!chart.series.length) return <ChartMessage title="Chưa chọn số liệu" hint="Mở cấu hình để chọn bảng, cột và cách tính." />;
   if (q.isError && !q.data) return errorView(q.error);
   if (q.isPending || !q.data) return <Skeleton className="h-full w-full" aria-busy="true" aria-label="Đang tải biểu đồ" />;
-  return <Loaded chart={chart} data={q.data} onPick={onPick} exportRef={exportRef} onOpenRows={onOpenRows} matureThrough={chart.options?.mature_cohort ? matureThrough : null} />;
+  return <Loaded chart={chart} data={q.data} onPick={onPick} exportRef={exportRef} onOpenRows={onOpenRows} onOpenCell={onOpenCell} matureThrough={chart.options?.mature_cohort ? matureThrough : null} />;
 }
 
 const EMPTY = <ChartMessage title="Chưa có dữ liệu" hint="Không có dòng nào khớp bộ lọc và khoảng thời gian của biểu đồ này." />;
 
-function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough }: { chart: ChartDef; data: ChartDataResult; onPick?: (pick: PickInfo) => void; exportRef?: { current: ChartExport | null }; onOpenRows?: () => void; matureThrough?: string | null }) {
+function Loaded({ chart, data, onPick, exportRef, onOpenRows, onOpenCell, matureThrough }: { chart: ChartDef; data: ChartDataResult; onPick?: (pick: PickInfo) => void; exportRef?: { current: ChartExport | null }; onOpenRows?: () => void; onOpenCell?: (cell: string) => void; matureThrough?: string | null }) {
   useThemeVersion(); // the options read colors from tokens: draw again when the theme changes
   const o = chart.options ?? {};
   const results = data.series;
@@ -116,6 +119,9 @@ function Loaded({ chart, data, onPick, exportRef, onOpenRows, matureThrough }: {
   const title = chart.title ?? TITLES[chart.type] ?? "Biểu đồ";
 
   switch (chart.type) {
+    case "eisenhower":
+      if (view?.kind !== "eisenhower") return EMPTY;
+      return <EisenhowerBoard view={view} format={o.format ?? null} canOpen={data.can_view_rows} onOpenCell={onOpenCell} />;
     case "kpi":
       return wrap(<KpiCard chart={chart} result={first!} spark={data.spark} format={format} onOpenRows={data.can_view_rows ? onOpenRows : undefined} />);
     case "table":

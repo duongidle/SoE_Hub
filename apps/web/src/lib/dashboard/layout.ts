@@ -71,4 +71,4 @@ export const MIN_SIZE: Record<string, { w: number; h: number }> = {
   donut: { w: 3, h: 3 },
 };
 export const minSizeOf = (type: string) => MIN_SIZE[type] ?? { w: 3, h: 3 };
-export const defaultSizeOf = (type: string): { w: number; h: number } => (type === "kpi" ? { w: 3, h: 3 } : type === "note" ? { w: 4, h: 2 } : type === "pie" || type === "donut" ? { w: 4, h: 5 } : { w: 6, h: 5 });
+export const defaultSizeOf = (type: string): { w: number; h: number } => (type === "kpi" ? { w: 3, h: 3 } : type === "note" ? { w: 4, h: 2 } : type === "pie" || type === "donut" ? { w: 4, h: 5 } : type === "eisenhower" ? { w: 6, h: 6 } : { w: 6, h: 5 });
