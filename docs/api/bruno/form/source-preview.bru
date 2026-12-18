@@ -1,0 +1,31 @@
+meta {
+  name: form.source.preview
+  type: http
+  seq: 51
+}
+
+post {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/sources/preview
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "source_id": "source_id",
+    "answers": {},
+    "source": {},
+    "cursor": "cursor"
+  }
+}
+
+docs {
+  Chạy thử một nguồn của bản nháp với câu trả lời thử, thấy mọi trường (không chỉ trường form dùng) và lý do khi lỗi.
+  Quyền: `form:form:create`.
+}

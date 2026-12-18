@@ -1,7 +1,9 @@
 import { sql } from "drizzle-orm";
 import type { Actor } from "@soe/shared";
 import type { HandlerCtx } from "../../core/types";
+import type { Executor } from "@soe/db";
 import { liveFilter, viewerOf } from "../publish/engine";
+import type { Viewer } from "../publish/types";
 import { readingOf } from "../publish/reading";
 import { updatedOrder, updatedWhere, type UpdatedFilter } from "../publish/listing";
 import { articleKind } from "./kind";
@@ -33,6 +35,8 @@ export interface SearchInput extends UpdatedFilter {
   sort: "relevance" | "newest" | "updated_desc" | "updated_asc" | "views" | "saved_desc";
   limit: number;
   offset: number;
+  /** Only these articles (data sources of a form look one article up with the very conditions of the source). */
+  ids?: string[];
 }
 
 /** Columns every card needs on top of the post: text (for the reading time), who approved the live version, whether the viewer saved it. Needs the joins of `CARD_JOINS`. */
@@ -54,7 +58,11 @@ const card = (x: Raw) => ({
  * similarity on the title for a small typo. Without a query it is a list (newest, or most viewed). A Guest only gets "Cho sale" articles.
  */
 export async function searchArticles(ctx: HandlerCtx<Actor>, i: SearchInput): Promise<{ items: Raw[]; next: number | null }> {
-  const v = await viewerOf(ctx);
+  return searchArticlesFor(ctx.db, await viewerOf(ctx), i);
+}
+
+/** The same search for a viewer that is not the caller (the form of a data source reads as the OWNER of the form, design module7 7S-2). */
+export async function searchArticlesFor(db: Executor, v: Viewer, i: SearchInput): Promise<{ items: Raw[]; next: number | null }> {
   const q = (i.q ?? "").trim();
   const tsq = tsQueryOf(q);
   const where = [liveFilter(v, articleKind)];
@@ -62,6 +70,7 @@ export async function searchArticles(ctx: HandlerCtx<Actor>, i: SearchInput): Pr
     const nq = sql`soe_unaccent(lower(${q}))`;
     where.push(tsq ? sql`(p.tsv @@ to_tsquery('soe_simple'::regconfig, ${tsq}) OR ${nq} <% soe_unaccent(lower(p.live_title)))` : sql`false`);
   }
+  if (i.ids) where.push(i.ids.length ? sql`p.id = ANY(${`{${i.ids.join(",")}}`}::uuid[])` : sql`false`);
   if (i.category) where.push(sql`p.live_facets->>'category' = ${i.category}`);
   if (i.type) where.push(sql`p.live_facets->>'type' = ${i.type}`);
   if (i.tag) where.push(sql`${i.tag.trim().toLowerCase()} = ANY(p.live_tags)`);
@@ -73,7 +82,7 @@ export async function searchArticles(ctx: HandlerCtx<Actor>, i: SearchInput): Pr
   const score = tsq ? sql`(ts_rank_cd(COALESCE(p.tsv, ''::tsvector), to_tsquery('soe_simple'::regconfig, ${tsq})) + 0.5 * word_similarity(soe_unaccent(lower(${q})), soe_unaccent(lower(p.live_title))))` : sql`0`;
   const order = q && i.sort === "relevance" ? sql`score DESC, p.live_at DESC, p.id` : i.sort === "views" ? sql`p.view_count DESC, p.live_at DESC, p.id` : i.sort === "saved_desc" ? sql`(SELECT sv.saved_at FROM post_saves sv WHERE sv.post_id = p.id AND sv.user_id = ${v.userId}::uuid) DESC NULLS LAST, p.live_at DESC, p.id` : (updatedOrder(i.sort) ?? sql`p.live_at DESC, p.id`);
   const head = tsq ? sql`ts_headline('soe_simple'::regconfig, COALESCE(p.live_text, ''), to_tsquery('soe_simple'::regconfig, ${tsq}), ${`StartSel=${OPEN}, StopSel=${CLOSE}, MaxFragments=1, MaxWords=30, MinWords=12, ShortWord=2`})` : sql`NULL`;
-  const r = await ctx.db.execute(sql`SELECT p.id, p.author_id, p.live_title, p.live_summary, p.live_tags, p.live_facets, p.live_at, p.first_published_at, p.view_count, u.full_name AS author_name, ${cardCols(v.userId)}, ${score} AS score, ${head} AS headline
+  const r = await db.execute(sql`SELECT p.id, p.author_id, p.live_title, p.live_summary, p.live_tags, p.live_facets, p.live_at, p.first_published_at, p.view_count, u.full_name AS author_name, ${cardCols(v.userId)}, ${score} AS score, ${head} AS headline
     FROM posts p JOIN users u ON u.id = p.author_id ${CARD_JOINS} WHERE /*scope:system*/ ${sql.join(where, sql` AND `)} ORDER BY ${order} LIMIT ${i.limit + 1} OFFSET ${i.offset}`);
   const rows = r.rows as Raw[];
   return {

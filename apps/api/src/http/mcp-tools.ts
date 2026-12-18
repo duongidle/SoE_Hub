@@ -555,7 +555,7 @@ const formSave: ToolDef = {
   inputSchema: OBJ(
     {
       form_id: { type: "string" },
-      json: { type: "object", description: "{schema:\"soe-form/1\", title, blocks:[{id,type:\"question\",input,label,options?,required?,show_if?,answer?,points?}...], quiz?}. Blocks: question, heading, text, image, divider, page_break, group {title?, blocks[]}, row {columns:[{id, blocks[]}] (2 or 3 columns), ratio?: \"1-1\"|\"1-2\"|\"2-1\" (two columns only)}. A row holds questions and plain blocks, no row, group or page_break; a group may hold rows. Columns read left to right. input: text long_text number currency percent date datetime checkbox rating single_select multi_select email phone url attachment user scale." },
+      json: { type: "object", description: "{schema:\"soe-form/1\", title, blocks:[{id,type:\"question\",input,label,options?,required?,show_if?,answer?,points?}...], quiz?}. Blocks: question, heading, text, image, divider, page_break, group {title?, blocks[]}, row {columns:[{id, blocks[]}] (2 or 3 columns), ratio?: \"1-1\"|\"1-2\"|\"2-1\" (two columns only)}. A row holds questions and plain blocks, no row, group or page_break; a group may hold rows. Columns read left to right. Data sources (only for the owner of the form; the table must be one of yours, never Quản lý Deal or a shared table): \"sources\":[{id,name,kind:\"datahub\",table_id,fixed?:filter,params:[{question_id,column_id,op,required?}],sort?,fields:[{key,label,column_id}],limit?,run?:\"auto\"|\"button\"} | {id,name,kind:\"internal\",operation,params:[{name,question_id|value}],fields:[{key,label,path}]}]. A \"result\" block {id,type:\"result\",source_id,mode:\"repeat\"|\"single\",display,fields:[{key}]} shows what a source returns; a single_select question may have options_from:{source_id,key}, any question autofill:{source_id,key,locked?}, and param_only:true (feeds a source, not saved). Publishing a PUBLIC form that shows source data to strangers needs the owner to confirm on the web (error exposure_confirm): an AI connection cannot confirm. input: text long_text number currency percent date datetime checkbox rating single_select multi_select email phone url attachment user scale." },
       name: { type: "string" },
       datahub_id: { type: "string" },
       table_id: { type: "string" },
@@ -573,7 +573,7 @@ const formSave: ToolDef = {
       report = (await ctx.call("form.form.import", { json: a.json, ...(a.name ? { name: a.name } : {}), ...(a.datahub_id ? { datahub_id: a.datahub_id } : {}), ...(a.table_id ? { table_id: a.table_id } : {}) })) as Obj;
       formId = String(report.form_id);
     }
-    const out: Obj = { form_id: formId, created_columns: report.created_columns, unmatched: report.unmatched };
+    const out: Obj = { form_id: formId, created_columns: report.created_columns, unmatched: report.unmatched, source_issues: report.source_issues };
     if (a.publish === true) out.published = await ctx.call("form.form.publish", { form_id: formId });
     return out;
   },

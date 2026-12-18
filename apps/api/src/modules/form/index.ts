@@ -9,6 +9,7 @@ import { formIoOperations } from "./io";
 import { formShareOperations } from "./share";
 import { formEditorOperations } from "./editors";
 import { formWatchOperations } from "./watch";
+import { formSourceOperations } from "./source-ops";
 import "./transfer";
 
 export { fillToken, resetSpamState, SPAM } from "./fill";
@@ -17,7 +18,7 @@ export { formResponseWatchSubscriber, runResponseWatchFlush } from "./watch";
 
 /** Module 7 (Stage 7A1): forms, versions, fill drafts, submissions, the public endpoints. */
 export function formOperations(cfg: Config, storage: StorageDriver) {
-  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations, ...formEditorOperations, ...formWatchOperations];
+  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations, ...formEditorOperations, ...formWatchOperations, ...formSourceOperations];
 }
 void registerSettings;
 

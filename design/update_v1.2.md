@@ -40,7 +40,7 @@
 
 | Việc | Thiết kế gốc | Lý do dời / khi nào cần |
 |---|---|---|
-| Nguồn dữ liệu: nguồn Datahub, API nội bộ (danh sách Admin), API bên ngoài (key mã hoá, chặn địa chỉ nội bộ, 10 s, 1 MB, cache 60 s, 30 lần/phút), khối hiển thị tự dựng (Lặp / Một kết quả), biến thể theo giá trị, ảnh qua server, chi tiết khi bấm, tự điền từ kết quả, câu "chỉ dùng cho nguồn", cột Mã kết quả đã chọn, công tắc tắt API ngoài | mục 2.5–2.8 | Bản đầu chỉ cần form nhập liệu; làm ở update v1 |
+| Nguồn dữ liệu, phần chưa làm sau 7S-2: **API bên ngoài** (key mã hoá, chặn địa chỉ nội bộ, 10 s, 1 MB, cache 60 s, 30 lần/phút) và công tắc tắt API ngoài; ảnh từ cột Đính kèm hoặc API ngoài qua server; chèn `{trường}` vào chữ; cột "Mã kết quả đã chọn" của bảng đích; thống kê số lần tra cứu; màu của giá trị chọn trong kết quả. (Đã làm ở 7S-2: nguồn Datahub, API nội bộ, khối kết quả, biến thể, tự điền, câu chỉ dùng cho nguồn, hộp xác nhận lộ dữ liệu.) | mục 2.5–2.8 | Bản đầu chỉ cần nguồn Datahub và API nội bộ |
 | Bảng lựa chọn (mỗi tiêu chí một cột Một lựa chọn) | mục 2.3 | Khi cần phiếu dạng lưới trên form |
 | Nhảy trang theo câu trả lời; xem trước "đi thử từng nhánh" | mục 2.4 | Khi form dài nhiều nhánh |
 | Ô "Tạo link điền sẵn" trong trình soạn (điền sẵn qua link vẫn chạy) | mục 2.3b | Khi người dùng cần |
@@ -59,7 +59,7 @@
 | Việc | Thiết kế gốc | Lý do dời / khi nào cần |
 |---|---|---|
 | Loại bài **Bài học deal** và **Hỏi đáp** | Module 8 mục 3.1 | Dương thiết kế Bài học deal cá nhân trong Quản lý Deal trước |
-| API Knowledge (tìm, đọc bài) trong danh sách API nội bộ cho Nguồn dữ liệu của Form | Module 7 mục 2.5 | Làm cùng Nguồn dữ liệu |
+| Nội dung bài Knowledge (thân bài) trong ngăn chi tiết của kết quả Nguồn dữ liệu; API nội bộ khác ngoài `knowledge.article.search` và `knowledge.article.get` (mỗi API thêm vào danh sách khai báo `form/internal-apis.ts`) | Module 7 mục 2.5 | 7S-2 chỉ trả tiêu đề, tóm tắt, thẻ, danh mục, loại, tác giả, ngày, lượt xem |
 | Ảnh tải lên trong bài Knowledge (hiện chèn bằng link https); phân trang danh sách Knowledge/AI Hub ở giao diện (server đã có `cursor`); tìm skill theo tên khi chọn "phiên bản mới của skill X"; cảnh báo "tên người cụ thể" trong skill (hiện chỉ dò email); render Markdown cho SKILL.md (hiện văn bản thô) | Module 8 mục 3.1, 4.1, 4.2, 7 | Khi dùng thật thấy cần |
 
 ## Module 9 — Onboarding (Dương chốt 22/11)

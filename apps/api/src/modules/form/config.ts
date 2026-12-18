@@ -15,8 +15,16 @@ export function compatibleTypes(input: Input): string[] {
 /** The column type a new column gets for this input. */
 export const columnTypeOf = (input: Input): string => (input === "scale" ? "number" : input);
 export const isSelect = (input: string) => input === "single_select" || input === "multi_select";
+/** A question whose choices come from a data source (design module7 2.5 and 7S-2): a "single_select" that is kept as TEXT in a Văn bản column, not as an option of the column. */
+export const isFromSource = (q: { options_from?: unknown }): boolean => !!q.options_from;
+/** The column types a QUESTION may be connected to: a choice question with `options_from` goes to a text column (it saves the chosen words), every other question by its input. */
+export const compatibleTypesOf = (q: { input: Input; options_from?: unknown }): string[] => (isFromSource(q) ? ["text"] : compatibleTypes(q.input));
+/** The column type a new column gets for this question. */
+export const columnTypeOfQuestion = (q: { input: Input; options_from?: unknown }): string => (isFromSource(q) ? "text" : columnTypeOf(q.input));
 
 const BlockId = z.string().regex(/^[A-Za-z0-9_-]{1,40}$/, "Mã khối chỉ gồm chữ, số, - và _ (tối đa 40 ký tự).");
+/** Key of a field of a data source: what blocks and questions point at (never the id of a column; design module7 7S-2). */
+const SourceKey = z.string().regex(/^[a-z0-9_]{1,40}$/, "Khoá trường chỉ gồm chữ thường, số và _ (tối đa 40 ký tự).");
 const Option = z.looseObject({ id: z.string().min(1).max(64).optional(), label: z.string().normalize("NFC").trim().min(1).max(200) });
 
 export const QuestionSchema = z.looseObject({
@@ -55,6 +63,12 @@ export const QuestionSchema = z.looseObject({
   time_limit: z.number().int().min(5).max(240).optional(),
   points_mode: z.number().int().min(0).max(2000).optional(),
   image: z.uuid().nullable().optional(),
+  /** Data source (7S-2): the choices of this question are the values of field `key` of source `source_id`. The question is a single_select that is saved as text. */
+  options_from: z.strictObject({ source_id: BlockId, key: SourceKey }).optional(),
+  /** Data source (7S-2): the answer is filled from the result the person chose in source `source_id` (field `key`). `locked`: the server writes the value and ignores what the browser sends. */
+  autofill: z.strictObject({ source_id: BlockId, key: SourceKey, locked: z.boolean().default(false) }).optional(),
+  /** Data source (7S-2): the question only feeds a source (a parameter); it is not saved and needs no column. */
+  param_only: z.boolean().optional(),
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
@@ -70,14 +84,55 @@ type BlockT =
   | Question
   | { id: string; type: "heading" | "text" | "image" | "divider" | "page_break"; [k: string]: unknown }
   | { id: string; type: "group"; title?: string; show_if?: FilterNode; blocks: BlockT[]; [k: string]: unknown }
-  | { id: string; type: "row"; columns: RowColumn[]; ratio?: RowRatio; [k: string]: unknown };
+  | { id: string; type: "row"; columns: RowColumn[]; ratio?: RowRatio; [k: string]: unknown }
+  | ResultBlock;
 export type Block = BlockT;
+/** A block that shows the results of a data source (design module7 7S-2). Everything but `id`, `type` and `source_id` is a setting of the look. */
+export interface ResultBlock {
+  id: string;
+  type: "result";
+  source_id: string;
+  mode?: "repeat" | "single";
+  display?: "table" | "cards" | "list";
+  fields?: { key: string; label?: string; hide_empty?: boolean }[];
+  title_key?: string;
+  per_row?: number;
+  select?: boolean;
+  detail_keys?: string[];
+  idle_text?: string;
+  empty_text?: string;
+  variants?: { key: string; items: { value: string; bg?: string; border?: string; color?: string }[] };
+  show_if?: FilterNode;
+  [k: string]: unknown;
+}
+
+export const RESULT_MODES = ["repeat", "single"] as const;
+export const RESULT_DISPLAYS = ["table", "cards", "list"] as const;
+const Colour = z.string().regex(/^[A-Za-z0-9#_-]{1,40}$/, "Màu theo token của hệ thống.");
+/** The block of results of a data source. Only the keys listed here leave the server (`publicConfig` copies exactly these). */
+export const ResultSchema = z.looseObject({
+  id: BlockId,
+  type: z.literal("result"),
+  source_id: BlockId,
+  mode: z.enum(RESULT_MODES).default("repeat"),
+  display: z.enum(RESULT_DISPLAYS).default("list"),
+  fields: z.array(z.strictObject({ key: SourceKey, label: z.string().max(100).optional(), hide_empty: z.boolean().optional() })).max(60).default([]),
+  title_key: SourceKey.optional(),
+  per_row: z.number().int().min(1).max(3).optional(),
+  select: z.boolean().optional(),
+  detail_keys: z.array(SourceKey).max(60).optional(),
+  idle_text: z.string().max(300).optional(),
+  empty_text: z.string().max(300).optional(),
+  variants: z.strictObject({ key: SourceKey, items: z.array(z.strictObject({ value: z.string().max(200), bg: Colour.optional(), border: Colour.optional(), color: Colour.optional() })).max(30) }).optional(),
+  show_if: FilterSchema.optional(),
+});
+const RESULT_PUBLIC_KEYS = ["id", "type", "source_id", "mode", "display", "fields", "title_key", "per_row", "select", "detail_keys", "idle_text", "empty_text", "variants", "show_if"] as const;
 
 const PlainBlock = z.looseObject({ id: BlockId, type: z.enum(["heading", "text", "image", "divider", "page_break"]) });
 const PlainColumnBlock = z.looseObject({ id: BlockId, type: z.enum(["heading", "text", "image", "divider"]) });
 const NOT_IN_COLUMN: Record<string, string> = { row: "Không đặt hàng trong một cột (hàng không lồng nhau).", group: "Không đặt nhóm trong một cột.", page_break: "Không đặt ngắt trang trong một cột." };
 /** A block inside a column of a row: a question or a plain block; a row, a group and a page break are refused with a sentence that says why. */
-const ColumnChild = z.discriminatedUnion("type", [QuestionSchema, PlainColumnBlock], {
+const ColumnChild = z.discriminatedUnion("type", [QuestionSchema, PlainColumnBlock, ResultSchema], {
   error: (iss) => {
     const t = (iss.input as { type?: unknown } | null)?.type;
     return typeof t === "string" && NOT_IN_COLUMN[t] ? NOT_IN_COLUMN[t] : "Khối trong cột chưa hợp lệ.";
@@ -95,8 +150,8 @@ const RowSchema = z
     if (r.ratio !== undefined && r.columns.length !== 2) ctx.addIssue({ code: "custom", path: ["ratio"], message: "Tỉ lệ cột chỉ dùng cho hàng hai cột." });
   });
 /** A group holds questions, plain blocks and rows. Each list is read by its `type`, so a mistake inside a block is reported at the field, not as "Invalid input" on the block. */
-const GroupSchema = z.looseObject({ id: BlockId, type: z.literal("group"), title: z.string().max(300).optional(), show_if: FilterSchema.optional(), blocks: z.array(z.discriminatedUnion("type", [QuestionSchema, PlainBlock, RowSchema])).max(300) });
-const BlockSchema = z.discriminatedUnion("type", [QuestionSchema, PlainBlock, RowSchema, GroupSchema]) as unknown as z.ZodType<Block>;
+const GroupSchema = z.looseObject({ id: BlockId, type: z.literal("group"), title: z.string().max(300).optional(), show_if: FilterSchema.optional(), blocks: z.array(z.discriminatedUnion("type", [QuestionSchema, PlainBlock, RowSchema, ResultSchema])).max(300) });
+const BlockSchema = z.discriminatedUnion("type", [QuestionSchema, PlainBlock, RowSchema, GroupSchema, ResultSchema]) as unknown as z.ZodType<Block>;
 
 /**
  * The ONE place that knows which blocks hold other blocks (design module7 7S-1): the lists of children of a block in reading order.
@@ -112,6 +167,20 @@ export function mapChildLists(b: Block, fn: (list: Block[]) => Block[]): Block {
   if (b.type === "group") return { ...b, blocks: fn((b as { blocks: Block[] }).blocks) } as Block;
   if (b.type === "row") return { ...b, columns: (b as { columns: RowColumn[] }).columns.map((c) => ({ ...c, blocks: fn(c.blocks) })) } as Block;
   return b;
+}
+
+/** Source ids are unique; inside a source the keys of fields are unique. */
+function sourceIdIssues(sources: Source[], ctx: z.RefinementCtx): void {
+  const ids = new Set<string>();
+  sources.forEach((s, i) => {
+    if (ids.has(s.id)) ctx.addIssue({ code: "custom", path: ["sources", i, "id"], message: `Mã nguồn "${s.id}" bị trùng.` });
+    ids.add(s.id);
+    const keys = new Set<string>();
+    s.fields.forEach((fl, j) => {
+      if (keys.has(fl.key)) ctx.addIssue({ code: "custom", path: ["sources", i, "fields", j, "key"], message: `Khoá trường "${fl.key}" bị trùng trong nguồn.` });
+      keys.add(fl.key);
+    });
+  });
 }
 
 /** Column ids must be unique and not equal a block id (the editor addresses a column by its id). Paths point at the column. */
@@ -148,6 +217,49 @@ export const QuizSchema = z.looseObject({
 });
 export type Quiz = z.infer<typeof QuizSchema>;
 
+// ---------------------------------------------------------------------------------------------
+// data sources (design module7 2.5-2.8, 7S-2). The ONE schema of a source; what leaves the server is made by `publicConfig`.
+// ---------------------------------------------------------------------------------------------
+
+export const SOURCE_KINDS = ["datahub", "internal"] as const;
+export const SOURCE_RUNS = ["auto", "button"] as const;
+export const SOURCE_LIMIT_MAX = 500;
+/** Operators a question may drive (design module7 2.5): the filter DSL of Module 0 without the ones that need no value or two values (a range is two questions: `gte` and `lte`). */
+export const PARAM_OPS = ["eq", "neq", "gt", "gte", "lt", "lte", "in", "nin", "contains", "starts_with"] as const;
+const Label100 = z.string().normalize("NFC").trim().max(100);
+const SourceBase = {
+  id: BlockId,
+  name: z.string().normalize("NFC").trim().min(1, "Nguồn cần có tên.").max(100),
+  limit: z.number().int().min(1).max(SOURCE_LIMIT_MAX).default(50),
+  run: z.enum(SOURCE_RUNS).default("auto"),
+};
+const DatahubSourceSchema = z.strictObject({
+  ...SourceBase,
+  kind: z.literal("datahub"),
+  /** The table of the OWNER of the form (checked on save, publish and every run). `null`: not chosen yet, or dropped on import ("Chọn lại bảng"). */
+  table_id: z.uuid().nullable().default(null),
+  /** Conditions the owner fixes; the person filling the form never sees or changes them. Filter DSL on column keys. */
+  fixed: FilterSchema.optional(),
+  params: z.array(z.strictObject({ question_id: BlockId, column_id: z.string().max(100), op: z.enum(PARAM_OPS), required: z.boolean().optional() })).max(10).default([]),
+  sort: z.array(z.strictObject({ column_id: z.string().max(100), dir: z.enum(["asc", "desc"]) })).max(3).default([]),
+  fields: z.array(z.strictObject({ key: SourceKey, label: Label100.default(""), column_id: z.string().max(100) })).max(60).default([]),
+});
+const InternalParam = z
+  .strictObject({ name: z.string().regex(/^[a-z][a-z0-9_]{0,39}$/), question_id: BlockId.optional(), value: z.union([z.string().max(300), z.number(), z.boolean()]).optional(), required: z.boolean().optional() })
+  .refine((p) => (p.question_id !== undefined) !== (p.value !== undefined), { message: "Mỗi tham số lấy từ một câu hỏi hoặc từ một giá trị cố định." });
+const InternalSourceSchema = z.strictObject({
+  ...SourceBase,
+  kind: z.literal("internal"),
+  /** A query of the list in `internal-apis.ts` (design module7 2.5: queries only, never a command). */
+  operation: z.string().max(80),
+  params: z.array(InternalParam).max(10).default([]),
+  fields: z.array(z.strictObject({ key: SourceKey, label: Label100.default(""), path: z.string().max(60) })).max(30).default([]),
+});
+export const SourceSchema = z.discriminatedUnion("kind", [DatahubSourceSchema, InternalSourceSchema]);
+export type Source = z.infer<typeof SourceSchema>;
+export type DatahubSource = z.infer<typeof DatahubSourceSchema>;
+export type InternalSource = z.infer<typeof InternalSourceSchema>;
+
 export const FormConfigSchema = z
   .looseObject({
   schema: z.literal(FORM_SCHEMA).default(FORM_SCHEMA),
@@ -158,8 +270,13 @@ export const FormConfigSchema = z
   /** Game only: `{ theme, music: { lobby, question, podium } }` (see `gameSettingsOf`). */
   game: z.looseObject({}).optional(),
   blocks: z.array(BlockSchema).max(500).default([]),
+  /** Data sources of the form (7S-2), at most 10. Only the OWNER may change this list (`form/sources.ts` `assertSourcesUntouched`). */
+  sources: z.array(SourceSchema).max(10).optional(),
   })
-  .superRefine((cfg, ctx) => columnIdIssues(cfg.blocks, ctx));
+  .superRefine((cfg, ctx) => {
+    columnIdIssues(cfg.blocks, ctx);
+    sourceIdIssues(cfg.sources ?? [], ctx);
+  });
 export type FormConfig = z.infer<typeof FormConfigSchema>;
 
 export const emptyConfig = (title = ""): FormConfig => FormConfigSchema.parse({ title });
@@ -409,6 +526,46 @@ export function visibleBlocks(cfg: FormConfig, rawGiven: Record<string, unknown>
 /** Fields of a question that only the server may know. The public copy never holds a table id, a column key, an answer key or the settings of a data source. */
 const SERVER_ONLY = ["column_id", "answer", "answers", "correct", "points", "explanation", "grading", "source", "scoring", "rubric", "partial", "match_accents", "fill_self"] as const;
 
+/**
+ * The fields of each source that something on the form uses: a result block (its fields, title, detail and variant keys), a choice question (`options_from`) or an autofill
+ * question. THE definition of "a field that leaves the server": the public copy, what a run returns and the exposure box of a public form all read it (design module7 7S-2).
+ */
+export function usedSourceKeys(cfg: FormConfig): Map<string, Set<string>> {
+  const used = new Map<string, Set<string>>();
+  const add = (sourceId: string, ...keys: (string | undefined)[]) => {
+    const set = used.get(sourceId) ?? new Set<string>();
+    for (const k of keys) if (k) set.add(k);
+    used.set(sourceId, set);
+  };
+  for (const { block } of flatten(cfg.blocks)) {
+    if (block.type === "result") {
+      const r = block as ResultBlock;
+      add(r.source_id, ...(r.fields ?? []).map((x) => x.key), r.title_key, ...(r.detail_keys ?? []), r.variants?.key);
+    } else if (block.type === "question") {
+      const q = block as Question;
+      if (q.options_from) add(q.options_from.source_id, q.options_from.key);
+      if (q.autofill) add(q.autofill.source_id, q.autofill.key);
+    }
+  }
+  return used;
+}
+
+/** What a source of the public copy says about itself: the name, how it runs, which questions drive it and the labels of the fields that are used. No table, column, condition, operation or unused field. */
+function publicSource(s: Source, keys: Set<string>) {
+  const params =
+    s.kind === "datahub"
+      ? s.params.map((p) => ({ question_id: p.question_id, required: p.required === true }))
+      : s.params.flatMap((p) => (p.question_id ? [{ question_id: p.question_id, required: p.required === true }] : []));
+  return {
+    id: s.id,
+    name: s.name,
+    run: s.run,
+    limit: s.limit,
+    params,
+    fields: s.fields.filter((x) => keys.has(x.key)).map((x) => ({ key: x.key, label: x.label })),
+  };
+}
+
 export function publicConfig(cfg: FormConfig, disabled: Set<string>): Record<string, unknown> {
   const clean = (list: Block[]): Block[] =>
     list
@@ -423,13 +580,16 @@ export function publicConfig(cfg: FormConfig, disabled: Set<string>): Record<str
           const { ratio: _ratio, ...rest } = b as Record<string, unknown>;
           return [{ ...rest, columns: cols, ...(cols.length === 2 && row.columns.length === 2 && row.ratio ? { ratio: row.ratio } : {}) } as unknown as Block];
         }
+        if (b.type === "result") return [Object.fromEntries(RESULT_PUBLIC_KEYS.filter((k) => k in b).map((k) => [k, (b as Record<string, unknown>)[k]])) as unknown as Block];
         if (b.type !== "question") return [b];
         const copy: Record<string, unknown> = { ...b };
         for (const k of SERVER_ONLY) delete copy[k];
         return [copy as Block];
       });
-  const { quiz: _quiz, ...rest } = cfg as FormConfig & { quiz?: unknown };
-  return { ...rest, blocks: clean(cfg.blocks) };
+  const { quiz: _quiz, sources: _sources, ...rest } = cfg as FormConfig & { quiz?: unknown };
+  const used = usedSourceKeys(cfg);
+  const sources = (cfg.sources ?? []).filter((s) => used.has(s.id)).map((s) => publicSource(s, used.get(s.id)!));
+  return { ...rest, blocks: clean(cfg.blocks), ...(sources.length ? { sources } : {}) };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -599,7 +759,9 @@ export function checkGame(cfg: FormConfig): GameIssue[] {
   const issues: GameIssue[] = [];
   const add = (code: string, message: string, block_id?: string) => issues.push({ code, message, block_id });
   const qs: Question[] = [];
+  if (cfg.sources?.length) add("game_sources", "Game không dùng nguồn dữ liệu.");
   for (const b of cfg.blocks) {
+    if (b.type === "result") add("game_result", "Game không dùng khối kết quả tra cứu.", b.id);
     if (b.type === "group" || b.type === "page_break" || b.type === "row") add("game_flat", "Game chỉ có các câu hỏi liền nhau, không dùng nhóm, hàng nhiều cột hay ngắt trang.", b.id);
     else if (b.type === "question") qs.push(b as Question);
   }
@@ -612,6 +774,7 @@ export function checkGame(cfg: FormConfig): GameIssue[] {
     seen.add(q.id);
     if (q.show_if || q.reveal) bad("game_condition", "game không dùng điều kiện hiện hay ẩn.");
     if (q.column_id) bad("game_column", "game không nối vào cột bảng.");
+    if (q.options_from || q.autofill || q.param_only) bad("game_sources", "game không lấy dữ liệu từ nguồn.");
     if (!["single_select", "multi_select", "text"].includes(q.input)) {
       bad("game_input", "loại câu này chưa dùng được trong game.");
       continue;

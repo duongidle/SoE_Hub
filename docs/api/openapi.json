@@ -18032,6 +18032,11 @@
                   },
                   "notify_new_response": {
                     "type": "boolean"
+                  },
+                  "confirm_exposure": {
+                    "description": "Đổi sang công khai một form có nguồn dữ liệu: mã băm của hộp xác nhận lộ dữ liệu (lỗi `exposure_confirm`).",
+                    "type": "string",
+                    "maxLength": 100
                   }
                 }
               }
@@ -18854,6 +18859,49 @@
                                       "type": "null"
                                     }
                                   ]
+                                },
+                                "options_from": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source_id": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                    },
+                                    "key": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_]{1,40}$"
+                                    }
+                                  },
+                                  "required": [
+                                    "source_id",
+                                    "key"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "autofill": {
+                                  "type": "object",
+                                  "properties": {
+                                    "source_id": {
+                                      "type": "string",
+                                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                    },
+                                    "key": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_]{1,40}$"
+                                    },
+                                    "locked": {
+                                      "default": false,
+                                      "type": "boolean"
+                                    }
+                                  },
+                                  "required": [
+                                    "source_id",
+                                    "key"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "param_only": {
+                                  "type": "boolean"
                                 }
                               },
                               "required": [
@@ -19137,6 +19185,49 @@
                                                       "type": "null"
                                                     }
                                                   ]
+                                                },
+                                                "options_from": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "source_id": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                    },
+                                                    "key": {
+                                                      "type": "string",
+                                                      "pattern": "^[a-z0-9_]{1,40}$"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "source_id",
+                                                    "key"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "autofill": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "source_id": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                    },
+                                                    "key": {
+                                                      "type": "string",
+                                                      "pattern": "^[a-z0-9_]{1,40}$"
+                                                    },
+                                                    "locked": {
+                                                      "default": false,
+                                                      "type": "boolean"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "source_id",
+                                                    "key"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "param_only": {
+                                                  "type": "boolean"
                                                 }
                                               },
                                               "required": [
@@ -19166,6 +19257,145 @@
                                               "required": [
                                                 "id",
                                                 "type"
+                                              ],
+                                              "additionalProperties": {}
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                },
+                                                "type": {
+                                                  "type": "string",
+                                                  "const": "result"
+                                                },
+                                                "source_id": {
+                                                  "type": "string",
+                                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                },
+                                                "mode": {
+                                                  "default": "repeat",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "repeat",
+                                                    "single"
+                                                  ]
+                                                },
+                                                "display": {
+                                                  "default": "list",
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "table",
+                                                    "cards",
+                                                    "list"
+                                                  ]
+                                                },
+                                                "fields": {
+                                                  "default": [],
+                                                  "maxItems": 60,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "key": {
+                                                        "type": "string",
+                                                        "pattern": "^[a-z0-9_]{1,40}$"
+                                                      },
+                                                      "label": {
+                                                        "type": "string",
+                                                        "maxLength": 100
+                                                      },
+                                                      "hide_empty": {
+                                                        "type": "boolean"
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "key"
+                                                    ],
+                                                    "additionalProperties": false
+                                                  }
+                                                },
+                                                "title_key": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9_]{1,40}$"
+                                                },
+                                                "per_row": {
+                                                  "type": "integer",
+                                                  "minimum": 1,
+                                                  "maximum": 3
+                                                },
+                                                "select": {
+                                                  "type": "boolean"
+                                                },
+                                                "detail_keys": {
+                                                  "maxItems": 60,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "string",
+                                                    "pattern": "^[a-z0-9_]{1,40}$"
+                                                  }
+                                                },
+                                                "idle_text": {
+                                                  "type": "string",
+                                                  "maxLength": 300
+                                                },
+                                                "empty_text": {
+                                                  "type": "string",
+                                                  "maxLength": 300
+                                                },
+                                                "variants": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "key": {
+                                                      "type": "string",
+                                                      "pattern": "^[a-z0-9_]{1,40}$"
+                                                    },
+                                                    "items": {
+                                                      "maxItems": 30,
+                                                      "type": "array",
+                                                      "items": {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "value": {
+                                                            "type": "string",
+                                                            "maxLength": 200
+                                                          },
+                                                          "bg": {
+                                                            "type": "string",
+                                                            "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                          },
+                                                          "border": {
+                                                            "type": "string",
+                                                            "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                          },
+                                                          "color": {
+                                                            "type": "string",
+                                                            "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "value"
+                                                        ],
+                                                        "additionalProperties": false
+                                                      }
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "key",
+                                                    "items"
+                                                  ],
+                                                  "additionalProperties": false
+                                                },
+                                                "show_if": {
+                                                  "$ref": "#/$defs/__schema0"
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "type",
+                                                "source_id"
                                               ],
                                               "additionalProperties": {}
                                             }
@@ -19441,6 +19671,49 @@
                                                 "type": "null"
                                               }
                                             ]
+                                          },
+                                          "options_from": {
+                                            "type": "object",
+                                            "properties": {
+                                              "source_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                              },
+                                              "key": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9_]{1,40}$"
+                                              }
+                                            },
+                                            "required": [
+                                              "source_id",
+                                              "key"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "autofill": {
+                                            "type": "object",
+                                            "properties": {
+                                              "source_id": {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                              },
+                                              "key": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9_]{1,40}$"
+                                              },
+                                              "locked": {
+                                                "default": false,
+                                                "type": "boolean"
+                                              }
+                                            },
+                                            "required": [
+                                              "source_id",
+                                              "key"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "param_only": {
+                                            "type": "boolean"
                                           }
                                         },
                                         "required": [
@@ -19724,6 +19997,49 @@
                                                                 "type": "null"
                                                               }
                                                             ]
+                                                          },
+                                                          "options_from": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "source_id": {
+                                                                "type": "string",
+                                                                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                              },
+                                                              "key": {
+                                                                "type": "string",
+                                                                "pattern": "^[a-z0-9_]{1,40}$"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "source_id",
+                                                              "key"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          "autofill": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "source_id": {
+                                                                "type": "string",
+                                                                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                              },
+                                                              "key": {
+                                                                "type": "string",
+                                                                "pattern": "^[a-z0-9_]{1,40}$"
+                                                              },
+                                                              "locked": {
+                                                                "default": false,
+                                                                "type": "boolean"
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "source_id",
+                                                              "key"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          "param_only": {
+                                                            "type": "boolean"
                                                           }
                                                         },
                                                         "required": [
@@ -19755,6 +20071,145 @@
                                                           "type"
                                                         ],
                                                         "additionalProperties": {}
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "id": {
+                                                            "type": "string",
+                                                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                          },
+                                                          "type": {
+                                                            "type": "string",
+                                                            "const": "result"
+                                                          },
+                                                          "source_id": {
+                                                            "type": "string",
+                                                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                          },
+                                                          "mode": {
+                                                            "default": "repeat",
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "repeat",
+                                                              "single"
+                                                            ]
+                                                          },
+                                                          "display": {
+                                                            "default": "list",
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "table",
+                                                              "cards",
+                                                              "list"
+                                                            ]
+                                                          },
+                                                          "fields": {
+                                                            "default": [],
+                                                            "maxItems": 60,
+                                                            "type": "array",
+                                                            "items": {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "key": {
+                                                                  "type": "string",
+                                                                  "pattern": "^[a-z0-9_]{1,40}$"
+                                                                },
+                                                                "label": {
+                                                                  "type": "string",
+                                                                  "maxLength": 100
+                                                                },
+                                                                "hide_empty": {
+                                                                  "type": "boolean"
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "key"
+                                                              ],
+                                                              "additionalProperties": false
+                                                            }
+                                                          },
+                                                          "title_key": {
+                                                            "type": "string",
+                                                            "pattern": "^[a-z0-9_]{1,40}$"
+                                                          },
+                                                          "per_row": {
+                                                            "type": "integer",
+                                                            "minimum": 1,
+                                                            "maximum": 3
+                                                          },
+                                                          "select": {
+                                                            "type": "boolean"
+                                                          },
+                                                          "detail_keys": {
+                                                            "maxItems": 60,
+                                                            "type": "array",
+                                                            "items": {
+                                                              "type": "string",
+                                                              "pattern": "^[a-z0-9_]{1,40}$"
+                                                            }
+                                                          },
+                                                          "idle_text": {
+                                                            "type": "string",
+                                                            "maxLength": 300
+                                                          },
+                                                          "empty_text": {
+                                                            "type": "string",
+                                                            "maxLength": 300
+                                                          },
+                                                          "variants": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "key": {
+                                                                "type": "string",
+                                                                "pattern": "^[a-z0-9_]{1,40}$"
+                                                              },
+                                                              "items": {
+                                                                "maxItems": 30,
+                                                                "type": "array",
+                                                                "items": {
+                                                                  "type": "object",
+                                                                  "properties": {
+                                                                    "value": {
+                                                                      "type": "string",
+                                                                      "maxLength": 200
+                                                                    },
+                                                                    "bg": {
+                                                                      "type": "string",
+                                                                      "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                                    },
+                                                                    "border": {
+                                                                      "type": "string",
+                                                                      "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                                    },
+                                                                    "color": {
+                                                                      "type": "string",
+                                                                      "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                                    }
+                                                                  },
+                                                                  "required": [
+                                                                    "value"
+                                                                  ],
+                                                                  "additionalProperties": false
+                                                                }
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "key",
+                                                              "items"
+                                                            ],
+                                                            "additionalProperties": false
+                                                          },
+                                                          "show_if": {
+                                                            "$ref": "#/$defs/__schema0"
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "id",
+                                                          "type",
+                                                          "source_id"
+                                                        ],
+                                                        "additionalProperties": {}
                                                       }
                                                     ]
                                                   }
@@ -19782,6 +20237,145 @@
                                           "columns"
                                         ],
                                         "additionalProperties": {}
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                          },
+                                          "type": {
+                                            "type": "string",
+                                            "const": "result"
+                                          },
+                                          "source_id": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                          },
+                                          "mode": {
+                                            "default": "repeat",
+                                            "type": "string",
+                                            "enum": [
+                                              "repeat",
+                                              "single"
+                                            ]
+                                          },
+                                          "display": {
+                                            "default": "list",
+                                            "type": "string",
+                                            "enum": [
+                                              "table",
+                                              "cards",
+                                              "list"
+                                            ]
+                                          },
+                                          "fields": {
+                                            "default": [],
+                                            "maxItems": 60,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "key": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9_]{1,40}$"
+                                                },
+                                                "label": {
+                                                  "type": "string",
+                                                  "maxLength": 100
+                                                },
+                                                "hide_empty": {
+                                                  "type": "boolean"
+                                                }
+                                              },
+                                              "required": [
+                                                "key"
+                                              ],
+                                              "additionalProperties": false
+                                            }
+                                          },
+                                          "title_key": {
+                                            "type": "string",
+                                            "pattern": "^[a-z0-9_]{1,40}$"
+                                          },
+                                          "per_row": {
+                                            "type": "integer",
+                                            "minimum": 1,
+                                            "maximum": 3
+                                          },
+                                          "select": {
+                                            "type": "boolean"
+                                          },
+                                          "detail_keys": {
+                                            "maxItems": 60,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "string",
+                                              "pattern": "^[a-z0-9_]{1,40}$"
+                                            }
+                                          },
+                                          "idle_text": {
+                                            "type": "string",
+                                            "maxLength": 300
+                                          },
+                                          "empty_text": {
+                                            "type": "string",
+                                            "maxLength": 300
+                                          },
+                                          "variants": {
+                                            "type": "object",
+                                            "properties": {
+                                              "key": {
+                                                "type": "string",
+                                                "pattern": "^[a-z0-9_]{1,40}$"
+                                              },
+                                              "items": {
+                                                "maxItems": 30,
+                                                "type": "array",
+                                                "items": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "value": {
+                                                      "type": "string",
+                                                      "maxLength": 200
+                                                    },
+                                                    "bg": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                    },
+                                                    "border": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                    },
+                                                    "color": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "value"
+                                                  ],
+                                                  "additionalProperties": false
+                                                }
+                                              }
+                                            },
+                                            "required": [
+                                              "key",
+                                              "items"
+                                            ],
+                                            "additionalProperties": false
+                                          },
+                                          "show_if": {
+                                            "$ref": "#/$defs/__schema0"
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "type",
+                                          "source_id"
+                                        ],
+                                        "additionalProperties": {}
                                       }
                                     ]
                                   }
@@ -19793,6 +20387,413 @@
                                 "blocks"
                               ],
                               "additionalProperties": {}
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "const": "result"
+                                },
+                                "source_id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "mode": {
+                                  "default": "repeat",
+                                  "type": "string",
+                                  "enum": [
+                                    "repeat",
+                                    "single"
+                                  ]
+                                },
+                                "display": {
+                                  "default": "list",
+                                  "type": "string",
+                                  "enum": [
+                                    "table",
+                                    "cards",
+                                    "list"
+                                  ]
+                                },
+                                "fields": {
+                                  "default": [],
+                                  "maxItems": 60,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_]{1,40}$"
+                                      },
+                                      "label": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "hide_empty": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "key"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "title_key": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_]{1,40}$"
+                                },
+                                "per_row": {
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 3
+                                },
+                                "select": {
+                                  "type": "boolean"
+                                },
+                                "detail_keys": {
+                                  "maxItems": 60,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string",
+                                    "pattern": "^[a-z0-9_]{1,40}$"
+                                  }
+                                },
+                                "idle_text": {
+                                  "type": "string",
+                                  "maxLength": 300
+                                },
+                                "empty_text": {
+                                  "type": "string",
+                                  "maxLength": 300
+                                },
+                                "variants": {
+                                  "type": "object",
+                                  "properties": {
+                                    "key": {
+                                      "type": "string",
+                                      "pattern": "^[a-z0-9_]{1,40}$"
+                                    },
+                                    "items": {
+                                      "maxItems": 30,
+                                      "type": "array",
+                                      "items": {
+                                        "type": "object",
+                                        "properties": {
+                                          "value": {
+                                            "type": "string",
+                                            "maxLength": 200
+                                          },
+                                          "bg": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                          },
+                                          "border": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                          },
+                                          "color": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9#_-]{1,40}$"
+                                          }
+                                        },
+                                        "required": [
+                                          "value"
+                                        ],
+                                        "additionalProperties": false
+                                      }
+                                    }
+                                  },
+                                  "required": [
+                                    "key",
+                                    "items"
+                                  ],
+                                  "additionalProperties": false
+                                },
+                                "show_if": {
+                                  "$ref": "#/$defs/__schema0"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "source_id"
+                              ],
+                              "additionalProperties": {}
+                            }
+                          ]
+                        }
+                      },
+                      "sources": {
+                        "maxItems": 10,
+                        "type": "array",
+                        "items": {
+                          "oneOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "limit": {
+                                  "default": 50,
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 500
+                                },
+                                "run": {
+                                  "default": "auto",
+                                  "type": "string",
+                                  "enum": [
+                                    "auto",
+                                    "button"
+                                  ]
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "const": "datahub"
+                                },
+                                "table_id": {
+                                  "default": null,
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "format": "uuid",
+                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "fixed": {
+                                  "$ref": "#/$defs/__schema0"
+                                },
+                                "params": {
+                                  "default": [],
+                                  "maxItems": 10,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "question_id": {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                      },
+                                      "column_id": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "op": {
+                                        "type": "string",
+                                        "enum": [
+                                          "eq",
+                                          "neq",
+                                          "gt",
+                                          "gte",
+                                          "lt",
+                                          "lte",
+                                          "in",
+                                          "nin",
+                                          "contains",
+                                          "starts_with"
+                                        ]
+                                      },
+                                      "required": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "question_id",
+                                      "column_id",
+                                      "op"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "sort": {
+                                  "default": [],
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "column_id": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "dir": {
+                                        "type": "string",
+                                        "enum": [
+                                          "asc",
+                                          "desc"
+                                        ]
+                                      }
+                                    },
+                                    "required": [
+                                      "column_id",
+                                      "dir"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "fields": {
+                                  "default": [],
+                                  "maxItems": 60,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_]{1,40}$"
+                                      },
+                                      "label": {
+                                        "default": "",
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "column_id": {
+                                        "type": "string",
+                                        "maxLength": 100
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "column_id"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "kind"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "name": {
+                                  "type": "string",
+                                  "minLength": 1,
+                                  "maxLength": 100
+                                },
+                                "limit": {
+                                  "default": 50,
+                                  "type": "integer",
+                                  "minimum": 1,
+                                  "maximum": 500
+                                },
+                                "run": {
+                                  "default": "auto",
+                                  "type": "string",
+                                  "enum": [
+                                    "auto",
+                                    "button"
+                                  ]
+                                },
+                                "kind": {
+                                  "type": "string",
+                                  "const": "internal"
+                                },
+                                "operation": {
+                                  "type": "string",
+                                  "maxLength": 80
+                                },
+                                "params": {
+                                  "default": [],
+                                  "maxItems": 10,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "name": {
+                                        "type": "string",
+                                        "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                      },
+                                      "question_id": {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                      },
+                                      "value": {
+                                        "anyOf": [
+                                          {
+                                            "type": "string",
+                                            "maxLength": 300
+                                          },
+                                          {
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "boolean"
+                                          }
+                                        ]
+                                      },
+                                      "required": {
+                                        "type": "boolean"
+                                      }
+                                    },
+                                    "required": [
+                                      "name"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                },
+                                "fields": {
+                                  "default": [],
+                                  "maxItems": 30,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "key": {
+                                        "type": "string",
+                                        "pattern": "^[a-z0-9_]{1,40}$"
+                                      },
+                                      "label": {
+                                        "default": "",
+                                        "type": "string",
+                                        "maxLength": 100
+                                      },
+                                      "path": {
+                                        "type": "string",
+                                        "maxLength": 60
+                                      }
+                                    },
+                                    "required": [
+                                      "key",
+                                      "path"
+                                    ],
+                                    "additionalProperties": false
+                                  }
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name",
+                                "kind",
+                                "operation"
+                              ],
+                              "additionalProperties": false
                             }
                           ]
                         }
@@ -20528,6 +21529,23 @@
             }
           }
         ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "confirm_exposure": {
+                    "description": "Mã băm của hộp xác nhận lộ dữ liệu (lỗi `exposure_confirm`): chỉ có tác dụng khi gọi từ web hoặc API, không phải kết nối AI.",
+                    "type": "string",
+                    "maxLength": 100
+                  }
+                }
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Thành công",
@@ -21906,6 +22924,18 @@
                     "minLength": 8,
                     "maxLength": 100,
                     "pattern": "^[A-Za-z0-9_-]+$"
+                  },
+                  "picks": {
+                    "description": "Kết quả tra cứu đã chọn: { mã nguồn: mã kết quả }. Máy chủ đọc lại kết quả theo điều kiện của nguồn, mã không hợp lệ bị từ chối.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 64
+                    }
                   }
                 },
                 "required": [
@@ -22071,6 +23101,534 @@
             "csrfHeader": []
           }
         ]
+      }
+    },
+    "/api/v1/fill/{code}/lookup": {
+      "post": {
+        "operationId": "form.fill.lookup",
+        "summary": "Tra cứu dữ liệu của một nguồn khi điền form nội bộ: gửi mã nguồn và các câu trả lời hiện có, nhận danh sách kết quả (chỉ các trường form dùng).",
+        "description": "Máy chủ tự dựng điều kiện từ câu trả lời; bộ lọc, cột, bảng, số dòng do trình duyệt gửi đều không được nhận. Chạy bằng quyền của chủ form. Cùng cổng như mở form (`canFill`, form đang mở). Giới hạn 30 lần tra cứu mỗi phút. Phân trang bằng `cursor`.",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.fill.lookup",
+        "x-ai-allowed": false,
+        "x-permission": "form:response:submit",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "answers": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "additionalProperties": {}
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "maxLength": 10
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "answers"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "incomplete",
+                            "error"
+                          ],
+                          "description": "ok: có kết quả (có thể rỗng); incomplete: còn câu tham số bắt buộc chưa điền (missing); error: nguồn không chạy được (message)."
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_cursor": {
+                          "description": "Gửi lại làm `cursor` để lấy trang tiếp.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Mã các câu tham số bắt buộc còn trống."
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "items",
+                        "fields",
+                        "total",
+                        "next_cursor",
+                        "missing",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/public/forms/{code}/lookup": {
+      "post": {
+        "operationId": "form.public.lookup",
+        "summary": "Tra cứu dữ liệu của một nguồn khi điền form công khai (không cần đăng nhập): cùng việc như `form.fill.lookup`.",
+        "description": "`fill_token` lấy từ `form.public.get`. Link bị tắt, form đóng hay tạm dừng thì bị từ chối như khi mở form. 30 lần tra cứu mỗi phút mỗi IP (tách khỏi giới hạn gửi bài). Kết quả chỉ có các trường form dùng, không có mã bảng, mã cột hay điều kiện; lỗi nguồn chỉ nói chung chung.",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.public.lookup",
+        "x-ai-allowed": false,
+        "x-permission": null,
+        "parameters": [
+          {
+            "name": "code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 40
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "answers": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "additionalProperties": {}
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "maxLength": 10
+                  },
+                  "fill_token": {
+                    "type": "string",
+                    "maxLength": 200
+                  }
+                },
+                "required": [
+                  "source_id",
+                  "answers",
+                  "fill_token"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "incomplete",
+                            "error"
+                          ],
+                          "description": "ok: có kết quả (có thể rỗng); incomplete: còn câu tham số bắt buộc chưa điền (missing); error: nguồn không chạy được (message)."
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_cursor": {
+                          "description": "Gửi lại làm `cursor` để lấy trang tiếp.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          },
+                          "description": "Mã các câu tham số bắt buộc còn trống."
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "items",
+                        "fields",
+                        "total",
+                        "next_cursor",
+                        "missing",
+                        "message"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/fill/{code}/draft": {
@@ -22598,6 +24156,18 @@
                   "website": {
                     "type": "string",
                     "maxLength": 500
+                  },
+                  "picks": {
+                    "description": "Kết quả tra cứu đã chọn: { mã nguồn: mã kết quả }. Máy chủ đọc lại kết quả theo điều kiện của nguồn, mã không hợp lệ bị từ chối.",
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 64
+                    }
                   }
                 },
                 "required": [
@@ -25759,12 +27329,42 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "source_issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source_id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "const": "table_not_owned"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source_id",
+                              "name",
+                              "reason",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Nguồn dữ liệu trỏ tới bảng không phải của bạn: bảng bị bỏ, cần chọn lại bảng (reason table_not_owned)."
                         }
                       },
                       "required": [
                         "form_id",
                         "created_columns",
-                        "unmatched"
+                        "unmatched",
+                        "source_issues"
                       ],
                       "additionalProperties": false
                     }
@@ -25959,6 +27559,34 @@
                             "additionalProperties": false
                           }
                         },
+                        "source_issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source_id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "const": "table_not_owned"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source_id",
+                              "name",
+                              "reason",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "has_unpublished": {
                           "type": "boolean",
                           "const": true
@@ -25968,6 +27596,7 @@
                         "form_id",
                         "created_columns",
                         "unmatched",
+                        "source_issues",
                         "has_unpublished"
                       ],
                       "additionalProperties": false
@@ -26181,12 +27810,42 @@
                             ],
                             "additionalProperties": false
                           }
+                        },
+                        "source_issues": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "source_id": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "const": "table_not_owned"
+                              },
+                              "message": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "source_id",
+                              "name",
+                              "reason",
+                              "message"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Nguồn dữ liệu trỏ tới bảng không phải của bạn: bảng bị bỏ, cần chọn lại bảng (reason table_not_owned)."
                         }
                       },
                       "required": [
                         "form_id",
                         "created_columns",
-                        "unmatched"
+                        "unmatched",
+                        "source_issues"
                       ],
                       "additionalProperties": false
                     }
@@ -28041,6 +29700,1079 @@
                       },
                       "required": [
                         "enabled"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forms/source-tables": {
+      "get": {
+        "operationId": "form.source.tables",
+        "summary": "Bảng dùng được làm nguồn dữ liệu của form: bảng của chính tôi, gom theo datahub (không có Quản lý Deal, bảng người khác chia sẻ, bảng gộp, bảng template, bảng đã xoá).",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.source.tables",
+        "x-ai-allowed": true,
+        "x-permission": "form:form:create",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "datahub_id": {
+                            "type": "string",
+                            "format": "uuid",
+                            "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                          },
+                          "datahub_name": {
+                            "type": "string"
+                          },
+                          "tables": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "name": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "datahub_id",
+                          "datahub_name",
+                          "tables"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forms/source-columns": {
+      "get": {
+        "operationId": "form.source.columns",
+        "summary": "Cột của một bảng nguồn: tên, kiểu, dùng được không, phép so sánh hợp lệ cho điều kiện cố định và cho từng kiểu câu hỏi tham số, lựa chọn của cột chọn.",
+        "description": "Chỉ bảng của chính tôi (cùng luật với khi lưu nguồn). `key` là mã cột dùng trong `fixed`, `params[].column_id`, `fields[].column_id`. `param_ops` là { kiểu câu hỏi: [phép so sánh] }; kiểu không có trong đó thì không làm tham số cho cột này.",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.source.columns",
+        "x-ai-allowed": true,
+        "x-permission": "form:form:create",
+        "parameters": [
+          {
+            "name": "table_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "table_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "columns": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              },
+                              "usable": {
+                                "type": "boolean"
+                              },
+                              "reason": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "field_type": {
+                                "description": "Kiểu lọc của cột: text, number, date, datetime, boolean, enum, set.",
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "fixed_ops": {
+                                "type": "array",
+                                "items": {
+                                  "type": "string"
+                                },
+                                "description": "Phép so sánh dùng trong điều kiện cố định."
+                              },
+                              "param_ops": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "array",
+                                  "items": {
+                                    "type": "string"
+                                  }
+                                }
+                              },
+                              "options": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "id": {
+                                      "type": "string"
+                                    },
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "color": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "id",
+                                    "name",
+                                    "color"
+                                  ],
+                                  "additionalProperties": false
+                                }
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "name",
+                              "type",
+                              "usable",
+                              "reason",
+                              "field_type",
+                              "fixed_ops",
+                              "param_ops",
+                              "options"
+                            ],
+                            "additionalProperties": false
+                          }
+                        }
+                      },
+                      "required": [
+                        "table_id",
+                        "columns"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forms/source-apis": {
+      "get": {
+        "operationId": "form.source.internal_apis",
+        "summary": "Danh sách API nội bộ form được dùng làm nguồn (chỉ đọc): tham số, trường kết quả, đang bật hay tắt.",
+        "description": "Khai báo trong mã. `enabled` = false khi Admin đã tắt (cài đặt hệ thống `form.internal_apis`).",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.source.internal_apis",
+        "x-ai-allowed": true,
+        "x-permission": "form:form:create",
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "operation": {
+                            "type": "string"
+                          },
+                          "label": {
+                            "type": "string"
+                          },
+                          "description": {
+                            "type": "string"
+                          },
+                          "enabled": {
+                            "type": "boolean"
+                          },
+                          "params": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string",
+                                  "enum": [
+                                    "text",
+                                    "enum",
+                                    "id"
+                                  ]
+                                },
+                                "values": {
+                                  "anyOf": [
+                                    {
+                                      "type": "array",
+                                      "items": {
+                                        "type": "string"
+                                      }
+                                    },
+                                    {
+                                      "type": "null"
+                                    }
+                                  ]
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                },
+                                "description": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "name",
+                                "label",
+                                "type",
+                                "values",
+                                "required",
+                                "description"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "fields": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "path": {
+                                  "type": "string"
+                                },
+                                "label": {
+                                  "type": "string"
+                                },
+                                "type": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "path",
+                                "label",
+                                "type"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "operation",
+                          "label",
+                          "description",
+                          "enabled",
+                          "params",
+                          "fields"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forms/{form_id}/sources/preview": {
+      "post": {
+        "operationId": "form.source.preview",
+        "summary": "Chạy thử một nguồn của bản nháp với câu trả lời thử, thấy mọi trường (không chỉ trường form dùng) và lý do khi lỗi.",
+        "description": "Chủ form và đồng tổ chức. Đồng tổ chức chỉ chạy thử nguồn đã lưu trong bản nháp. Chủ form có thể gửi thêm `source` chưa lưu (thay nguồn cùng mã, hoặc thêm mới) để thử trước khi lưu. Không ghi dữ liệu. Chạy bằng quyền của chủ form, cùng luật bảng như khi lưu.",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.source.preview",
+        "x-ai-allowed": true,
+        "x-permission": "form:form:create",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "source_id": {
+                    "type": "string",
+                    "maxLength": 60
+                  },
+                  "answers": {
+                    "default": {},
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 60
+                    },
+                    "additionalProperties": {}
+                  },
+                  "source": {
+                    "oneOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "limit": {
+                            "default": 50,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "run": {
+                            "default": "auto",
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "button"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "datahub"
+                          },
+                          "table_id": {
+                            "default": null,
+                            "anyOf": [
+                              {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              {
+                                "type": "null"
+                              }
+                            ]
+                          },
+                          "fixed": {
+                            "$ref": "#/$defs/__schema0"
+                          },
+                          "params": {
+                            "default": [],
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "question_id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "column_id": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "op": {
+                                  "type": "string",
+                                  "enum": [
+                                    "eq",
+                                    "neq",
+                                    "gt",
+                                    "gte",
+                                    "lt",
+                                    "lte",
+                                    "in",
+                                    "nin",
+                                    "contains",
+                                    "starts_with"
+                                  ]
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "question_id",
+                                "column_id",
+                                "op"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "sort": {
+                            "default": [],
+                            "maxItems": 3,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "column_id": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "dir": {
+                                  "type": "string",
+                                  "enum": [
+                                    "asc",
+                                    "desc"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "column_id",
+                                "dir"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "fields": {
+                            "default": [],
+                            "maxItems": 60,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "default": "",
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "column_id": {
+                                  "type": "string",
+                                  "maxLength": 100
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "column_id"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "id": {
+                            "type": "string",
+                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                          },
+                          "name": {
+                            "type": "string",
+                            "minLength": 1,
+                            "maxLength": 100
+                          },
+                          "limit": {
+                            "default": 50,
+                            "type": "integer",
+                            "minimum": 1,
+                            "maximum": 500
+                          },
+                          "run": {
+                            "default": "auto",
+                            "type": "string",
+                            "enum": [
+                              "auto",
+                              "button"
+                            ]
+                          },
+                          "kind": {
+                            "type": "string",
+                            "const": "internal"
+                          },
+                          "operation": {
+                            "type": "string",
+                            "maxLength": 80
+                          },
+                          "params": {
+                            "default": [],
+                            "maxItems": 10,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "name": {
+                                  "type": "string",
+                                  "pattern": "^[a-z][a-z0-9_]{0,39}$"
+                                },
+                                "question_id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "value": {
+                                  "anyOf": [
+                                    {
+                                      "type": "string",
+                                      "maxLength": 300
+                                    },
+                                    {
+                                      "type": "number"
+                                    },
+                                    {
+                                      "type": "boolean"
+                                    }
+                                  ]
+                                },
+                                "required": {
+                                  "type": "boolean"
+                                }
+                              },
+                              "required": [
+                                "name"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "fields": {
+                            "default": [],
+                            "maxItems": 30,
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "key": {
+                                  "type": "string",
+                                  "pattern": "^[a-z0-9_]{1,40}$"
+                                },
+                                "label": {
+                                  "default": "",
+                                  "type": "string",
+                                  "maxLength": 100
+                                },
+                                "path": {
+                                  "type": "string",
+                                  "maxLength": 60
+                                }
+                              },
+                              "required": [
+                                "key",
+                                "path"
+                              ],
+                              "additionalProperties": false
+                            }
+                          }
+                        },
+                        "required": [
+                          "id",
+                          "name",
+                          "kind",
+                          "operation"
+                        ],
+                        "additionalProperties": false
+                      }
+                    ]
+                  },
+                  "cursor": {
+                    "type": "string",
+                    "maxLength": 10
+                  }
+                },
+                "required": [
+                  "source_id"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "status": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "incomplete",
+                            "error"
+                          ]
+                        },
+                        "items": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string"
+                              },
+                              "values": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {}
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "values"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "type": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "type"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "total": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "next_cursor": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "missing": {
+                          "type": "array",
+                          "items": {
+                            "type": "string"
+                          }
+                        },
+                        "message": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "detail": {
+                          "description": "Lý do cụ thể (chỉ người soạn form thấy).",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "status",
+                        "items",
+                        "fields",
+                        "total",
+                        "next_cursor",
+                        "missing",
+                        "message",
+                        "detail"
                       ],
                       "additionalProperties": false
                     }

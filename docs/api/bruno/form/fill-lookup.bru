@@ -1,0 +1,30 @@
+meta {
+  name: form.fill.lookup
+  type: http
+  seq: 46
+}
+
+post {
+  url: {{baseUrl}}/api/v1/fill/{{code}}/lookup
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "source_id": "source_id",
+    "answers": {},
+    "cursor": "cursor"
+  }
+}
+
+docs {
+  Tra cứu dữ liệu của một nguồn khi điền form nội bộ: gửi mã nguồn và các câu trả lời hiện có, nhận danh sách kết quả (chỉ các trường form dùng).
+  Quyền: `form:response:submit`.
+}

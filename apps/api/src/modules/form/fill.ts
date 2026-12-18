@@ -14,6 +14,7 @@ import { TableSchema } from "../datahub/table-schema";
 import { sanitizeFilename } from "../system/files";
 import { isEmptyAnswer, publicConfig, questionsOf, visibleBlocks, flatten, type FormConfig, type Question } from "./config";
 import { disabledIds, isInternalOnly } from "./ops";
+import { lookupAllowed, resetLookupState, runSource, sourceErrorMessage, verifySources, type SourceRun } from "./sources";
 import { attemptsOf, gradeAnswers, scoreCells, summarize, type Result } from "./quiz";
 import { completeTaskByForm } from "../workspace/form-complete";
 import { taskFromResponse } from "../workspace/form-tasks";
@@ -28,7 +29,10 @@ type AnyCtx = HandlerCtx<Actor | null>;
 export const SPAM = { minFillMs: 3000, ipPerMinute: 10, dailyPerForm: DAILY_LIMIT_MAX, fileMaxBytes: 10 * 1024 * 1024, filesPerQuestion: 5 };
 const SLOW_DOWN = "Bạn gửi quá nhanh, thử lại sau ít phút.";
 const hits = new Map<string, number[]>();
-export const resetSpamState = () => hits.clear();
+export const resetSpamState = () => {
+  hits.clear();
+  resetLookupState();
+};
 
 /** Counts one attempt of an IP in the last minute. False when it is over the limit. */
 function ipAllowed(ip: string | null): boolean {
@@ -138,6 +142,8 @@ async function fillView(db: Executor, f: FormRow, cfg: FormConfig, userId: strin
 interface Submit {
   answers: Record<string, unknown>;
   attempt_id: string;
+  /** The result a person chose from each source (source id to result id): the server reads it again before it uses it (7S-2). */
+  picks?: Record<string, string>;
 }
 
 
@@ -177,10 +183,17 @@ async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode
   const issues: { question_id: string; message: string }[] = [];
   const data: Record<string, unknown> = {};
   const questions = questionsOf(cfg);
+  // Data sources (7S-2): a choice must be one the source offers, a locked autofill takes the server's value, a chosen result is read again under the conditions of the source.
+  // All of it against the PUBLISHED version, with the rights of the owner of the form.
+  const sv = cfg.sources?.length ? await verifySources(ctx, f, cfg, answers, (q) => visible.has(q.id) && !disabled.has(q.id), input.picks ?? {}) : { set: new Map<string, unknown>(), clear: new Set<string>(), issues: [] };
+  issues.push(...sv.issues);
+  const sourceBad = new Set(sv.issues.map((x) => x.question_id));
   for (const q of questions) {
-    if (disabled.has(q.id) || !q.column_id || !visible.has(q.id)) continue;
+    if (disabled.has(q.id) || !q.column_id || !visible.has(q.id) || sourceBad.has(q.id)) continue;
     const col = cols.get(q.column_id)!;
     let v = answers[q.id];
+    if (sv.clear.has(q.id)) v = undefined;
+    else if (sv.set.has(q.id)) v = sv.set.get(q.id);
     // A public form has nobody to vouch for a person or a row: whatever the browser sent for these questions is dropped (checkPublish and form.form.update refuse them too).
     if ((publicMode || f.access === "public") && isInternalOnly(q)) continue;
     // "Filler" field: the person logged in, whatever the browser sent.
@@ -309,6 +322,22 @@ async function checkUploads(db: Executor, f: FormRow, attempt: string, questions
 
 const AnswersIn = z.record(z.string().max(60), z.unknown()).refine((a) => JSON.stringify(a).length <= 500_000, "Câu trả lời quá dài.");
 const AttemptId = z.string().min(8).max(100).regex(/^[A-Za-z0-9_-]+$/);
+const Picks = z.record(z.string().max(60), z.string().max(64)).refine((p) => Object.keys(p).length <= 20, "Quá nhiều lựa chọn.").optional().describe("Kết quả tra cứu đã chọn: { mã nguồn: mã kết quả }. Máy chủ đọc lại kết quả theo điều kiện của nguồn, mã không hợp lệ bị từ chối.");
+const LookupOut = z.object({
+  status: z.enum(["ok", "incomplete", "error"]).describe("ok: có kết quả (có thể rỗng); incomplete: còn câu tham số bắt buộc chưa điền (missing); error: nguồn không chạy được (message)."),
+  items: z.array(z.object({ id: z.string(), values: z.record(z.string(), z.unknown()) })),
+  fields: z.array(z.object({ key: z.string(), label: z.string(), type: z.string() })),
+  total: z.number().int().nullable(),
+  next_cursor: z.string().nullable().describe("Gửi lại làm `cursor` để lấy trang tiếp."),
+  missing: z.array(z.string()).describe("Mã các câu tham số bắt buộc còn trống."),
+  message: z.string().nullable(),
+});
+/** What a person filling the form is told about a lookup: never a table, a column or a condition. */
+export function lookupView(r: SourceRun): z.infer<typeof LookupOut> {
+  if (r.status === "ok") return { status: "ok", items: r.items, fields: r.fields, total: r.total, next_cursor: r.next_cursor, missing: [], message: null };
+  if (r.status === "incomplete") return { status: "incomplete", items: [], fields: [], total: null, next_cursor: null, missing: r.missing, message: null };
+  return { status: "error", items: [], fields: [], total: null, next_cursor: null, missing: [], message: sourceErrorMessage(r.reason) };
+}
 const SubmitOut = z.object({ id: Id, row_id: Id.nullable(), form_version: z.number().int(), replayed: z.boolean(), thank_you: z.unknown(), quiz: z.unknown().nullable().describe("Bài kiểm tra: điểm và kết quả theo thiết lập \"người làm bài thấy\" (không có thì null).") });
 
 export function fillOperations(cfg: Config, storage: StorageDriver) {
@@ -386,13 +415,56 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       aiAllowed: true,
       menu: "form",
       emits: [...ROW_EVENTS, "form.response.submitted"],
-      input: z.object({ code: z.string().min(4).max(40), answers: AnswersIn, attempt_id: AttemptId }),
+      input: z.object({ code: z.string().min(4).max(40), answers: AnswersIn, attempt_id: AttemptId, picks: Picks }),
       output: SubmitOut,
       http: { method: "POST", path: "/fill/:code/submit", status: 201 },
       handler: async (ctx, i) => {
         const f = await internalForm(ctx, i.code);
         // `submitResponse` emits `form.response.submitted` (the one place, public and internal): it settles the reminder of THIS person (`form.nudge`) and starts the automations that listen to the form.
         return submitResponse(ctx, f, i, false);
+      },
+    }),
+
+    defineCommand({
+      name: "form.fill.lookup",
+      summary: "Tra cứu dữ liệu của một nguồn khi điền form nội bộ: gửi mã nguồn và các câu trả lời hiện có, nhận danh sách kết quả (chỉ các trường form dùng).",
+      description: "Máy chủ tự dựng điều kiện từ câu trả lời; bộ lọc, cột, bảng, số dòng do trình duyệt gửi đều không được nhận. Chạy bằng quyền của chủ form. Cùng cổng như mở form (`canFill`, form đang mở). Giới hạn 30 lần tra cứu mỗi phút. Phân trang bằng `cursor`.",
+      permission: "form:response:submit",
+      aiAllowed: false,
+      menu: "form",
+      input: z.object({ code: z.string().min(4).max(40), source_id: z.string().max(60), answers: AnswersIn, cursor: z.string().max(10).optional() }),
+      output: LookupOut,
+      http: { method: "POST", path: "/fill/:code/lookup" },
+      handler: async (ctx, i) => {
+        const f = await internalForm(ctx, i.code);
+        const st = await currentState(ctx.db, f);
+        if (st.state !== "open") throw new AppError("forbidden", closedMessage(f, st), { reason: `form_${st.state}`, closed_message: closedMessage(f, st) });
+        if (!lookupAllowed(`u:${ctx.actor.userId}:${f.code}`)) throw spamError("ip_rate", { form: f.code });
+        const pub = await versionConfig(ctx.db, f.id, f.publishedVersion);
+        if (!pub) throw new AppError("not_found", "Form chưa xuất bản.");
+        return lookupView(await runSource(ctx, f, pub, i.source_id, i.answers, { cursor: i.cursor }));
+      },
+    }),
+
+    defineCommand({
+      name: "form.public.lookup",
+      summary: "Tra cứu dữ liệu của một nguồn khi điền form công khai (không cần đăng nhập): cùng việc như `form.fill.lookup`.",
+      description: "`fill_token` lấy từ `form.public.get`. Link bị tắt, form đóng hay tạm dừng thì bị từ chối như khi mở form. 30 lần tra cứu mỗi phút mỗi IP (tách khỏi giới hạn gửi bài). Kết quả chỉ có các trường form dùng, không có mã bảng, mã cột hay điều kiện; lỗi nguồn chỉ nói chung chung.",
+      permission: null,
+      aiAllowed: false,
+      input: z.object({ code: z.string().min(4).max(40), source_id: z.string().max(60), answers: AnswersIn, cursor: z.string().max(10).optional(), fill_token: z.string().max(200) }),
+      output: LookupOut,
+      http: { method: "POST", path: "/public/forms/:code/lookup" },
+      handler: async (ctx, i) => {
+        const f = await publicForm(ctx, i.code);
+        const ip = ctx.client?.ip ?? null;
+        if (fillAge(secret, f.code, i.fill_token) === null) throw spamError("bad_token", { ip, form: f.code });
+        if (!lookupAllowed(`ip:${ip ?? "unknown"}:${f.code}`)) throw spamError("ip_rate", { ip, form: f.code });
+        const st = await currentState(ctx.db, f);
+        if (st.state !== "open") throw new AppError("forbidden", closedMessage(f, st), { reason: `form_${st.state}`, closed_message: closedMessage(f, st) });
+        const pub = await versionConfig(ctx.db, f.id, f.publishedVersion);
+        if (!pub) throw new AppError("not_found", "Không tìm thấy form.");
+        return lookupView(await runSource(ctx, f, pub, i.source_id, i.answers, { cursor: i.cursor }));
       },
     }),
 
@@ -459,7 +531,7 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       permission: null,
       aiAllowed: false,
       emits: [...ROW_EVENTS, "form.response.submitted"],
-      input: z.object({ code: z.string().min(4).max(40), answers: AnswersIn, attempt_id: AttemptId, fill_token: z.string().max(200), website: z.string().max(500).optional() }),
+      input: z.object({ code: z.string().min(4).max(40), answers: AnswersIn, attempt_id: AttemptId, fill_token: z.string().max(200), website: z.string().max(500).optional(), picks: Picks }),
       output: SubmitOut,
       http: { method: "POST", path: "/public/forms/:code/submit", status: 201 },
       handler: async (ctx, i) => {

@@ -7,7 +7,7 @@ import type { HandlerCtx } from "../../core/types";
 import { loadDatahubAccess, loadTableAccess, type TableAccess } from "../datahub/access";
 import { createColumn } from "../datahub/columns";
 import { checkGameFiles } from "../game/files";
-import { checkGame, columnTypeOf, compatibleTypes, conditionalIds, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, mapChildLists, questionsOf, type FormConfig, type Question } from "./config";
+import { checkGame, columnTypeOfQuestion, compatibleTypesOf, isFromSource, conditionalIds, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, mapChildLists, questionsOf, type FormConfig, type Question } from "./config";
 import { STRUCTURE_EVENT } from "../datahub/shared";
 import { createTableIn } from "../datahub/structure";
 import { updateColumn } from "../datahub/columns";
@@ -15,6 +15,7 @@ import { TableSchema } from "../datahub/table-schema";
 import { AUTO_INPUTS, avgScoreSql, ensureQuizColumns, isGraded, isManual, round } from "./quiz";
 import { noteOpened } from "../home/recent";
 import { asOwner, editorIds, loadEditableForm } from "./editors";
+import { ackExposure, checkSources, exposureGate, guardSourceChange, sourceRefIssues } from "./sources";
 import {
   AudienceSchema, FORM_ACCESS, FORM_STATUSES, Id, OptionsSchema, VERSION_COLUMN_NAME, fillable, formFromDb, latestConfig, liveColumns, loadFormRow, loadOwnForm, newCode,
   responseCount, stableJson, stateOf, tableAlive, type FormRow, type LiveColumn,
@@ -28,6 +29,8 @@ export interface FormIssue {
   message: string;
   block_id?: string;
   column?: string;
+  /** The data source the problem is about (7S-2). */
+  source_id?: string;
 }
 
 export const FormOut = z.object({
@@ -219,12 +222,13 @@ interface DraftLink {
 async function createColumnFor(ctx: Ctx, acc: TableAccess, q: Question, position: number, taken: Set<string>): Promise<{ column: { key: string; name: string }; link: DraftLink }> {
   const name = columnNameFor(q.label, position, taken);
   taken.add(name.toLowerCase());
-  const type = columnTypeOf(q.input);
-  const config: Record<string, unknown> = isSelect(q.input) ? { options: (q.options ?? []).map((o) => ({ name: o.label })) } : {};
+  const type = columnTypeOfQuestion(q);
+  const fromSource = isFromSource(q);
+  const config: Record<string, unknown> = isSelect(q.input) && !fromSource ? { options: (q.options ?? []).map((o) => ({ name: o.label })) } : {};
   const col = await createColumn(ctx, acc, { name, type: type as never, config, ...(q.default !== undefined && q.default !== null ? { default_value: undefined } : {}) }, {});
   const out = col as unknown as { key: string; name: string; config: { options?: { id: string; name: string }[] } };
   const link: DraftLink = {};
-  if (isSelect(q.input)) link.options = (q.options ?? []).map((o) => ({ id: out.config.options?.find((c) => c.name.toLowerCase() === o.label.toLowerCase())?.id ?? o.id, label: o.label }));
+  if (isSelect(q.input) && !fromSource) link.options = (q.options ?? []).map((o) => ({ id: out.config.options?.find((c) => c.name.toLowerCase() === o.label.toLowerCase())?.id ?? o.id, label: o.label }));
   return { column: { key: out.key, name: out.name }, link };
 }
 
@@ -276,7 +280,8 @@ export function checkPublish(cfg: FormConfig, cols: Map<string, LiveColumn>, has
     const q = f.block as Question;
     if (disabled.has(q.id)) continue;
     if (!q.column_id) {
-      unlinked.push(q);
+      // A question that only feeds a data source is not saved: it needs no column (design module7 7S-2).
+      if (!q.param_only) unlinked.push(q);
       continue;
     }
     const col = cols.get(q.column_id);
@@ -287,8 +292,8 @@ export function checkPublish(cfg: FormConfig, cols: Map<string, LiveColumn>, has
     if (q.fill_self && (q.input !== "user" || !q.hidden)) issues.push({ code: "fill_self", message: `Câu "${q.label || q.id}": "Người điền" phải là câu ẩn kiểu Người dùng của form nội bộ.`, block_id: q.id });
     if (linked.has(q.column_id)) issues.push({ code: "duplicate_column", message: `Câu "${q.label}" và một câu khác cùng nối vào cột "${col.name}".`, block_id: q.id, column: col.name });
     linked.set(q.column_id, q.id);
-    if (!compatibleTypes(q.input).includes(col.type)) issues.push({ code: "type_mismatch", message: `Câu "${q.label}" không nối được vào cột "${col.name}" (kiểu cột không hợp).`, block_id: q.id, column: col.name });
-    if (isSelect(q.input)) for (const o of q.options ?? []) if (!o.id || !col.options.some((c) => c.id === o.id)) issues.push({ code: "option_missing", message: `Lựa chọn "${o.label}" của câu "${q.label}" chưa có trong cột "${col.name}".`, block_id: q.id, column: col.name });
+    if (!compatibleTypesOf(q).includes(col.type)) issues.push({ code: "type_mismatch", message: `Câu "${q.label}" không nối được vào cột "${col.name}" (kiểu cột không hợp).`, block_id: q.id, column: col.name });
+    if (isSelect(q.input) && !isFromSource(q)) for (const o of q.options ?? []) if (!o.id || !col.options.some((c) => c.id === o.id)) issues.push({ code: "option_missing", message: `Lựa chọn "${o.label}" của câu "${q.label}" chưa có trong cột "${col.name}".`, block_id: q.id, column: col.name });
   }
   if (unlinked.length) {
     issues.push({ code: "unlinked_question", message: `Còn ${unlinked.length} câu chưa nối cột.`, block_id: unlinked[0]!.id });
@@ -324,6 +329,7 @@ export function checkPublish(cfg: FormConfig, cols: Map<string, LiveColumn>, has
     }
   }
   if (cfg.quiz?.enabled) issues.push(...checkQuiz(cfg, access, disabled));
+  issues.push(...sourceRefIssues(cfg));
   if (hasTable) {
     const conditional = conditionalIds(cfg);
     for (const c of cols.values()) {
@@ -377,14 +383,18 @@ function checkQuiz(cfg: FormConfig, access: string | undefined, disabled: Set<st
 // ---------------------------------------------------------------------------------------------
 
 /** Publishes the draft of a form of the caller (the body of `form.form.publish`; `onboarding.plan.clone` publishes the copy of a published form with it). */
-export async function publishForm(ctx: Ctx, formId: string): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
+export async function publishForm(ctx: Ctx, formId: string, o: { confirm_exposure?: string } = {}): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
   await ctx.db.execute(sql`/*scope:system*/ SELECT 1 FROM forms WHERE id = ${formId}::uuid FOR UPDATE`);
   const f = await loadEditableForm(ctx.db, ctx.actor.userId, formId);
   if (f.kind === "game") return publishGame(ctx, f);
   const cols = await liveColumns(ctx.db, f.tableId);
   if (f.tableId && !(await tableAlive(ctx.db, f.tableId))) throw new AppError("conflict", "Bảng đích đã bị xoá. Khôi phục bảng trước khi xuất bản.", { reason: "table_deleted" });
   const issues = checkPublish(f.draft, cols, !!f.tableId, f.access);
+  // The sources against the database (tables of the owner, columns, operators): the same check as on save and on every run (design module7 7S-2).
+  issues.push(...(await checkSources(ctx, f, f.draft)));
   if (issues.length) throw new AppError("validation_error", `Chưa xuất bản được: ${issues[0]!.message}`, { issues });
+  // A public form that shows data of a source to strangers needs the owner's confirmation of exactly what it shows.
+  const confirmed = f.access === "public" ? await exposureGate(ctx, f, [{ scope: "draft", cfg: f.draft }], o.confirm_exposure) : [];
   if (f.tableId) {
     // A co-organiser publishes too: the columns are the OWNER's table, so the table steps run as the owner (design module14 8a).
     const oc = asOwner(ctx, f);
@@ -396,6 +406,7 @@ export async function publishForm(ctx: Ctx, formId: string): Promise<{ id: strin
   await ctx.db.execute(sql`INSERT INTO form_versions (form_id, version, config, published_by) VALUES (${f.id}::uuid, ${next}::int, ${JSON.stringify(f.draft)}::jsonb, ${ctx.actor.userId}::uuid)`);
   const status = f.status === "draft" ? "open" : f.status;
   await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET published_version = ${next}::int, status = ${status}, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE id = ${f.id}::uuid`);
+  await ackExposure(ctx, f, confirmed);
   ctx.audit({ type: "form", id: f.id, details: { name: f.name, published_version: next } });
   return { id: f.id, published_version: next, status };
 }
@@ -444,7 +455,7 @@ export async function createColumnsFor(ctx: Ctx, tableId: string, cfg: FormConfi
   let out = cfg;
   const created: { question_id: string; column_id: string; column_name: string }[] = [];
   for (const q of qs) {
-    if ((q.column_id && !disabled.has(q.id)) || (only && !only.includes(q.id))) continue;
+    if ((q.column_id && !disabled.has(q.id)) || q.param_only || (only && !only.includes(q.id))) continue;
     const made = await createColumnFor(ctx, acc, q, qs.indexOf(q) + 1, taken);
     out = patchQuestion(out, q.id, { column_id: made.column.key, ...(made.link.options ? { options: made.link.options } : {}) });
     if (made.link.options) out = remapOptionRefs(out, q.id, q.options ?? [], made.link.options);
@@ -457,6 +468,19 @@ export { saveDraft };
 
 const FormId = z.object({ form_id: Id });
 const MANAGE = { permission: "form:form:create" as const, aiAllowed: true, menu: "form" as const };
+
+/** The tables a form of the actor may write to or read from: live tables of the datahubs the actor owns, without "Quản lý Deal", merged and template tables. */
+export async function ownTargetTables(ctx: { db: Ctx["db"]; actor: { userId: string } }): Promise<{ datahub_id: string; datahub_name: string; tables: { id: string; name: string }[] }[]> {
+  const r = await ctx.db.execute(sql`SELECT d.id AS dh_id, d.name AS dh_name, t.id AS t_id, t.name AS t_name FROM dh_datahubs d LEFT JOIN dh_tables t ON t.datahub_id = d.id AND t.deleted_at IS NULL AND t.kind <> 'merged' AND t.template_id IS NULL
+    WHERE /*scope:system*/ d.owner_id = ${ctx.actor.userId}::uuid AND d.deleted_at IS NULL AND d.system_key IS NULL ORDER BY d.name, t.position, t.name`);
+  const out = new Map<string, { datahub_id: string; datahub_name: string; tables: { id: string; name: string }[] }>();
+  for (const x of r.rows as { dh_id: string; dh_name: string; t_id: string | null; t_name: string | null }[]) {
+    const e = out.get(x.dh_id) ?? { datahub_id: x.dh_id, datahub_name: x.dh_name, tables: [] };
+    if (x.t_id) e.tables.push({ id: x.t_id, name: x.t_name! });
+    out.set(x.dh_id, e);
+  }
+  return [...out.values()];
+}
 
 export const formManageOperations = [
   defineCommand({
@@ -512,17 +536,7 @@ export const formManageOperations = [
     input: z.object({}),
     output: z.array(z.object({ datahub_id: Id, datahub_name: z.string(), tables: z.array(z.object({ id: Id, name: z.string() })) })),
     http: { method: "GET", path: "/forms/target-tables" },
-    handler: async (ctx) => {
-      const r = await ctx.db.execute(sql`SELECT d.id AS dh_id, d.name AS dh_name, t.id AS t_id, t.name AS t_name FROM dh_datahubs d LEFT JOIN dh_tables t ON t.datahub_id = d.id AND t.deleted_at IS NULL AND t.kind <> 'merged' AND t.template_id IS NULL
-        WHERE /*scope:system*/ d.owner_id = ${ctx.actor.userId}::uuid AND d.deleted_at IS NULL AND d.system_key IS NULL ORDER BY d.name, t.position, t.name`);
-      const out = new Map<string, { datahub_id: string; datahub_name: string; tables: { id: string; name: string }[] }>();
-      for (const x of r.rows as { dh_id: string; dh_name: string; t_id: string | null; t_name: string | null }[]) {
-        const e = out.get(x.dh_id) ?? { datahub_id: x.dh_id, datahub_name: x.dh_name, tables: [] };
-        if (x.t_id) e.tables.push({ id: x.t_id, name: x.t_name! });
-        out.set(x.dh_id, e);
-      }
-      return [...out.values()];
-    },
+    handler: (ctx) => ownTargetTables(ctx),
   }),
 
   defineQuery({
@@ -548,7 +562,7 @@ export const formManageOperations = [
     summary: "Đổi tên, cách mở (công khai / mọi tài khoản / chọn người), người được điền, tuỳ chọn (mở/đóng lúc, số phản hồi tối đa, mỗi người một phản hồi, câu khi đóng).",
     description: "Mỗi người một phản hồi chỉ dùng cho form nội bộ. `notify_new_response` còn lưu nhưng không còn tác dụng: công tắc thông báo phản hồi mới là của từng người (`form.watch.set`).",
     ...MANAGE,
-    input: z.object({ form_id: Id, name: z.string().trim().min(1).max(200).optional(), access: z.enum(FORM_ACCESS).optional(), audience: AudienceSchema.optional(), options: OptionsSchema.optional(), notify_new_response: z.boolean().optional() }),
+    input: z.object({ form_id: Id, name: z.string().trim().min(1).max(200).optional(), access: z.enum(FORM_ACCESS).optional(), audience: AudienceSchema.optional(), options: OptionsSchema.optional(), notify_new_response: z.boolean().optional(), confirm_exposure: z.string().max(100).optional().describe("Đổi sang công khai một form có nguồn dữ liệu: mã băm của hộp xác nhận lộ dữ liệu (lỗi `exposure_confirm`).") }),
     output: FormOut,
     http: { method: "PATCH", path: "/forms/:form_id" },
     handler: async (ctx, i) => {
@@ -563,6 +577,8 @@ export const formManageOperations = [
           if (bad.length) throw new AppError("validation_error", `Không đổi sang công khai được: ${where} có câu chỉ dùng cho form nội bộ. ${bad[0]!.message}`, { reason: "internal_only_public", issues: bad });
         }
       }
+      // Becoming public: strangers will read what the sources of the draft and of the published copy show, so the owner confirms it first.
+      const exposed = access === "public" && access !== f.access ? await exposureGate(ctx, f, [{ scope: "draft", cfg: f.draft }, ...(published ? [{ scope: "published" as const, cfg: published }] : [])], i.confirm_exposure) : [];
       if (i.options?.graders?.length) {
         const ok = await ctx.db.execute(sql`SELECT id FROM users WHERE /*scope:system*/ kind = 'person' AND status = 'active' AND id = ANY(${`{${i.options.graders.join(",")}}`}::uuid[])`);
         if (ok.rows.length !== new Set(i.options.graders).size) throw new AppError("validation_error", "Người chấm phải là tài khoản đang hoạt động.", { reason: "grader_invalid" });
@@ -578,6 +594,7 @@ export const formManageOperations = [
       }
       if (access === "public" && options.one_per_user) throw new AppError("validation_error", "\"Mỗi người một phản hồi\" chỉ dùng cho form nội bộ.", { reason: "one_per_user_public" });
       if (options.open_at && options.close_at && new Date(options.open_at) >= new Date(options.close_at)) throw new AppError("validation_error", "Giờ đóng phải sau giờ mở.");
+      await ackExposure(ctx, f, exposed);
       await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET name = ${i.name ?? f.name}, access = ${access}, audience = ${JSON.stringify(i.audience ?? f.audience)}::jsonb, options = ${JSON.stringify(options)}::jsonb,
         notify_new_response = ${i.notify_new_response ?? f.notifyNewResponse}, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE id = ${f.id}::uuid`);
       touch(ctx, f);
@@ -599,6 +616,7 @@ export const formManageOperations = [
       if (i.version !== undefined && i.version !== f.version) throw new AppError("conflict", f.kind === "game" ? "Đã có người sửa, tải lại." : undefined, { reason: "stale_version", current_version: f.version, sent_version: i.version });
       const ids = flatten(i.config.blocks).map((x) => x.block.id);
       if (new Set(ids).size !== ids.length) throw new AppError("validation_error", "Mã khối trong form bị trùng.", { reason: "duplicate_id" });
+      await guardSourceChange(ctx, f, i.config);
       await saveDraft(ctx, f, i.config);
       touch(ctx, f);
       const published = await latestConfig(ctx.db, f);
@@ -638,11 +656,11 @@ export const formManageOperations = [
       } else {
         const col = cols.get(i.column_id!);
         if (!col) throw new AppError("not_found", "Không tìm thấy cột.");
-        if (!fillable(col) || !compatibleTypes(q.input).includes(col.type)) throw new AppError("validation_error", `Cột "${col.name}" không hợp với kiểu câu hỏi này.`, { reason: "type_mismatch" });
+        if (!fillable(col) || !compatibleTypesOf(q).includes(col.type)) throw new AppError("validation_error", `Cột "${col.name}" không hợp với kiểu câu hỏi này.`, { reason: "type_mismatch" });
         if (qs.some((x) => x.id !== q.id && x.column_id === col.key)) throw new AppError("validation_error", `Cột "${col.name}" đã nối với một câu khác của form này.`, { reason: "column_taken" });
         key = col.key;
         name = col.name;
-        if (isSelect(q.input)) {
+        if (isSelect(q.input) && !isFromSource(q)) {
           const have = new Map(col.options.map((o) => [o.name.toLowerCase(), o.id]));
           const missing = (q.options ?? []).filter((o) => !have.has(o.label.toLowerCase()));
           if (missing.length && !i.add_options) throw new AppError("validation_error", `Thêm ${missing.length} lựa chọn vào cột "${col.name}"?`, { reason: "option_missing", missing: missing.map((o) => o.label) });
@@ -697,7 +715,7 @@ export const formManageOperations = [
       if (!q) throw new AppError("not_found", "Không tìm thấy câu hỏi trong bản nháp.");
       const used = new Set(questionsOf(f.draft).filter((x) => x.id !== q.id && x.column_id).map((x) => x.column_id));
       return [...(await liveColumns(ctx.db, f.tableId)).values()]
-        .filter((c) => fillable(c) && compatibleTypes(q.input).includes(c.type) && !used.has(c.key) && c.name.toLowerCase() !== VERSION_COLUMN_NAME.toLowerCase())
+        .filter((c) => fillable(c) && compatibleTypesOf(q).includes(c.type) && !used.has(c.key) && c.name.toLowerCase() !== VERSION_COLUMN_NAME.toLowerCase())
         .map((c) => ({ column_id: c.key, name: c.name, type: c.type, required: c.required }));
     },
   }),
@@ -708,10 +726,10 @@ export const formManageOperations = [
     description: "Lần xuất bản đầu đưa form từ Nháp sang Đang nhận. Xuất bản lại không tạo cột mới.",
     ...MANAGE,
     emits: [STRUCTURE_EVENT],
-    input: FormId,
+    input: FormId.extend({ confirm_exposure: z.string().max(100).optional().describe("Mã băm của hộp xác nhận lộ dữ liệu (lỗi `exposure_confirm`): chỉ có tác dụng khi gọi từ web hoặc API, không phải kết nối AI.") }),
     output: z.object({ id: Id, published_version: z.number().int(), status: z.enum(FORM_STATUSES) }),
     http: { method: "POST", path: "/forms/:form_id/publish" },
-    handler: async (ctx, i) => publishForm(ctx, i.form_id),
+    handler: async (ctx, i) => publishForm(ctx, i.form_id, { confirm_exposure: i.confirm_exposure }),
   }),
 
   defineCommand({
@@ -724,6 +742,7 @@ export const formManageOperations = [
     handler: async (ctx, i) => {
       const f = await loadEditableForm(ctx.db, ctx.actor.userId, i.form_id);
       const cfg = (await latestConfig(ctx.db, f)) ?? emptyConfig(f.name);
+      await guardSourceChange(ctx, f, cfg);
       await saveDraft(ctx, f, cfg);
       touch(ctx, f);
       return { id: f.id, draft: cfg };

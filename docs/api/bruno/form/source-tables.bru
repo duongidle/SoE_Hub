@@ -1,0 +1,20 @@
+meta {
+  name: form.source.tables
+  type: http
+  seq: 48
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/source-tables
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Bảng dùng được làm nguồn dữ liệu của form: bảng của chính tôi, gom theo datahub (không có Quản lý Deal, bảng người khác chia sẻ, bảng gộp, bảng template, bảng đã xoá).
+  Quyền: `form:form:create`.
+}

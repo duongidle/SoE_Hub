@@ -1,0 +1,29 @@
+meta {
+  name: form.public.lookup
+  type: http
+  seq: 47
+}
+
+post {
+  url: {{baseUrl}}/api/v1/public/forms/{{code}}/lookup
+  body: json
+  auth: none
+}
+
+headers {
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "source_id": "source_id",
+    "answers": {},
+    "cursor": "cursor",
+    "fill_token": "fill_token"
+  }
+}
+
+docs {
+  Tra cứu dữ liệu của một nguồn khi điền form công khai (không cần đăng nhập): cùng việc như `form.fill.lookup`.
+  Công khai (không cần đăng nhập).
+}

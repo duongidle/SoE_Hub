@@ -1,0 +1,20 @@
+meta {
+  name: form.source.internal_apis
+  type: http
+  seq: 50
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/source-apis
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Danh sách API nội bộ form được dùng làm nguồn (chỉ đọc): tham số, trường kết quả, đang bật hay tắt.
+  Quyền: `form:form:create`.
+}

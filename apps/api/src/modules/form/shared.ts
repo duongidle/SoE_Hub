@@ -66,6 +66,8 @@ export interface FormRow {
   /** Module 14: `form` or `game`. */
   kind: "form" | "game";
   lastNudgeAt: string | null;
+  /** Hashes of the data a public form shows that the owner confirmed on the web (latest 10; design module7 7S-2). */
+  exposureAcks: string[];
   draft: FormConfig;
   publishedVersion: number;
   version: number;
@@ -88,6 +90,7 @@ export function formFromDb(r: Raw): FormRow {
     notifyNewResponse: !!r.notify_new_response,
     linkEnabled: r.link_enabled === undefined ? true : !!r.link_enabled,
     kind: r.kind === "game" ? "game" : "form",
+    exposureAcks: Array.isArray(r.exposure_acks) ? (r.exposure_acks as string[]) : [],
     lastNudgeAt: r.last_nudge_at ? new Date(r.last_nudge_at as string | Date).toISOString() : null,
     draft: FormConfigSchema.parse(Object.keys((r.draft as object) ?? {}).length ? r.draft : emptyConfig(r.name as string)),
     publishedVersion: r.published_version as number,

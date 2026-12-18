@@ -43,6 +43,11 @@ export const forms = pgTable(
     lastNudgeAt: timestamp("last_nudge_at", { withTimezone: true, mode: "date" }),
     /** Module 14: `form` (a normal form) or `game` (a live quiz played in a room). A game never takes responses through the form endpoints. */
     kind: text("kind").notNull().default("form"),
+    /** 7S-2: hashes of the data exposure (tables, conditions, columns a public form shows to strangers) the owner confirmed on the web. A hash that is not here must be confirmed again before the form is published or made public. The latest 10 are kept. */
+    exposureAcks: text("exposure_acks")
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
   },
   (t) => [uniqueIndex("forms_code_uq").on(t.code), index("forms_owner_idx").on(t.ownerId, t.createdAt.desc()), index("forms_table_idx").on(t.tableId)],
 );

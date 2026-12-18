@@ -4,10 +4,11 @@ import { AppError, DH_NAME_MAX } from "@soe/shared";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { STRUCTURE_EVENT } from "../datahub/shared";
-import { compatibleTypes, flatten, FormConfigSchema, FORM_SCHEMA, isSelect, mapChildLists, publicConfig, questionsOf, remapOptionRefs, type Block, type FormConfig, type Question } from "./config";
+import { compatibleTypesOf, isFromSource, flatten, FormConfigSchema, FORM_SCHEMA, isSelect, mapChildLists, publicConfig, questionsOf, remapOptionRefs, type Block, type FormConfig, type Question } from "./config";
 import { canFill } from "./fill";
 import { createColumnsFor, createFormIn, disabledIds, ownTable, saveDraft } from "./ops";
 import { loadEditableForm } from "./editors";
+import { dropForeignTables, guardSourceChange } from "./sources";
 import { Id, fillable, latestConfig, liveColumns, loadFormRow, loadOwnForm, VERSION_COLUMN_NAME } from "./shared";
 
 type Ctx = HandlerCtx;
@@ -30,7 +31,9 @@ async function exportConfig(ctx: { db: Ctx["db"] }, cfg: FormConfig, tableId: st
       const name = column_id ? cols.get(column_id)?.name : undefined;
       return { ...rest, ...(name ? { column_name: name } : {}) } as Block;
     });
-  return { ...base, schema: FORM_SCHEMA, blocks: walk(base.blocks) };
+  // The sources (tables, columns, conditions) go only to the owner: a person filling the form gets neither them nor what they read.
+  const { sources: _s, ...rest } = base;
+  return { ...(withAnswers ? base : rest), schema: FORM_SCHEMA, blocks: walk(base.blocks) };
 }
 
 /** Reads a JSON document as a form: a bad one gets a list of `{ path, message }` so a person (or an AI) can fix it. */
@@ -73,13 +76,13 @@ async function matchColumns(ctx: Ctx, tableId: string, cfg: FormConfig): Promise
     const col = byName.get(want.trim().toLowerCase());
     const bad = (reason: Unmatched["reason"]) => unmatched.push({ question_id: q.id, label: q.label, reason, column_name: want });
     if (!col || col.name.toLowerCase() === VERSION_COLUMN_NAME.toLowerCase()) bad("no_column");
-    else if (!fillable(col) || !compatibleTypes(q.input).includes(col.type)) bad("type_mismatch");
+    else if (!fillable(col) || !compatibleTypesOf(q).includes(col.type)) bad("type_mismatch");
     else if (taken.has(col.key)) bad("column_taken");
-    else if (isSelect(q.input) && (q.options ?? []).some((o) => !col.options.some((c) => c.name.toLowerCase() === o.label.toLowerCase()))) bad("option_missing");
+    else if (isSelect(q.input) && !isFromSource(q) && (q.options ?? []).some((o) => !col.options.some((c) => c.name.toLowerCase() === o.label.toLowerCase()))) bad("option_missing");
     else {
       taken.add(col.key);
       const p: Partial<Question> = { column_id: col.key };
-      if (isSelect(q.input)) {
+      if (isSelect(q.input) && !isFromSource(q)) {
         const options = (q.options ?? []).map((o) => ({ id: col.options.find((c) => c.name.toLowerCase() === o.label.toLowerCase())!.id, label: o.label }));
         p.options = options;
         remaps.push({ id: q.id, from: q.options ?? [], to: options });
@@ -99,18 +102,22 @@ async function matchColumns(ctx: Ctx, tableId: string, cfg: FormConfig): Promise
 }
 
 /** Builds a form from a JSON: on a new table every question gets a column; on an existing table the questions join the columns of the same name. */
-async function importInto(ctx: Ctx, cfg: FormConfig, target: { name: string; datahub_id?: string; table_id?: string }): Promise<{ id: string; created_columns: number; unmatched: Unmatched[] }> {
+async function importInto(ctx: Ctx, raw: FormConfig, target: { name: string; datahub_id?: string; table_id?: string }): Promise<{ id: string; created_columns: number; unmatched: Unmatched[]; source_issues: SourceIssue[] }> {
+  // A source on a table the importer does not own keeps its settings but loses the table ("Chọn lại bảng"); nothing of the other person's data is reachable.
+  const dropped = await dropForeignTables(ctx, ctx.actor.userId, raw);
+  const cfg = dropped.cfg;
+  const source_issues = sourceIssuesOf(dropped.reset);
   const id = await createFormIn(ctx, target, { ...cfg, blocks: stripColumns(cfg.blocks) });
   const f = await loadOwnForm(ctx.db, ctx.actor.userId, id);
-  if (!f.tableId) return { id, created_columns: 0, unmatched: [] };
+  if (!f.tableId) return { id, created_columns: 0, unmatched: [], source_issues };
   if (target.table_id) {
     const m = await matchColumns(ctx, f.tableId, cfg);
     await saveDraft(ctx, f, m.cfg);
-    return { id, created_columns: 0, unmatched: m.unmatched };
+    return { id, created_columns: 0, unmatched: m.unmatched, source_issues };
   }
   const made = await createColumnsFor(ctx, f.tableId, f.draft);
   await saveDraft(ctx, f, made.cfg);
-  return { id, created_columns: made.created.length, unmatched: [] };
+  return { id, created_columns: made.created.length, unmatched: [], source_issues };
 }
 
 const stripColumns = (list: Block[]): Block[] =>
@@ -125,11 +132,19 @@ const Target = {
   datahub_id: Id.optional().describe("Tạo bảng mới trong datahub này."),
   table_id: Id.optional().describe("Hoặc ghi vào bảng sẵn có của bạn (câu hỏi ghép vào cột cùng tên)."),
 };
-const ImportOut = z.object({ form_id: Id, created_columns: z.number().int(), unmatched: z.array(z.object({ question_id: z.string(), label: z.string(), reason: z.string(), column_name: z.string().optional() })) });
+export interface SourceIssue {
+  source_id: string;
+  name: string;
+  reason: "table_not_owned";
+  message: string;
+}
+const sourceIssuesOf = (reset: { source_id: string; name: string }[]): SourceIssue[] => reset.map((r) => ({ ...r, reason: "table_not_owned" as const, message: "Nguồn \"" + r.name + "\": chọn lại bảng của bạn." }));
+const SourceIssueOut = z.object({ source_id: z.string(), name: z.string(), reason: z.literal("table_not_owned"), message: z.string() });
+const ImportOut = z.object({ form_id: Id, created_columns: z.number().int(), unmatched: z.array(z.object({ question_id: z.string(), label: z.string(), reason: z.string(), column_name: z.string().optional() })), source_issues: z.array(SourceIssueOut).describe("Nguồn dữ liệu trỏ tới bảng không phải của bạn: bảng bị bỏ, cần chọn lại bảng (reason table_not_owned).") });
 const MANAGE = { permission: "form:form:create" as const, aiAllowed: true, menu: "form" as const };
 
 /** The body of `form.form.clone` (the actor owns the form). Onboarding calls it when a plan of the actor is cloned. */
-export async function cloneForm(ctx: Ctx, i: { form_id: string; name?: string; datahub_id?: string; table_id?: string }): Promise<{ form_id: string; created_columns: number; unmatched: Unmatched[] }> {
+export async function cloneForm(ctx: Ctx, i: { form_id: string; name?: string; datahub_id?: string; table_id?: string }): Promise<{ form_id: string; created_columns: number; unmatched: Unmatched[]; source_issues: SourceIssue[] }> {
   if (i.datahub_id && i.table_id) throw new AppError("validation_error", "Chọn một: `datahub_id` hoặc `table_id`.");
   const f = await loadOwnForm(ctx.db, ctx.actor.userId, i.form_id);
   let datahubId = i.datahub_id;
@@ -143,7 +158,7 @@ export async function cloneForm(ctx: Ctx, i: { form_id: string; name?: string; d
   const cfg = parseFormJson(await exportConfig(ctx, f.draft, f.tableId, true));
   const name = (i.name ?? `${f.name} (bản sao)`).slice(0, DH_NAME_MAX);
   const r = await importInto(ctx, { ...cfg, title: cfg.title }, { name, datahub_id: datahubId, table_id: i.table_id });
-  return { form_id: r.id, created_columns: r.created_columns, unmatched: r.unmatched };
+  return { form_id: r.id, created_columns: r.created_columns, unmatched: r.unmatched, source_issues: r.source_issues };
 }
 
 export const formIoOperations = [
@@ -189,7 +204,7 @@ export const formIoOperations = [
       if (!!i.datahub_id === !!i.table_id) throw new AppError("validation_error", "Chọn một: `datahub_id` (tạo bảng mới) hoặc `table_id` (bảng sẵn có).");
       const cfg = parseFormJson(i.json);
       const r = await importInto(ctx, cfg, { name: (i.name ?? cfg.title ?? "").trim() || "Form nhập từ JSON", datahub_id: i.datahub_id, table_id: i.table_id });
-      return { form_id: r.id, created_columns: r.created_columns, unmatched: r.unmatched };
+      return { form_id: r.id, created_columns: r.created_columns, unmatched: r.unmatched, source_issues: r.source_issues };
     },
   }),
 
@@ -200,13 +215,16 @@ export const formIoOperations = [
     ...MANAGE,
     emits: [STRUCTURE_EVENT],
     input: z.object({ form_id: Id, json: z.unknown(), create_columns: z.boolean().default(true) }),
-    output: z.object({ form_id: Id, created_columns: z.number().int(), unmatched: z.array(z.object({ question_id: z.string(), label: z.string(), reason: z.string(), column_name: z.string().optional() })), has_unpublished: z.literal(true) }),
+    output: z.object({ form_id: Id, created_columns: z.number().int(), unmatched: z.array(z.object({ question_id: z.string(), label: z.string(), reason: z.string(), column_name: z.string().optional() })), source_issues: z.array(SourceIssueOut), has_unpublished: z.literal(true) }),
     http: { method: "PUT", path: "/forms/:form_id/json" },
     handler: async (ctx, i) => {
       const f = await loadEditableForm(ctx.db, ctx.actor.userId, i.form_id);
       if (f.tableId && f.ownerId !== ctx.actor.userId) throw new AppError("forbidden", "Form có bảng đích chỉ chủ form ghi JSON được.", { reason: "owner_only" });
       const cfg = parseFormJson(i.json);
-      let next = { ...cfg, blocks: stripColumns(cfg.blocks) } as FormConfig;
+      // The owner's JSON may carry sources: a table that is not theirs is dropped. A co-organiser may not change the sources at all (guardSourceChange).
+      const dropped = ctx.actor.userId === f.ownerId ? await dropForeignTables(ctx, f.ownerId, cfg) : { cfg, reset: [] };
+      await guardSourceChange(ctx, f, dropped.cfg);
+      let next = { ...dropped.cfg, blocks: stripColumns(cfg.blocks) } as FormConfig;
       let unmatched: Unmatched[] = [];
       let created = 0;
       if (f.tableId) {
@@ -223,7 +241,7 @@ export const formIoOperations = [
       }
       await saveDraft(ctx, f, next);
       ctx.audit({ type: "form", id: f.id, details: { name: f.name, json: true } });
-      return { form_id: f.id, created_columns: created, unmatched, has_unpublished: true as const };
+      return { form_id: f.id, created_columns: created, unmatched, source_issues: sourceIssuesOf(dropped.reset), has_unpublished: true as const };
     },
   }),
 

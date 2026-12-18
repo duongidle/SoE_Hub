@@ -1,0 +1,24 @@
+meta {
+  name: form.source.columns
+  type: http
+  seq: 49
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/source-columns
+  body: none
+  auth: none
+}
+
+params:query {
+  table_id: {{table_id}}
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Cột của một bảng nguồn: tên, kiểu, dùng được không, phép so sánh hợp lệ cho điều kiện cố định và cho từng kiểu câu hỏi tham số, lựa chọn của cột chọn.
+  Quyền: `form:form:create`.
+}

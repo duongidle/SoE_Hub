@@ -1,0 +1,1 @@
+ALTER TABLE "forms" ADD COLUMN "exposure_acks" text[] DEFAULT '{}'::text[] NOT NULL;

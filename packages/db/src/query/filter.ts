@@ -53,6 +53,9 @@ const ALLOWED: Record<FieldType, readonly FilterOp[]> = {
   set: ["eq", "neq", "in", "nin", ...EMPTY],
 };
 
+/** The operators the filter DSL accepts for a field type (the editor of a data source offers only these). */
+export const allowedOps = (t: FieldType): readonly FilterOp[] => ALLOWED[t];
+
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 
