@@ -1,11 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, ChevronDown } from "lucide-react";
 import * as React from "react";
 import { Button, ErrorText, Modal } from "@/components/ui/form";
 import { Select } from "@/components/ui/select";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import { useGoogle, useGoogleCalendars } from "@/lib/google";
+import { cn } from "@/lib/utils";
 import { isOpenStatus } from "./model";
 import type { Task } from "./types";
 
@@ -35,7 +36,9 @@ export function useCanGcal(t: Pick<Task, "plan_start" | "due_at" | "status"> | u
 const useGcal = (id: string, enabled: boolean) => useQuery({ queryKey: KEY(id), enabled, staleTime: 10_000, queryFn: () => api<Gcal>("GET", `/workspace/tasks/${id}/gcal`) });
 
 /** Writes a task into my own Google Calendar and keeps it in step (design module10 8.2, 10T): choose who sees it, choose the calendar, take it off again. */
-export function GcalBlock({ taskId }: { taskId: string }) {
+/** `open`: always open, with no fold (the window of the task menu). Without it the block is one folded row in the panel of a task, opened by a click and folded again for the next task (the panel keys it by task). */
+export function GcalBlock({ taskId, open: fixedOpen }: { taskId: string; open?: boolean }) {
+  const [unfolded, setUnfolded] = React.useState(false);
   const qc = useQueryClient();
   const g = useGoogle();
   const q = useGcal(taskId, !!g.data?.linked);
@@ -91,11 +94,21 @@ export function GcalBlock({ taskId }: { taskId: string }) {
   } else if (s.can_write) {
     body = <GcalNew busy={busy} write={(b) => write.mutate(b)} visPick={visPick} calendarPick={calendarPick} />;
   } else return null;
+  const open = fixedOpen || unfolded;
+  // The short state on the folded row: a warning (so it is never hidden) or what is written; nothing when it is not written yet.
+  const warn = s.blocked === "revoked" ? "Quyền bị thu hồi" : s.blocked === "needs_reconsent" ? "Cần nối lại" : s.linked && s.last_error ? "Lỗi đồng bộ" : null;
+  const state = warn ?? (s.linked ? `Đã ghi · ${s.visibility ? VIS_LABEL[s.visibility] : ""}` : "");
   return (
     <section className="flex flex-col gap-2 rounded-[10px] border border-border p-3" aria-label="Google Calendar" data-testid="gcal-block">
-      <h3 className="flex items-center gap-1.5 text-sm font-semibold"><CalendarPlus size={14} aria-hidden />Google Calendar</h3>
-      {body}
-      <ErrorText error={error} />
+      {fixedOpen ? <h3 className="flex items-center gap-1.5 text-sm font-semibold"><CalendarPlus size={14} aria-hidden />Google Calendar</h3> : (
+        <button type="button" aria-expanded={open} onClick={() => setUnfolded(!unfolded)} data-testid="gcal-fold" className="-m-1 flex min-h-8 w-[calc(100%+0.5rem)] items-center gap-1.5 rounded-md p-1 text-left text-sm font-semibold hover:bg-border/40">
+          <CalendarPlus size={14} aria-hidden />Google Calendar
+          <span className="min-w-0 flex-1 truncate text-right text-xs font-normal" data-testid="gcal-summary"><span className={cn(warn ? "text-warn" : "text-muted-foreground")}>{state}</span></span>
+          <ChevronDown size={16} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} />
+        </button>
+      )}
+      {open && body}
+      {open && <ErrorText error={error} />}
     </section>
   );
 }
@@ -114,5 +127,5 @@ function GcalNew({ busy, write, visPick, calendarPick }: { busy: boolean; write:
 
 /** The same block in a window, for the task menu. */
 export function GcalDialog({ taskId, onClose }: { taskId: string; onClose: () => void }) {
-  return <Modal title="Google Calendar" open onClose={onClose}><GcalBlock taskId={taskId} /></Modal>;
+  return <Modal title="Google Calendar" open onClose={onClose}><GcalBlock taskId={taskId} open /></Modal>;
 }

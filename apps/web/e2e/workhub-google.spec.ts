@@ -328,3 +328,40 @@ test("Drive: chọn từ Google Drive (nhiều file) ở việc và ở Tài li�
   await expect(page.getByTestId("task-panel").getByTestId("drive-paste-description")).toBeVisible();
   await expect(page.getByTestId("task-panel").getByTestId("drive-pick-description")).toHaveCount(0);
 });
+
+test("Ghi vào Google Calendar ở ngăn việc: khối mặc định gập, bấm mở; ghi xong không tự gập; mở việc khác lại gập; cửa sổ ở menu chuột phải luôn mở (10U-H)", async () => {
+  const page = leadS.page;
+  const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
+  const withTime = (name: string) => lead.call<{ id: string }>("POST", "/workspace/tasks", { name: T(name), list_id: listId, assignee_id: leadId, plan_start: `${day}T10:00:00+07:00`, plan_end: `${day}T11:00:00+07:00` });
+  const a = (await withTime("Việc ghi lịch A")).id;
+  const b = (await withTime("Việc ghi lịch B")).id;
+  await fakeGoogle(page, { g: { ...ON } });
+  const written: Record<string, boolean> = {};
+  await page.route(/\/api\/v1\/workspace\/tasks\/[^/]+\/gcal$/, (r) => {
+    const id = r.request().url().split("/tasks/")[1]!.split("/")[0]!;
+    if (r.request().method() === "POST") written[id] = true;
+    const s = written[id] ? { linked: true, visibility: "private", calendar_id: "primary", last_error: null, last_sync_at: null, can_write: true, blocked: null } : { linked: false, visibility: null, calendar_id: null, last_error: null, last_sync_at: null, can_write: true, blocked: null };
+    return r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: s }) });
+  });
+  await page.goto(`/workhub?viec=${idToPath(a)}`);
+  const panel = page.getByTestId("task-panel");
+  const fold = panel.getByTestId("gcal-fold");
+  await expect(fold).toBeVisible();
+  await expect(fold).toHaveAttribute("aria-expanded", "false");
+  await expect(panel.getByTestId("gcal-write")).toHaveCount(0);
+  await expect(panel.getByTestId("gcal-summary")).toHaveText("");
+  await leadS.shot("gcal-gap");
+  await fold.click();
+  await expect(fold).toHaveAttribute("aria-expanded", "true");
+  await panel.getByTestId("gcal-write").click();
+  await expect(panel.getByTestId("gcal-state")).toContainText("Đã ghi vào Google · Riêng tư");
+  await expect(fold).toHaveAttribute("aria-expanded", "true"); // writing does not fold it
+  await expect(panel.getByTestId("gcal-summary")).toHaveText("Đã ghi · Riêng tư");
+  await leadS.shot("gcal-mo");
+  await fold.click();
+  await expect(panel.getByTestId("gcal-state")).toHaveCount(0);
+  await expect(panel.getByTestId("gcal-summary")).toHaveText("Đã ghi · Riêng tư");
+  // another task: folded again
+  await page.goto(`/workhub?viec=${idToPath(b)}`);
+  await expect(panel.getByTestId("gcal-fold")).toHaveAttribute("aria-expanded", "false");
+});

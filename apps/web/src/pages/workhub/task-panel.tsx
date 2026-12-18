@@ -260,7 +260,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
               {t.parent_id && <Button variant="ghost" className="!min-h-8 text-xs" onClick={() => onOpenTask(t.parent_id!)}>Việc con của một việc khác: mở việc cha</Button>}
             </div>
           )}
-          {gcalOk && <GcalBlock taskId={t.id} />}
+          {gcalOk && <GcalBlock key={t.id} taskId={t.id} />}
 
           {t.status === "review" && (
             <section className="flex flex-col gap-2.5 rounded-xl border border-warn-border bg-warn-bg p-3 text-[13px]" aria-label="Duyệt" data-testid="approval-block">
