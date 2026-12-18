@@ -264,7 +264,7 @@ function CommentView({ c, target, me, people, canWrite, reply, onReply }: { c: C
         <div className="-ml-2 flex flex-wrap items-center gap-1 text-xs">
           {!reply && onReply && <Button variant="ghost" className="!min-h-8 !px-2 text-xs" onClick={onReply}><CornerDownRight size={12} className="mr-1" aria-hidden />Trả lời</Button>}
           {mine && mode === "view" && (
-            <Menu onCloseAutoFocus={(e) => e.preventDefault()} trigger={<Button variant="ghost" className="!min-h-8 !min-w-8 !px-2 text-xs max-sm:!min-h-11 max-sm:!min-w-11" aria-label="Thêm" data-testid="comment-more"><Ellipsis size={16} aria-hidden /></Button>}>
+            <Menu align="start" onCloseAutoFocus={(e) => e.preventDefault()} trigger={<Button variant="ghost" className="!min-h-8 !min-w-8 !px-2 text-xs max-sm:!min-h-11 max-sm:!min-w-11" aria-label="Thêm" data-testid="comment-more"><Ellipsis size={16} aria-hidden /></Button>}>
               <MenuItem onSelect={() => setMode("edit")} data-testid="comment-edit"><Pencil size={14} aria-hidden />Sửa</MenuItem>
               <MenuItem danger onSelect={() => setMode("delete")} data-testid="comment-delete"><Trash2 size={14} aria-hidden />Xoá</MenuItem>
             </Menu>
