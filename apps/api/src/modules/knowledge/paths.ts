@@ -153,7 +153,7 @@ async function adminView(db: Executor, rows: Raw[]) {
   const ids = [...new Set(rows.flatMap((p) => ((p.stages ?? []) as StageDef[]).flatMap((s) => s.article_ids)))];
   const info = new Map<string, { title: string | null; live: boolean }>();
   if (ids.length) {
-    const r = await db.execute(sql`SELECT p.id, p.live_title, (p.status = 'published' AND p.archived_at IS NULL) AS live FROM posts p WHERE /*scope:system*/ p.id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
+    const r = await db.execute(sql`SELECT p.id, COALESCE(p.live_title, (SELECT v.title FROM post_versions v WHERE v.post_id = p.id ORDER BY v.version DESC LIMIT 1)) AS live_title, (p.status = 'published' AND p.archived_at IS NULL) AS live FROM posts p WHERE /*scope:system*/ p.id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
     for (const x of r.rows as { id: string; live_title: string | null; live: boolean }[]) info.set(x.id, { title: x.live_title, live: !!x.live });
   }
   return rows.map((p) => ({
@@ -214,12 +214,13 @@ export function pathOperations() {
     defineCommand({
       name: "knowledge.path.save",
       summary: "Tạo lộ trình đọc, hoặc sửa một lộ trình (gửi id, chỉ trường cần đổi). Admin và người duyệt Knowledge.",
-      description: "`audience`: {kind: all} mọi người; {kind: role, roles} theo vai trò; {kind: team, tree_ids} theo cây của Manager. `stages`: [{name, article_ids}] theo thứ tự, mỗi bài một lần trong cả lộ trình, tối đa 10 chặng, 30 bài mỗi chặng, 100 bài. Khi sửa, `stages` thay cả danh sách chặng. `position` nhỏ hơn thì được đề nghị trước.",
+      description: "`audience`: {kind: all} mọi người; {kind: role, roles} theo vai trò; {kind: team, tree_ids} theo cây của Manager. `stages`: [{name, article_ids}] theo thứ tự, mỗi bài một lần trong cả lộ trình, tối đa 10 chặng, 30 bài mỗi chặng, 100 bài. Khi sửa, `stages` thay cả danh sách chặng. `position` nhỏ hơn thì được đề nghị trước. `version` (tuỳ chọn, khi sửa): số phiên bản đang xem; lệch thì lỗi conflict, không ghi đè.",
       permission: "knowledge:article:read",
       aiAllowed: true,
       input: z.strictObject({
         id: Id.optional(), name: z.string().min(1).max(80).optional(), description: z.string().max(300).optional(), audience: Audience.optional(),
         stages: z.array(StageIn).min(1).max(STAGES_MAX).optional(), enabled: z.boolean().optional(), position: z.number().int().min(0).max(10000).optional(),
+        version: z.number().int().min(1).optional(),
       }),
       http: { method: "POST", path: "/knowledge/paths" },
       handler: async (ctx, i) => {
@@ -235,8 +236,9 @@ export function pathOperations() {
           ctx.audit({ type: "reading_path", id, details: { action: "create" } });
           return (await adminView(ctx.db, (await ctx.db.execute(sql`SELECT * FROM reading_paths WHERE /*scope:system*/ id = ${id}::uuid`)).rows as Raw[]))[0];
         }
-        const cur = (await ctx.db.execute(sql`SELECT id FROM reading_paths WHERE /*scope:system*/ id = ${i.id}::uuid AND deleted_at IS NULL FOR UPDATE`)).rows[0];
+        const cur = (await ctx.db.execute(sql`SELECT id, version FROM reading_paths WHERE /*scope:system*/ id = ${i.id}::uuid AND deleted_at IS NULL FOR UPDATE`)).rows[0] as { version: number } | undefined;
         if (!cur) throw new AppError("not_found", "Không tìm thấy lộ trình.");
+        if (i.version !== undefined && i.version !== cur.version) throw new AppError("conflict", "Lộ trình vừa được người khác sửa. Tải lại rồi sửa tiếp.", { reason: "version_mismatch", current_version: cur.version });
         const set: ReturnType<typeof sql>[] = [sql`updated_at = now()`, sql`updated_by = ${me}::uuid`, sql`version = version + 1`];
         if (i.name !== undefined) set.push(sql`name = ${i.name.trim()}`);
         if (i.description !== undefined) set.push(sql`description = ${i.description.trim()}`);
@@ -247,6 +249,21 @@ export function pathOperations() {
         await ctx.db.execute(sql`UPDATE reading_paths SET ${sql.join(set, sql`, `)} WHERE /*scope:system*/ id = ${i.id}::uuid`);
         ctx.audit({ type: "reading_path", id: i.id, details: { action: "save" } });
         return (await adminView(ctx.db, (await ctx.db.execute(sql`SELECT * FROM reading_paths WHERE /*scope:system*/ id = ${i.id}::uuid`)).rows as Raw[]))[0];
+      },
+    }),
+    defineCommand({
+      name: "knowledge.path.reorder",
+      summary: "Đổi thứ tự các lộ trình đọc: gửi danh sách id theo thứ tự mới; `position` của từng lộ trình thành vị trí trong danh sách (một lần ghi). Admin và người duyệt Knowledge.",
+      permission: "knowledge:article:read",
+      aiAllowed: false,
+      input: z.strictObject({ ids: z.array(Id).min(1).max(200) }),
+      http: { method: "POST", path: "/knowledge/paths/reorder" },
+      handler: async (ctx, i) => {
+        await requireManage(ctx);
+        if (new Set(i.ids).size !== i.ids.length) throw new AppError("validation_error", "Một lộ trình chỉ xuất hiện một lần.", { reason: "duplicate_id" });
+        await ctx.db.execute(sql`UPDATE reading_paths t SET position = v.ord - 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid FROM unnest(${`{${i.ids.join(",")}}`}::uuid[]) WITH ORDINALITY AS v(id, ord) WHERE /*scope:system*/ t.id = v.id AND t.deleted_at IS NULL`);
+        ctx.audit({ type: "reading_path", id: i.ids[0]!, details: { action: "reorder", count: i.ids.length } });
+        return { ids: i.ids };
       },
     }),
     defineCommand({

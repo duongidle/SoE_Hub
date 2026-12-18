@@ -1,0 +1,30 @@
+meta {
+  name: knowledge.path.reorder
+  type: http
+  seq: 17
+}
+
+post {
+  url: {{baseUrl}}/api/v1/knowledge/paths/reorder
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "ids": [
+      "{{id}}"
+    ]
+  }
+}
+
+docs {
+  Đổi thứ tự các lộ trình đọc: gửi danh sách id theo thứ tự mới; `position` của từng lộ trình thành vị trí trong danh sách (một lần ghi). Admin và người duyệt Knowledge.
+  Quyền: `knowledge:article:read`.
+}

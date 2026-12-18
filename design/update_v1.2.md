@@ -106,6 +106,5 @@ Kéo vào Stage 10 (đã gỡ khỏi file này): Web Push và giờ yên lặng 
 |---|---|---|
 | Giá trị dự phòng cho nút "Áp dụng" ở gợi ý sửa lỗi của builder | Module 13 mục 13I-2 | Hiện "Áp dụng" chỉ bỏ qua bước lỗi; điền giá trị thay thế cần thiết kế riêng cho từng kiểu lỗi |
 | "Lần tới" cho trigger theo cột ngày (ngày hẹn) ở danh sách Automation | Module 13 mục 13I-1 | Cần tính ngày chạy kế tiếp từ cột ngày của dòng; hiện chỉ trigger theo lịch có "Lần tới" |
-| Màn quản lý lộ trình đọc và bộ skill | Module 8 mục R17 | Hiện tạo bằng lệnh registry, MCP và seed; chưa có màn cho Admin và người duyệt |
 | "Chép bản mới vào gói" (cảnh báo nguồn cũ khi gửi skill) | Module 8 mục R17-SH | Phải ghi bản mới của bài Knowledge vào zip của người gửi; hiện chỉ cảnh báo và có "Bỏ qua" |
 | Cùng lớp lỗi với `for_sale`: `z.coerce.boolean()` đọc "false" thành true ở tham số query của `workspace` (`in_inbox`, `include_fields` ở `filter-ops.ts`, `index.ts`, `fields.ts`) và `aihub/ops.ts` (`include_files`) | Module 8, 10 | Đã sửa `for_sale` ở `knowledge.article.search` (dùng `boolQ`, 17/12). Các chỗ còn lại chưa có người dùng gọi bằng "false" qua HTTP; đổi hết sang `boolQ` khi có việc ở các module đó |

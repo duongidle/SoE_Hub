@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { Briefcase, ChevronDown, Code2, Database, FileText, Globe, Layers, Monitor, Sparkles, Tag, Terminal, type LucideIcon } from "lucide-react";
+import { Briefcase, ChevronDown, Code2, Database, FileText, Globe, Layers, LayoutGrid, Monitor, Sparkles, Tag, Terminal, type LucideIcon } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, ErrorText, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
@@ -11,6 +11,7 @@ import { LibrarySide } from "../library/lib-side";
 import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
+import { canManageLib } from "../library/manage";
 import { useUrlState } from "@/lib/use-url-state";
 import { CLIENT_LABEL, GROUP_LABEL } from "../library/common";
 import { LibCard } from "../library/lib-card";
@@ -90,6 +91,7 @@ export function AiHubPage() {
           { title: "Của tôi", items: [
             ...(canPost ? [{ key: "mine", icon: FileText, label: "Skill của tôi", to: "/ai-hub/cua-toi", testid: "ah-mine" }] : []),
             ...(review.allowed ? [{ key: "review", icon: ACTION_OPS.review.icon, label: "Duyệt skill", badge: review.n, to: "/duyet", search: { kind: "skill" }, testid: "open-review" }] : []),
+            ...(canManageLib(me, "skill") ? [{ key: "sets", icon: LayoutGrid, label: "Bộ skill", to: "/ai-hub/bo-skill", testid: "ah-sets-manage" }] : []),
           ] },
         ]}
       />

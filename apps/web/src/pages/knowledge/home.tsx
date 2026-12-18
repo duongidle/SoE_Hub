@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, Bookmark, BookOpen, Bot, Check, CheckSquare, ChevronDown, Eye, FileText, FolderOpen, Flame, ListChecks, Tag } from "lucide-react";
+import { ArrowRight, Route, Bookmark, BookOpen, Bot, Check, CheckSquare, ChevronDown, Eye, FileText, FolderOpen, Flame, ListChecks, Tag } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorText, PageTitle } from "@/components/ui/form";
 import { ACTION_OPS } from "@/components/ui/action-icons";
@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
 import { EmptyState } from "@/components/ui/states";
 import { api } from "@/lib/api";
 import { can, useMe } from "@/lib/session";
+import { canManageLib } from "../library/manage";
 import { useUrlState } from "@/lib/use-url-state";
 import { CATEGORY_LABEL, Snippet, TYPE_LABEL } from "../library/common";
 import { UpdatedFilter, updatedParams } from "../library/updated-filter";
@@ -251,6 +252,7 @@ export function KnowledgeHomePage() {
             ...(canPost ? [{ key: "mine", icon: FileText, label: "Bài viết của tôi", count: c?.mine.total, active: mine, onClick: () => set({ muc: "cua-toi", q: "", tag: "", all: "" }), testid: "kn-tree-mine" }] : []),
             { key: "saved", icon: Bookmark, label: "Đã lưu", count: c?.saved ?? 0, active: saved, onClick: () => set({ muc: "da-luu", q: "", tag: "", category: "", type: "", all: "" }), testid: "kn-tree-saved" },
             ...(review.allowed ? [{ key: "review", icon: ACTION_OPS.review.icon, label: "Duyệt bài", badge: review.n, to: "/duyet", search: { kind: "article" }, testid: "open-review" }] : []),
+            ...(canManageLib(me, "article") ? [{ key: "paths", icon: Route, label: "Lộ trình đọc", to: "/knowledge/lo-trinh", testid: "kn-paths" }] : []),
           ] },
         ]}
       />

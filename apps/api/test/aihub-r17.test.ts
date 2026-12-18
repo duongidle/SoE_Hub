@@ -108,6 +108,27 @@ describe("skill sets", () => {
     expect((await fails(mgrA("skill.set.delete", { id: set.id }))).code).toBe("not_found");
   });
 
+  it("manager screen: version mismatch is a conflict, reorder rewrites position in one call, an unpublished skill keeps its name and shows live=false", async () => {
+    const a = await publishSkill();
+    const b = await publishSkill();
+    const s1 = await mgrA("skill.set.save", { name: `Một ${uniq()}`, skill_ids: [a.id] });
+    const s2 = await admin("skill.set.save", { name: `Hai ${uniq()}`, skill_ids: [a.id, b.id] });
+    const ok = await mgrA("skill.set.save", { id: s1.id, name: "Một mới", version: s1.version });
+    expect(ok.version).toBe(s1.version + 1);
+    expect((await fails(admin("skill.set.save", { id: s1.id, name: "Ghi đè", version: s1.version }))).code).toBe("conflict");
+    expect(((await admin("skill.set.list", { manage: true })).items as { id: string; name: string }[]).find((x) => x.id === s1.id)!.name).toBe("Một mới");
+    expect((await fails(userA1("skill.set.reorder", { ids: [s1.id] }))).code).toBe("forbidden");
+    expect((await fails(admin("skill.set.reorder", { ids: [s1.id, s1.id] }))).details.reason).toBe("duplicate_id");
+    await mgrA("skill.set.reorder", { ids: [s2.id, s1.id] });
+    const list = ((await admin("skill.set.list", { manage: true })).items as { id: string; position: number }[]);
+    const mine = list.filter((x) => x.id === s1.id || x.id === s2.id);
+    expect(mine.map((x) => [x.id, x.position])).toEqual([[s2.id, 0], [s1.id, 1]]);
+    await mgrA("post.unpublish", { post_id: a.id });
+    const items = ((await admin("skill.set.list", { manage: true })).items as { id: string; items: { id: string; name: string | null; live: boolean }[] }[]).find((x) => x.id === s2.id)!.items;
+    expect(items.find((x) => x.id === a.id)).toMatchObject({ live: false, name: a.name });
+    expect(items.find((x) => x.id === b.id)!.live).toBe(true);
+  });
+
   it("\"Cài cả bộ\" zips a folder per readable skill and counts one download per skill and person, same as a single download", async () => {
     const a = await publishSkill();
     const b = await publishSkill();

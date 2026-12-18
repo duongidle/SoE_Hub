@@ -117,6 +117,34 @@ describe("reading paths", () => {
     const draftId = (await userA1("knowledge.article.save", art())).post_id as string;
     expect((await fails(userA2("knowledge.article.mark_read", { id: draftId }))).code).toBe("not_found");
   });
+  it("manager screen: version mismatch is a conflict, reorder rewrites position in one call, an unpublished article keeps its title and shows live=false", async () => {
+    await clearPaths();
+    const [a, b] = [await publish(), await publish()];
+    const p1 = await mgrA("knowledge.path.save", { name: `Một ${uniq()}`, stages: [stage("A", [a])] });
+    const p2 = await admin("knowledge.path.save", { name: `Hai ${uniq()}`, stages: [stage("A", [b])] });
+    const p3 = await admin("knowledge.path.save", { name: `Ba ${uniq()}`, stages: [stage("A", [a, b])] });
+    // Version: a stale number is refused and nothing is written; the right one saves and moves the number on.
+    const ok = await mgrA("knowledge.path.save", { id: p1.id, name: "Một mới", version: p1.version });
+    expect(ok.version).toBe(p1.version + 1);
+    const stale = await fails(admin("knowledge.path.save", { id: p1.id, name: "Ghi đè", version: p1.version }));
+    expect(stale.code).toBe("conflict");
+    expect(((await admin("knowledge.path.list")).items as { id: string; name: string }[]).find((x) => x.id === p1.id)!.name).toBe("Một mới");
+    // Reorder.
+    expect((await fails(userA1("knowledge.path.reorder", { ids: [p1.id] }))).code).toBe("forbidden");
+    expect((await fails(admin("knowledge.path.reorder", { ids: [p1.id, p1.id] }))).details.reason).toBe("duplicate_id");
+    await mgrA("knowledge.path.reorder", { ids: [p3.id, p1.id, p2.id] });
+    const order = ((await admin("knowledge.path.list")).items as { id: string; position: number; version: number }[]);
+    expect(order.map((x) => x.id)).toEqual([p3.id, p1.id, p2.id]);
+    expect(order.map((x) => x.position)).toEqual([0, 1, 2]);
+    expect(order.find((x) => x.id === p1.id)!.version).toBe(ok.version); // the editor's version number stays valid
+    // An unpublished article stays in the path, with its title and the "not published" flag.
+    await mgrA("post.unpublish", { post_id: a });
+    const stages = ((await admin("knowledge.path.list")).items as { id: string; stages: { articles: { id: string; title: string | null; live: boolean }[] }[] }[]).find((x) => x.id === p3.id)!.stages;
+    const gone = stages[0]!.articles.find((x) => x.id === a)!;
+    expect(gone.live).toBe(false);
+    expect(gone.title).toMatch(/^Bài lộ trình /);
+    expect(stages[0]!.articles.find((x) => x.id === b)!.live).toBe(true);
+  });
 });
 
 describe("saved articles, approver, reading time", () => {

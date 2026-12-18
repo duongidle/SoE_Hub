@@ -45,7 +45,7 @@ async function viewSets(db: Executor, v: Viewer, rows: Raw[], manage: boolean) {
   const ids = [...new Set(rows.flatMap((s) => s.skill_ids as string[]))];
   const live = await readable(db, v, ids);
   const names = new Map<string, string | null>();
-  if (manage && ids.length) for (const x of (await db.execute(sql`SELECT id, live_title FROM posts WHERE /*scope:system*/ id = ANY(${arr(ids)}::uuid[])`)).rows as Raw[]) names.set(x.id, x.live_title);
+  if (manage && ids.length) for (const x of (await db.execute(sql`SELECT p.id, COALESCE(p.live_title, (SELECT v.title FROM post_versions v WHERE v.post_id = p.id ORDER BY v.version DESC LIMIT 1)) AS live_title FROM posts p WHERE /*scope:system*/ p.id = ANY(${arr(ids)}::uuid[])`)).rows as Raw[]) names.set(x.id, x.live_title);
   return rows
     .map((s) => {
       const skills = (s.skill_ids as string[]).map((id) => live.get(id)).filter((x): x is Raw => !!x).map(skillBrief);
@@ -79,12 +79,13 @@ export function setOperations() {
     defineCommand({
       name: "skill.set.save",
       summary: "Tạo bộ skill, hoặc sửa một bộ (gửi id, chỉ trường cần đổi). Admin và người duyệt AI Hub.",
-      description: "`skill_ids`: thứ tự skill trong bộ (tối đa 12, không trùng, phải là skill có thật). Khi sửa, `skill_ids` thay cả danh sách. `icons`: tối đa 3 icon trong bộ icon skill; để trống thì lấy icon của các skill đầu. `tone`: accent | ok | warn | info. `position` nhỏ hơn thì hiện trước.",
+      description: "`skill_ids`: thứ tự skill trong bộ (tối đa 12, không trùng, phải là skill có thật). Khi sửa, `skill_ids` thay cả danh sách. `icons`: tối đa 3 icon trong bộ icon skill; để trống thì lấy icon của các skill đầu. `tone`: accent | ok | warn | info. `position` nhỏ hơn thì hiện trước. `version` (tuỳ chọn, khi sửa): số phiên bản đang xem; lệch thì lỗi conflict, không ghi đè.",
       permission: "aihub:skill:read",
       aiAllowed: true,
       input: z.strictObject({
         id: Id.optional(), name: z.string().min(1).max(60).optional(), description: z.string().max(200).optional(), tone: z.enum(SET_TONES).optional(),
         icons: z.array(z.enum(SKILL_ICONS)).max(SET_ICONS_MAX).optional(), skill_ids: z.array(Id).max(SET_SKILLS_MAX).optional(), enabled: z.boolean().optional(), position: z.number().int().min(0).max(10000).optional(),
+        version: z.number().int().min(1).optional(),
       }),
       http: { method: "POST", path: "/aihub/sets" },
       handler: async (ctx, i) => {
@@ -109,8 +110,9 @@ export function setOperations() {
           ctx.audit({ type: "skill_set", id, details: { action: "create" } });
           return get(id);
         }
-        const cur = (await ctx.db.execute(sql`SELECT id FROM skill_sets WHERE /*scope:system*/ id = ${i.id}::uuid AND deleted_at IS NULL FOR UPDATE`)).rows[0];
+        const cur = (await ctx.db.execute(sql`SELECT id, version FROM skill_sets WHERE /*scope:system*/ id = ${i.id}::uuid AND deleted_at IS NULL FOR UPDATE`)).rows[0] as { version: number } | undefined;
         if (!cur) throw new AppError("not_found", "Không tìm thấy bộ skill.");
+        if (i.version !== undefined && i.version !== cur.version) throw new AppError("conflict", "Bộ skill vừa được người khác sửa. Tải lại rồi sửa tiếp.", { reason: "version_mismatch", current_version: cur.version });
         const set: ReturnType<typeof sql>[] = [sql`updated_at = now()`, sql`updated_by = ${me}::uuid`, sql`version = version + 1`];
         if (i.name !== undefined) set.push(sql`name = ${i.name.trim()}`);
         if (i.description !== undefined) set.push(sql`description = ${i.description.trim()}`);
@@ -122,6 +124,21 @@ export function setOperations() {
         await ctx.db.execute(sql`UPDATE skill_sets SET ${sql.join(set, sql`, `)} WHERE /*scope:system*/ id = ${i.id}::uuid`);
         ctx.audit({ type: "skill_set", id: i.id, details: { action: "save" } });
         return get(i.id);
+      },
+    }),
+    defineCommand({
+      name: "skill.set.reorder",
+      summary: "Đổi thứ tự các bộ skill: gửi danh sách id theo thứ tự mới; `position` của từng bộ thành vị trí trong danh sách (một lần ghi). Admin và người duyệt AI Hub.",
+      permission: "aihub:skill:read",
+      aiAllowed: false,
+      input: z.strictObject({ ids: z.array(Id).min(1).max(200) }),
+      http: { method: "POST", path: "/aihub/sets/reorder" },
+      handler: async (ctx, i) => {
+        await requireManage(ctx);
+        if (new Set(i.ids).size !== i.ids.length) throw new AppError("validation_error", "Một bộ chỉ xuất hiện một lần.", { reason: "duplicate_id" });
+        await ctx.db.execute(sql`UPDATE skill_sets t SET position = v.ord - 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid FROM unnest(${arr(i.ids)}::uuid[]) WITH ORDINALITY AS v(id, ord) WHERE /*scope:system*/ t.id = v.id AND t.deleted_at IS NULL`);
+        ctx.audit({ type: "skill_set", id: i.ids[0]!, details: { action: "reorder", count: i.ids.length } });
+        return { ids: i.ids };
       },
     }),
     defineCommand({
