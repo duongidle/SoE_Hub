@@ -9,14 +9,14 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { FormPick, NewFormDialog } from "./plan-form-parts";
-import { KIND_DOT, PlanBoard } from "./plan-board";
+import { PlanBoard } from "./plan-board";
 import { newKey } from "./plan-board-move";
 import { api } from "@/lib/api";
 import { useUrlState } from "@/lib/use-url-state";
 import { listForms, type FormBrief } from "../form/model";
 import { useWorkhubSource } from "../workhub/api";
 import { Segmented } from "@/components/ui/segmented";
-import { GROUP_LABEL, KIND_LABEL, KIND_TONE, PLAN_STATUS, Pill, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
+import { GROUP_LABEL, KIND_DOT, KIND_LABEL, KIND_TONE, PLAN_STATUS, Pill, WEEKDAY_LABEL, issueAt, planKey, usePlan, type Cond, type Cp, type Item, type PlanFull, type Stage } from "./common";
 
 const REPEAT_LABEL: Record<string, string> = { once: "Một lần", daily_workdays: "Mỗi ngày làm việc (T2-T7)", weekly: "Mỗi tuần" };
 const AGG_LABEL: Record<string, string> = { count: "Đếm dòng", sum: "Tổng", avg: "Trung bình", max: "Cao nhất", min: "Thấp nhất" };
@@ -214,7 +214,7 @@ function Editor({ p }: { p: PlanFull }) {
                 </fieldset>
               )}
               <div className="flex flex-col gap-1.5 border-t border-border-soft pt-3 text-xs text-muted-foreground" aria-label="Chú giải màu">
-                {Object.entries(KIND_LABEL).map(([k, l]) => <span key={k} className="flex items-center gap-2"><span aria-hidden className={cn("size-2 rounded-full", KIND_DOT[k] ?? "bg-faint")} />{l}</span>)}
+                {Object.entries(KIND_LABEL).map(([k, l]) => <span key={k} className="flex items-center gap-2"><span aria-hidden className={cn("size-2.5 rounded-full", KIND_DOT[k] ?? "bg-faint")} />{l}</span>)}
               </div>
             </aside>
           </section>

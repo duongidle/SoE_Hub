@@ -8,7 +8,7 @@ import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import type { FormBrief } from "../form/model";
 import { FormPick } from "./plan-form-parts";
-import { KIND_LABEL, WEEKDAY_LABEL, issueAt, type Item, type Stage } from "./common";
+import { KIND_DOT, KIND_LABEL, KIND_TEXT, WEEKDAY_LABEL, issueAt, type Item, type Stage } from "./common";
 import { moveItem, newKey } from "./plan-board-move";
 
 export { newKey };
@@ -16,8 +16,6 @@ export { newKey };
 export const REPEAT_LABEL: Record<string, string> = { once: "Một lần", daily_workdays: "Mỗi ngày làm việc (T2-T7)", weekly: "Mỗi tuần" };
 const REPEAT_SHORT: Record<string, string> = { once: "", daily_workdays: "mỗi ngày", weekly: "mỗi tuần" };
 const WEEKDAY_SHORT = ["", "T2", "T3", "T4", "T5", "T6", "T7", "CN"];
-/** The dot of a card: the kind of the task (the legend is in the side column). */
-export const KIND_DOT: Record<string, string> = { on_job: "bg-ok-dot", self_study: "bg-faint", session: "bg-primary", session_cs: "bg-primary", session_sale: "bg-primary", review_1_1: "bg-ai", test: "bg-warn-dot", mockup: "bg-ai", off: "bg-faint", other: "bg-faint" };
 
 function Card({ it, onOpen, dragDisabled }: { it: Item; onOpen: () => void; dragDisabled: boolean }) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: it._k!, disabled: dragDisabled });
@@ -26,11 +24,11 @@ function Card({ it, onOpen, dragDisabled }: { it: Item; onOpen: () => void; drag
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={cn("list-none", isDragging && "opacity-50")} data-testid="ed-item">
       <button type="button" {...attributes} {...listeners} onClick={onOpen} className="flex w-full flex-col gap-1.5 rounded-lg bg-card p-3 text-left shadow-surface transition-shadow hover:shadow-surface-hover focus-visible:outline-1 focus-visible:outline-primary">
         <span className="flex items-start gap-2">
-          <span aria-hidden className={cn("mt-1.5 size-2 shrink-0 rounded-full", KIND_DOT[it.kind] ?? "bg-faint")} />
+          <span aria-hidden className={cn("mt-[5px] size-2.5 shrink-0 rounded-full", KIND_DOT[it.kind] ?? "bg-faint")} />
           <span className={cn("min-w-0 flex-1 text-[13px] font-medium leading-snug [overflow-wrap:anywhere]", !it.name && "text-muted-foreground")}>{it.name || "Việc chưa đặt tên"}</span>
         </span>
-        <span className="flex flex-wrap items-center gap-x-2 pl-4 text-xs text-muted-foreground">
-          <span>{KIND_LABEL[it.kind] ?? it.kind}</span>
+        <span className="flex flex-wrap items-center gap-x-2 gap-y-1 pl-[18px] text-xs text-muted-foreground">
+          <span className={cn("rounded px-1.5 py-px text-[11px] font-medium", KIND_TEXT[it.kind] ?? KIND_TEXT.other)}>{KIND_LABEL[it.kind] ?? it.kind}</span>
           {when && <span className="num">{when}</span>}
           {it.form_id && <span>có form</span>}
         </span>
@@ -134,9 +132,9 @@ export function PlanBoard({ stages, setStages, si, forms, reload, onNewForm, err
       <DndContext sensors={sensors} collisionDetection={closestCorners} onDragEnd={end}>
         <div className="flex gap-3 overflow-x-auto pb-3">
           {stage.weeks.map((w, wi) => (
-            <section key={wi} className={cn("flex min-w-[236px] flex-1 basis-0 flex-col gap-2 rounded-2xl bg-muted/50 p-2.5", w.is_break && "opacity-80")} data-testid="ed-week" aria-label={`Tuần ${offset + wi + 1}`}>
+            <section key={wi} className={cn("flex min-w-[236px] flex-1 basis-0 flex-col gap-2 rounded-2xl bg-lane p-2.5", w.is_break && "border border-dashed border-border bg-transparent")} data-testid="ed-week" aria-label={`Tuần ${offset + wi + 1}`}>
               <div className="flex items-center gap-1">
-                <span className="num shrink-0 pl-1 text-xs font-semibold text-muted-foreground">T{offset + wi + 1}</span>
+                <span className="num shrink-0 pl-1 text-xs font-semibold text-foreground/75">T{offset + wi + 1}</span>
                 <Input className="h-8 min-h-8 flex-1 border-transparent bg-transparent px-1.5 text-[13px] font-semibold hover:border-border focus:bg-card" aria-label={`Tên tuần ${offset + wi + 1}`} value={w.name} onChange={(e) => setWeek(wi, (x) => ({ ...x, name: e.target.value }))} disabled={readOnly} data-testid="ed-week-name" />
                 {!readOnly && (
                   <Menu trigger={<Button variant="ghost" className="!px-1.5" aria-label={`Thao tác tuần ${offset + wi + 1}`}><Ellipsis size={16} aria-hidden /></Button>}>
@@ -145,7 +143,7 @@ export function PlanBoard({ stages, setStages, si, forms, reload, onNewForm, err
                   </Menu>
                 )}
               </div>
-              <Input className="h-8 min-h-8 border-transparent bg-transparent px-1.5 text-xs text-muted-foreground hover:border-border focus:bg-card" aria-label={`Mục tiêu tuần ${offset + wi + 1}`} placeholder={w.is_break ? "Tuần nghỉ" : "Mục tiêu của tuần"} value={w.goal ?? ""} onChange={(e) => setWeek(wi, (x) => ({ ...x, goal: e.target.value }))} disabled={readOnly} />
+              <Input className="h-8 min-h-8 border-transparent bg-transparent px-1.5 text-xs text-foreground/75 placeholder:text-foreground/65 hover:border-border focus:bg-card" aria-label={`Mục tiêu tuần ${offset + wi + 1}`} placeholder={w.is_break ? "Tuần nghỉ" : "Mục tiêu của tuần"} value={w.goal ?? ""} onChange={(e) => setWeek(wi, (x) => ({ ...x, goal: e.target.value }))} disabled={readOnly} />
               <SortableContext items={w.items.map((x) => x._k!)} strategy={verticalListSortingStrategy}>
                 <Column id={`col:${wi}`}>{w.items.map((it) => <Card key={it._k} it={it} dragDisabled={readOnly} onOpen={() => setOpen(it._k!)} />)}</Column>
               </SortableContext>

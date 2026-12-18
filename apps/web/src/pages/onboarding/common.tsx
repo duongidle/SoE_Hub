@@ -73,17 +73,32 @@ export function CpChip({ status }: { status: string }) {
   return <Chip cls={s.cls}>{s.label}</Chip>;
 }
 
-export type Tone = "ok" | "info" | "warn" | "bad" | "ai" | "neutral";
+export type Tone = "ok" | "info" | "warn" | "bad" | "ai" | "neutral" | "teal" | "sky" | "pink" | "slate" | "soft";
 const TONE: Record<Tone, string> = {
   ok: "border-ok-border bg-ok-bg text-ok", info: "border-info-border bg-info-bg text-info", warn: "border-warn-border bg-warn-bg text-warn", bad: "border-bad-border bg-bad-bg text-bad",
   ai: "border-ai-border bg-ai-bg text-ai", neutral: "border-border bg-muted text-muted-foreground",
+  teal: "border-teal-border bg-teal-bg text-teal", sky: "border-sky-border bg-sky-bg text-sky", pink: "border-pink-border bg-pink-bg text-pink", slate: "border-gray-border bg-gray-bg text-gray", soft: "border-border-soft bg-transparent text-muted-foreground",
 };
 /** Small coloured label: colour by meaning (green done, blue running, amber waiting, red late, purple special). */
 export function Pill({ tone, children, className }: { tone: Tone; children: React.ReactNode; className?: string }) {
   return <span className={cn("inline-flex h-5 shrink-0 items-center gap-1 whitespace-nowrap rounded-full border px-2 text-xs font-medium", TONE[tone], className)}>{children}</span>;
 }
 export const CP_TONE: Record<string, Tone> = { not_yet: "neutral", running: "info", passed: "ok", passed_late: "warn", failed: "bad" };
-export const KIND_TONE: Record<string, Tone> = { on_job: "ok", self_study: "neutral", session: "info", session_cs: "info", session_sale: "info", review_1_1: "ai", test: "warn", mockup: "ai", off: "neutral", other: "neutral" };
+/**
+ * THE colour of each kind of task (the only place): the three Sessions are cool and far apart (blue, teal, sky), Test amber, Mockup purple, Review pink, On-job green,
+ * and the three neutrals differ by shade (Tự học dark slate, Khác mid, Nghỉ hollow). Colour sits on the dot and the label only; the status colours (late red, passed green)
+ * are not reused for a kind except On-job, which is the green of work done for real.
+ */
+export const KIND_TONE: Record<string, Tone> = { session: "info", session_cs: "teal", session_sale: "sky", test: "warn", mockup: "ai", review_1_1: "pink", on_job: "ok", self_study: "slate", other: "neutral", off: "soft" };
+export const KIND_DOT: Record<string, string> = {
+  session: "bg-info-dot", session_cs: "bg-teal-dot", session_sale: "bg-sky-dot", test: "bg-warn-dot", mockup: "bg-ai-dot", review_1_1: "bg-pink-dot", on_job: "bg-ok-dot",
+  self_study: "bg-gray", other: "bg-faint", off: "border-[1.5px] border-faint bg-transparent",
+};
+/** The text label of a kind on a card or a row: the colour of its family on a pale ground (no border). */
+export const KIND_TEXT: Record<string, string> = {
+  session: "bg-info-bg text-info", session_cs: "bg-teal-bg text-teal", session_sale: "bg-sky-bg text-sky", test: "bg-warn-bg text-warn", mockup: "bg-ai-bg text-ai", review_1_1: "bg-pink-bg text-pink", on_job: "bg-ok-bg text-ok",
+  self_study: "bg-gray-bg text-gray", other: "bg-muted text-muted-foreground", off: "bg-transparent text-muted-foreground ring-1 ring-inset ring-border",
+};
 export const isPassed = (s: string) => s === "passed" || s === "passed_late";
 
 /** True for a moment after a checkpoint turns to passed (a small reaction; the global reduced-motion rule shortens it). */
