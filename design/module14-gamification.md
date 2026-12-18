@@ -292,7 +292,7 @@ Chưa đọc hết khi viết bản này: `ban-do-code.md` (chỉ tra theo từ 
 - Bị mời ra: mã đó không vào lại được. Lách bằng trình duyệt khác thì dùng khoá phòng.
 
 ### 14.4 Chống lạm dụng
-- Giới hạn theo IP chỉ đếm lần nhập SAI PIN (30 lần trong 10 phút), không đếm người vào đúng: cả trăm người chung một Wi-Fi vẫn vào được. Người chơi đã vào giới hạn theo mã người chơi.
+- Giới hạn chỉ đếm lần nhập SAI PIN (PIN không có phòng nào), không đếm người vào đúng và không đếm "cần đăng nhập" của phòng nội bộ: chưa đăng nhập 150 lần trong 10 phút mỗi IP (300 người chung Wi-Fi gõ nhầm vài lần vẫn vào được); đã đăng nhập 30 lần trong 10 phút mỗi tài khoản, không tính vào IP: cả trăm người chung một Wi-Fi vẫn vào được. Người chơi đã vào giới hạn theo mã người chơi.
 - Tối đa 300 người một phòng. Biệt danh 1–20 ký tự, không trùng trong phòng.
 - Ảnh và nhạc của game chỉ tải được khi đã vào phòng đó, link có hạn.
 
