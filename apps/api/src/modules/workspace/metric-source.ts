@@ -47,7 +47,7 @@ const COLUMNS: MColumn[] = [
   { key: "completed", name: "Ngày xong", kind: "datetime", typeLabel: "Ngày giờ" },
   { key: "overdue", name: "Quá hạn", kind: "boolean", typeLabel: "Có/không" },
   { key: "due_changes", name: "Số lần dời hạn", kind: "number", typeLabel: "Số" },
-  { key: "est_h", name: "Giờ ước lượng", kind: "number", typeLabel: "Số giờ" },
+  { key: "est_h", name: "Giờ dự kiến", kind: "number", typeLabel: "Số giờ" },
   { key: "start", name: "Giờ bắt đầu", kind: "datetime", typeLabel: "Ngày giờ" },
   { key: "end", name: "Giờ kết thúc", kind: "datetime", typeLabel: "Ngày giờ" },
   { key: "guest", name: "Khách họp", kind: "text", typeLabel: "Văn bản" },

@@ -200,7 +200,7 @@ Mỗi list có một phần **Tài liệu**: kho tập hợp **tự động** t�
 | Lặp                     | Quy tắc lặp (mục 3.7), tuỳ chọn                                                                                                                                                                                |
 | Cần duyệt               | `Cần duyệt` / `Không cần duyệt` / chưa đặt (theo cấp trên), mục 3.5                                                                                                                                            |
 | Người duyệt hiện tại    | Hệ thống ghi khi việc ở `Chờ duyệt`; lượt đầu theo người duyệt mặc định (mục 3.9)                                                                                                                              |
-| Giờ ước lượng           | Tuỳ chọn, theo bước 5 phút. Dùng cho Workload (mục 8)                                                                                                                                                          |
+| Giờ dự kiến           | Tuỳ chọn, theo bước 5 phút. Dùng cho Workload (mục 8)                                                                                                                                                          |
 | Mô tả, Kết quả          | Hai vùng soạn bằng editor (mục 3.2)                                                                                                                                                                            |
 | Đính kèm                | File tải lên hoặc link Google Drive (mục 3.10); tối đa 10 mục ở vùng Mô tả, 10 mục ở vùng Kết quả; tự vào Tài liệu của list (mục 2.5)                                                                          |
 | Loại                    | `Việc` hoặc `Họp` (mục 3.12) |
@@ -571,7 +571,7 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
 - **Ca làm** (Dương 09/12): ba ca **08:00–17:30**, **08:30–18:00**, **09:00–18:30**, mỗi ca đúng 8 giờ làm. **Nghỉ trưa 12:00–13:30 cho mọi ca**: khối bị khoá trên lịch, không đặt việc, không tính vào sức chứa. Mỗi người một ca, mặc định 08:30–18:00; Leader đặt cho nhân viên của mình, Manager đặt cho mọi người trong cây (Opus 09/12); danh sách ca là cấu hình hệ thống, Admin thêm, sửa, bỏ được. Hôm nay chỉ tính phần giờ chưa qua. Ngày làm việc mặc định thứ Hai–thứ Sáu; Admin đổi được.
 - **Việc được tính:** việc mở có người nhận và thời hạn, kể cả việc còn ở Inbox vì thiếu ưu tiên hay list. Việc không có thời hạn không xếp (đếm riêng "chưa xử lý").
 - **Giờ của một việc** (tầng trên thắng):
-  1. Số người dùng nhập: ô **Giờ ước lượng**, hoặc giờ ở cuối tên ("báo giá 1h30", "~45p").
+  1. Số người dùng nhập: ô **Giờ dự kiến**, hoặc giờ ở cuối tên ("báo giá 1h30", "~45p").
   2. **Trung vị giờ Focus** của các việc cùng hoặc gần tên (tên giống ≥ 60%) mà người đó đã làm.
   3. **Giờ mặc định theo loại** (Dương 09/12), Admin sửa bảng này trong Cài đặt hệ thống (thêm, sửa, xoá dòng, đổi thứ tự):
 
@@ -718,7 +718,7 @@ Mỗi list và các trang tổng chuyển được giữa các dạng xem sau, *
 | `25/11`, `25/11/2026`                                                                                                                                                         | Ngày cụ thể (`dd/mm`, năm mặc định hiện tại, nếu đã qua thì năm sau) |
 | `15h`, `15h30`, `3pm`                                                                                                                                                         | Giờ                                                                  |
 | `15h-17h`, `3pm-5pm`                                                                                                                                                          | Khoảng giờ: đặt thành **Lịch làm**                                   |
-| `30p`, `1h30`, `30m`                                                                                                                                                          | Giờ ước lượng                                                        |
+| `30p`, `1h30`, `30m`                                                                                                                                                          | Giờ dự kiến                                                        |
 | `hằng ngày`, `mỗi 2 tuần`, `mỗi t2`, `ngày 5 hằng tháng`, `thứ 2 đầu tiên của tháng`, `hằng năm`, `mỗi ngày làm việc` · `every day`, `every 2 weeks`, `every mon`, `weekdays` | Việc lặp (mục 3.7)                                                   |
 
 - **Ký hiệu trong khi gõ:**

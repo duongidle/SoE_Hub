@@ -100,7 +100,7 @@ describe("the columns of design 5.5", () => {
     const one = async (agg: string, field: string | undefined, filter: unknown): Promise<number> => (await run("mgrA", metric({ filter }, field ? { agg, field } : { agg }))).rows[0].value;
     const flt = (...p: [string, unknown][]) => all(...p);
     expect(await one("count", undefined, flt(["Quá hạn", true], ["Loại", "Việc"]))).toBeGreaterThanOrEqual(1);
-    expect(await one("sum", "Giờ ước lượng", flt(["Loại", "Việc"], ["Quá hạn", true]))).toBeGreaterThanOrEqual(1.5);
+    expect(await one("sum", "Giờ dự kiến", flt(["Loại", "Việc"], ["Quá hạn", true]))).toBeGreaterThanOrEqual(1.5);
     expect(await one("sum", "Giờ Focus", flt(["Loại", "Việc"], ["Quá hạn", true]))).toBeGreaterThanOrEqual(1);
     expect(await one("sum", "Giờ họp", flt(["Loại", "Họp"]))).toBeGreaterThanOrEqual(2.5);
     expect(await one("count", undefined, flt(["Loại", "Họp"], ["Khách họp", "Khách thử"]))).toBe(1);
