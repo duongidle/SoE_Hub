@@ -111,6 +111,9 @@ test("menu Lịch: thanh trái, lưới tuần, sự kiện theo màu lịch, th
   await page.keyboard.press("Escape");
   await page.getByRole("radio", { name: "Tháng", exact: true }).click();
   await expect(page.getByTestId(`cal-cell-${today}`)).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Tháng", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: "Tuần", exact: true })).toHaveAttribute("aria-checked", "false");
+  await page.waitForTimeout(250); // the segmented control fades its chosen pill: shoot when it is still
   await leadS.shot("lich-thang");
   // 375px
   await page.setViewportSize({ width: 375, height: 800 });
@@ -311,9 +314,11 @@ test("kéo 9:00-10:00 trên lưới, tab Việc, gõ Setup, Enter: việc có L�
   const page = leadS.page;
   const calls = await fakeCalendar(page, { items: [] });
   await page.route(/\/api\/v1\/workspace\/tasks\/[^/]+\/gcal$/, (r) => { calls.push({ method: r.request().method(), path: "/task-gcal", query: "", body: JSON.parse(r.request().postData() ?? "{}") }); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { linked: true } }) }); });
+  await page.route(/\/api\/v1\/workspace\/google\/calendars$/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { items: [{ id: "primary", summary: "Lịch của tôi", primary: true }] } }) }));
+  await page.route(/\/api\/v1\/workspace\/tasks\/[^/]+\/gcal$/, (r) => r.request().method() === "GET" ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { linked: true, visibility: "private", calendar_id: "primary", last_error: null, last_sync_at: null, can_write: true, blocked: null } }) }) : r.fallback());
   await page.goto("/lich");
   await page.getByRole("radio", { name: "Tuần", exact: true }).click();
-  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56; });
+  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56 - 12; });
   const box = (await page.getByTestId(`cal-day-${today}`).boundingBox())!;
   const y = (m: number) => box.y + (m / 60) * 56;
   const x = box.x + box.width / 2;
@@ -342,6 +347,13 @@ test("kéo 9:00-10:00 trên lưới, tab Việc, gõ Setup, Enter: việc có L�
   expect(calls.find((c) => c.path === "/task-gcal")?.body).toEqual({ visibility: "private" });
   expect(calls.filter((c) => c.path === "/prefs/quick").at(-1)?.body).toEqual({ tab: "task", gcal: true });
   await leadS.shot("lich-viec-tren-luoi");
+  // A click on the task opens its pane here (no page change); closing it gives the calendar back.
+  await page.getByTestId("cal-task").filter({ hasText: "Setup" }).click();
+  await expect(page.getByTestId("task-head")).toBeVisible();
+  await expect(page).toHaveURL(/\/lich$/);
+  await leadS.shot("lich-ngan-viec");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("task-head")).toHaveCount(0);
   // The next time the box opens on the tab of the last time; Esc drops the temporary block.
   await page.getByTestId("calendar-create").click();
   await expect(page.getByTestId("quick-tab-task")).toHaveAttribute("aria-checked", "true");

@@ -1,7 +1,5 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
-import { useNavigate } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
-import { idToPath } from "@soe/shared";
 import { Plus, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button, ErrorText } from "@/components/ui/form";
@@ -13,6 +11,7 @@ import { useTaskPages } from "../workhub/api";
 import { durationOf } from "../workhub/list-views/drag-rules";
 import { onDay, dueOnly, parseDropId } from "../workhub/list-views/calendar-model";
 import { useTaskMoves } from "../workhub/list-views/moves";
+import { TaskPanel } from "../workhub/task-panel";
 import { isOpenStatus, vnDateOf, vnTime } from "../workhub/model";
 import type { Task } from "../workhub/types";
 import { inLunch } from "../workhub/workload/workload-model";
@@ -54,7 +53,6 @@ export function CalendarPage() {
   const { today, mode, anchor, days, range, toDay, setAnchor } = nav;
   const me = useMe().data;
   const uid = me?.user.id ?? "";
-  const go = useNavigate();
   const qc = useQueryClient();
   const google = useGoogle();
   const list = useCalendarList(range.from, range.to);
@@ -83,6 +81,7 @@ export function CalendarPage() {
 
   const [who, setWho] = useState<PersonEntry | null>(null);
   const [draft, setDraft] = useState<{ d: Draft; n: number } | null>(null);
+  const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
   const [taskGrow, setTaskGrow] = useState<{ id: string; end: number } | null>(null);
   const panels = useEventPanels({ calendars, ownerEmail: google.data?.email ?? null });
@@ -101,7 +100,7 @@ export function CalendarPage() {
     createAt(day, s, e);
   };
   const toggle = (id: string) => select.mutate(calendars.filter((c) => (c.id === id ? !c.selected : c.selected)).map((c) => c.id), { onError: failed });
-  const openTask = (id: string) => void go({ href: `/workhub?viec=${idToPath(id)}` });
+  const openTask = (id: string) => setOpenTaskId(id);
 
   const pos = (b: { start: number; end: number; col: number; cols: number }, key: string) => ({ top: (b.start / 60) * HOUR_PX, height: Math.max(20, (((grow?.key === key ? grow.end : b.end) - b.start) / 60) * HOUR_PX - 2), left: `calc(${(b.col / b.cols) * 100}% + 2px)`, width: `calc(${100 / b.cols}% - 4px)` });
   const dragEnd = (e: DragEndEvent) => {
@@ -246,6 +245,7 @@ export function CalendarPage() {
       {panels.node}
       {moves.dialog}
       {taskMoves.dialog}
+      {openTaskId && uid && <TaskPanel key={openTaskId} id={openTaskId} me={uid} onClose={() => setOpenTaskId(null)} onOpenTask={setOpenTaskId} />}
       {who && <PersonCard entry={who} onClose={() => setWho(null)} />}
     </div>
   );

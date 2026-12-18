@@ -116,7 +116,7 @@ export function DayStripBox({ day, children }: { day: string; children?: React.R
 export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCreate, onDayHead }: { days: string[]; today: string; nowMin: number; lunch?: Range; mode: CalMode; column: (day: string) => React.ReactNode; strip: (day: string) => React.ReactNode; onCreate?: (day: string, start: number, end: number) => void; /** A click on the head of a day opens that day (Ngày), like Google. */ onDayHead?: (day: string) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
   // Open an hour before now (when today is in view), else at 8:00.
-  useEffect(() => { if (scroller.current) scroller.current.scrollTop = ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX; }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = Math.max(0, ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX - 12); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="flex">
