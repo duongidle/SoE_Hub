@@ -194,7 +194,7 @@ test("cài đặt cá nhân: thẻ Google ẩn khi server chưa cấu hình; n�
 
 test("cài đặt cá nhân: công tắc Đồng bộ Workhub vào Google Calendar, chọn lịch và hiển thị, tắt hỏi giữ hay gỡ (10V)", async () => {
   const page = leadS.page;
-  const state = { g: { ...ON, tasks_auto: false, tasks_auto_calendar_id: null, tasks_auto_visibility: "private" as const } as G };
+  const state = { g: { ...ON, tasks_auto: false, tasks_auto_calendar_id: null, tasks_auto_visibility: "private" as const, calendar_write: true } as G };
   const calls = await fakeGoogle(page, state);
   const patches = () => calls.filter((c) => c.path === "/google" && c.method === "PATCH").map((c) => c.body);
   await page.goto("/tai-khoan");
@@ -202,14 +202,32 @@ test("cài đặt cá nhân: công tắc Đồng bộ Workhub vào Google Calend
   await expect(sw).not.toBeChecked();
   await expect(page.getByTestId("google-auto-pick")).toHaveCount(0);
   await sw.click();
-  await expect.poll(patches).toEqual([{ tasks_auto: true }]);
+  // The box asks where to write first; closing it changes nothing and the switch stays off.
+  await expect(page.getByTestId("google-auto-on")).toBeVisible();
+  await page.waitForTimeout(500);
+  await leadS.shot("google-auto-ask");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("google-auto-on")).toHaveCount(0);
+  await expect(sw).not.toBeChecked();
+  expect(patches()).toHaveLength(0);
+  await sw.click();
+  const ask = page.getByTestId("google-auto-on");
+  await ask.getByTestId("google-auto-visibility").click();
+  await page.getByRole("option", { name: "Mặc định" }).click();
+  await ask.getByTestId("google-auto-calendar").click();
+  await page.getByRole("option", { name: "Lịch cả nhóm" }).click();
+  expect(patches()).toHaveLength(0);
+  await ask.getByTestId("google-auto-enable").click();
+  await expect.poll(patches).toEqual([{ tasks_auto: true, tasks_auto_calendar_id: "team", tasks_auto_visibility: "default" }]);
+  await expect(page.getByTestId("google-auto-on")).toHaveCount(0);
   await expect(page.getByTestId("google-auto-pick")).toBeVisible();
+  await expect(sw).toBeChecked();
+  await page.getByTestId("google-auto-visibility").click();
+  await page.getByRole("option", { name: "Riêng tư" }).click();
+  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto_visibility: "private" });
   await page.getByTestId("google-auto-visibility").click();
   await page.getByRole("option", { name: "Mặc định" }).click();
   await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto_visibility: "default" });
-  await page.getByTestId("google-auto-calendar").click();
-  await page.getByRole("option", { name: "Lịch cả nhóm" }).click();
-  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto_calendar_id: "team" });
   await leadS.shot("google-auto-on");
   // off: asked, and a close without choosing changes nothing
   await sw.click();
@@ -223,7 +241,8 @@ test("cài đặt cá nhân: công tắc Đồng bộ Workhub vào Google Calend
   await page.getByTestId("google-auto-keep").click();
   await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto: false, auto_off: "keep" });
   await sw.click();
-  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto: true });
+  await page.getByTestId("google-auto-enable").click();
+  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto: true, tasks_auto_calendar_id: "team", tasks_auto_visibility: "default" });
   await sw.click();
   await page.getByTestId("google-auto-remove").click();
   await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto: false, auto_off: "remove" });

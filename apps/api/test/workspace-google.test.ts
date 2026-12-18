@@ -774,6 +774,21 @@ describe("10V: đồng bộ Workhub vào Google Calendar", () => {
     await userA1("workspace.google.update", { tasks_auto: false });
   });
 
+  it("turning it on with another calendar and display saves them first: every first event goes to that calendar", async () => {
+    const m = await mk("Vào lịch nhóm", { plan_start: at(monday, "02:10"), plan_end: at(monday, "02:20") });
+    const before = new Set(state.events.map((e) => e.id));
+    const st = await userA1("workspace.google.update", { tasks_auto: true, tasks_auto_calendar_id: "team", tasks_auto_visibility: "default" });
+    expect(st).toMatchObject({ tasks_auto: true, tasks_auto_calendar_id: "team", tasks_auto_visibility: "default" });
+    await drain();
+    expect(evOf(m.id)).toMatchObject({ cal: "team", visibility: "default" });
+    const made = state.events.filter((e) => !before.has(e.id)) as Fev[];
+    expect(made.length).toBeGreaterThan(0);
+    expect(made.every((e) => e.cal === "team" && e.visibility === "default")).toBe(true);
+    expect((await tie(m.id))!.calendar_id).toBe("team");
+    await userA1("workspace.google.update", { tasks_auto: false, auto_off: "remove" });
+    await drain();
+  });
+
   it("a revoked link writes nothing and leaves no event retrying; disconnecting turns the switch off", async () => {
     await userA1("workspace.google.update", { tasks_auto: true });
     await drain();
