@@ -179,7 +179,7 @@ def("trigger.task.decided", "trigger", {
   outputSchema: () => [...taskFields(), f("decision", "Quyết định", "text"), f("decided_by", "Người quyết định", "person")],
 });
 def("trigger.date_offset", "trigger", {
-  label: "Tới mốc theo cột ngày",
+  label: "Trước hoặc sau ngày đã chọn",
   description: "Chạy trước hoặc sau ngày ghi ở một cột của dòng.",
   config: z.object({
     table_id: Id,
@@ -192,7 +192,7 @@ def("trigger.date_offset", "trigger", {
     more: z.array(z.object({ direction: z.enum(["before", "after"]), amount: z.number().int().min(0).max(3650), unit: z.enum(["minute", "hour", "day"]).default("day") })).max(4).default([]),
     condition: RowCondition,
   }),
-  outputSchema: (c) => [...rowFields(c), f("due_at", "Thời điểm", "datetime"), f("date_vn", "Ngày của cột", "text"), f("offset_index", "Thứ tự mốc", "number"), f("deal_id", "Deal", "text"), f("deal_name", "Tên công ty của deal", "text")],
+  outputSchema: (c) => [...rowFields(c), f("due_at", "Thời điểm", "datetime"), f("date_vn", "Ngày của cột", "text"), f("offset_index", "Lần nhắc thứ (từ 0)", "number"), f("deal_id", "Deal", "text"), f("deal_name", "Tên công ty của deal", "text")],
 });
 def("trigger.schedule", "trigger", {
   label: "Lịch định kỳ",

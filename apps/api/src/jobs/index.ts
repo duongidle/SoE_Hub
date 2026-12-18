@@ -256,7 +256,7 @@ export const jobs: JobDef[] = [
     name: "workspace-workload-warn",
     cron: "10 8 * * *",
     tz: BUSINESS_TIMEZONE,
-    description: "08:10 mỗi ngày báo cho người có ngày sắp quá tải trong 7 ngày tới (cùng số của Workload); mỗi người một thông báo mỗi ngày.",
+    description: "08:10 mỗi ngày báo cho người có ngày vượt giờ làm (việc + họp quá 8h) trong 7 ngày tới (cùng số của Workload); mỗi người một thông báo mỗi ngày.",
     async run({ db, logger }) {
       const n = await runWorkloadWarnings(db);
       if (n > 0) logger.info({ job: "workspace-workload-warn", sent: n }, "workload warnings sent");
@@ -284,7 +284,7 @@ export const jobs: JobDef[] = [
   {
     name: "automation-schedule",
     cron: "* * * * *",
-    description: "Mỗi phút xếp lượt chạy cho các automation có trigger Lịch định kỳ tới giờ (giờ Việt Nam; chạy bù 10 phút) và trigger Tới mốc theo cột ngày (chạy bù 24 giờ, không trùng).",
+    description: "Mỗi phút xếp lượt chạy cho các automation có trigger Lịch định kỳ tới giờ (giờ Việt Nam; chạy bù 10 phút) và trigger Trước hoặc sau ngày đã chọn (chạy bù 24 giờ, không trùng).",
     async run({ db, logger }) {
       const n = (await runScheduleTick(db)) + (await runDateOffsetTick(db));
       if (n > 0) logger.info({ job: "automation-schedule", queued: n }, "scheduled automation runs queued");

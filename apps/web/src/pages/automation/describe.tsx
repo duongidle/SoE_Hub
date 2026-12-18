@@ -217,7 +217,7 @@ export function templateSegs(text: unknown, flow: Flow, lk: Lookups, bracket = f
     if (r.start > at) out.push(v(show(text.slice(at, r.start))));
     const l = varLabel(flow, lk, r.nodeId, r.path);
     // Brief: a variable is just the name of its field ("Giá trị"), not "Step › Field"; a field the app has no name for (a key the sender chose, such as `gia_tri`) keeps its step: "Có deal mới › gia_tri".
-    // Card: also without a note in brackets ("Mốc thứ mấy (từ 0)" -> "Mốc thứ mấy"); "(cũ)" and "(mới)" say which value, so they stay.
+    // Card: also without a note in brackets ("Lần nhắc thứ (từ 0)" -> "Lần nhắc thứ"); "(cũ)" and "(mới)" say which value, so they stay.
     out.push(brief && !l.bad && l.free ? v(l.s) : brief && !l.bad ? v(card ? l.field.replace(/\s*\((?!cũ\)|mới\))[^)]*\)\s*$/, "") : l.field) : { k: "chip", s: l.s, bad: l.bad });
     at = r.end;
   }
@@ -302,7 +302,7 @@ export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
     case "trigger.task.created": if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
     case "trigger.task.status_changed": if (filled(c.to_status)) row("Chuyển sang", [v(String(word("to_status", c.to_status)))]); if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
     case "trigger.task.decided": row("Kết quả", [v(c.decision === "approved" ? "Được duyệt" : c.decision === "returned" ? "Bị trả lại" : "Duyệt hoặc trả lại")]); break;
-    case "trigger.date_offset": table("Bảng", c.table_id); sentence("Mốc"); break;
+    case "trigger.date_offset": table("Bảng", c.table_id); sentence("Nhắc"); break;
     case "trigger.schedule": sentence("Chạy"); break;
     case "trigger.manual": if (filled(c.table_id)) table("Bảng", c.table_id); break;
     case "trigger.webhook":
@@ -419,8 +419,8 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
       const colText = col === "…" ? col : col.charAt(0).toLowerCase() + col.slice(1);
       const span = `${n} ${UNIT[String(c.unit ?? "day")] ?? ""}`.trim();
       const head: Seg[] = n === 0 ? [t("Đúng "), t(colText)] : c.direction === "after" ? [t("Khi đã qua "), v(span), t(" kể từ "), t(colText)] : [t("Khi còn "), v(span), t(" tới "), t(colText)];
-      if (brief) return Array.isArray(c.more) && c.more.length ? [...head, t(` (${c.more.length + 1} mốc)`)] : head;
-      const more = Array.isArray(c.more) && c.more.length ? [t(` và ${c.more.length} mốc nữa`)] : [];
+      if (brief) return Array.isArray(c.more) && c.more.length ? [...head, t(` (${c.more.length + 1} lần nhắc)`)] : head;
+      const more = Array.isArray(c.more) && c.more.length ? [t(` và ${c.more.length} lần nhắc nữa`)] : [];
       return [...head, ...(c.at_time ? [t(", lúc "), v(String(c.at_time))] : []), ...more];
     }
     case "trigger.schedule": {

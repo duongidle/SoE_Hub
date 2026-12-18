@@ -25,7 +25,7 @@ type Obj = Record<string, unknown>;
 const LABELS: Record<string, string> = {
   table_id: "Bảng", row_table_id: "Gắn vào", condition: "Điều kiện", only_when_becomes_match: "Chỉ khi dòng vừa khớp", columns: "Chỉ khi các cột này đổi",
   to: "Chuyển sang", from: "Từ trạng thái", form_id: "Form", list_id: "List", to_status: "Trạng thái mới", decision: "Quyết định", column: "Cột ngày", direction: "Thời điểm", amount: "Số lượng",
-  unit: "Đơn vị", at_time: "Giờ", more: "Mốc nhắc thêm", frequency: "Tần suất", minute: "Phút", time: "Giờ", weekday: "Thứ", day_of_month: "Ngày trong tháng",
+  unit: "Đơn vị", at_time: "Giờ", more: "Lần nhắc thêm", frequency: "Tần suất", minute: "Phút", time: "Giờ", weekday: "Thứ", day_of_month: "Ngày trong tháng",
   sample: "JSON mẫu", sync: "Trả lời sau khi chạy xong", idempotency_field: "Trường định danh", match: "Kiểu khớp", rules: "Quy tắc", left: "Giá trị", op: "So sánh", right: "Với",
   formula: "Công thức", source: "Lặp theo", list: "Danh sách", count: "Số lần", mode: "Kiểu", until: "Thời điểm chạy tiếp", variables: "Biến", name: "Tên", value: "Giá trị", status: "Trạng thái",
   message: "Ghi chú", filter: "Điều kiện lọc", limit: "Tối đa", values: "Giá trị các cột", row_id: "Dòng", key_column: "Cột khoá", external_id: "Mã deal ngoài", participants: "Người tham gia",

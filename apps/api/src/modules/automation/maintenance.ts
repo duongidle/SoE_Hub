@@ -114,7 +114,7 @@ export interface DateOffsetConfig {
 }
 
 /**
- * The trigger "Tới mốc theo cột ngày" (design module13 5). The source of the shared due-date engine for automations: every minute, the rows of the table whose date column,
+ * The trigger "Trước hoặc sau ngày đã chọn" (design module13 5). The source of the shared due-date engine for automations: every minute, the rows of the table whose date column,
  * moved by the offset, fell in the last 24 hours (never before the automation was last published or switched on) get a run. The key `offset:<row>:<moment>` is unique per
  * automation, so a tick, a retried job or the catch-up never makes the same moment twice (the engine's "no double send"); a date edited later is a new moment. Returns the runs made.
  */

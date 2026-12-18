@@ -39,7 +39,7 @@ export function eventSentence(t: Partial<RunTrigger> | null, subject: string | n
       const { hm, dm } = vnParts(createdAt);
       return { text: `Webhook lúc ${hm} ngày ${dm}`, subject: null };
     }
-    case "date_offset": return s ? w("Đến mốc ngày của", "") : { text: "Đến mốc theo ngày", subject: null };
+    case "date_offset": return s ? w("Đến ngày đã chọn của", "") : { text: "Đến ngày đã chọn", subject: null };
     case "deal.status_changed": return s ? { text: `Deal ${s} đổi trạng thái`, subject: s } : { text: "Có deal đổi trạng thái", subject: null };
     case "deal.payment_confirmed": return s ? { text: `Tiền về của deal ${s}`, subject: s } : { text: "Có tiền về một đợt", subject: null };
     case "deal.participants_changed": return s ? { text: `Người tham gia deal ${s} đổi`, subject: s } : { text: "Người tham gia deal đổi", subject: null };

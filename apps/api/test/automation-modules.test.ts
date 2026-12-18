@@ -8,7 +8,7 @@ import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/** 13B-2: the triggers of Form, Workhub and "Tới mốc theo cột ngày" (design module13 5). Invented data only. */
+/** 13B-2: the triggers of Form, Workhub and "Trước hoặc sau ngày đã chọn" (design module13 5). Invented data only. */
 let t: TestApp;
 let org: Org;
 type Who = ReturnType<typeof as>;

@@ -79,7 +79,7 @@ export function NodeIcon({ type, group, size }: { type: string; group?: string; 
 /** What makes an automation start, in one or two words, with its own soft colour (a tone of the step groups): one place for the list and anything else that names the way an automation starts. */
 export const TRIGGER_KIND: Record<string, { label: string; tone: string }> = {
   "trigger.schedule": { label: "Định kỳ", tone: "data" },
-  "trigger.date_offset": { label: "Mốc theo ngày", tone: "data" },
+  "trigger.date_offset": { label: "Trước hoặc sau ngày đã chọn", tone: "data" },
   "trigger.manual": { label: "Thủ công", tone: "logic" },
   "trigger.row.created": { label: "Dòng mới", tone: "notify" },
   "trigger.row.updated": { label: "Dòng thay đổi", tone: "deal" },

@@ -84,15 +84,15 @@ export function MoreMoments({ value, onChange, readOnly }: { value: unknown; onC
     <div className="flex flex-col gap-2" data-testid="list-more">
       {items.map((it, i) => (
         <div key={i} className="flex items-center gap-2" data-testid="more-row">
-          <NumberBox value={it.amount} min={0} max={3650} label={`Số lượng mốc ${i + 1}`} disabled={readOnly} onChange={(x) => set(i, "amount", x)} />
-          <EnumBox value={str(it.unit)} options={unitOptions()} label={`Đơn vị mốc ${i + 1}`} disabled={readOnly} onChange={(x) => set(i, "unit", x)} />
-          <EnumBox value={str(it.direction)} options={directionOptions()} label={`Thời điểm mốc ${i + 1}`} disabled={readOnly} onChange={(x) => set(i, "direction", x)} />
-          {!readOnly && <button type="button" aria-label={`Xoá mốc ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))} className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-primary"><Trash2 size={15} aria-hidden /></button>}
+          <NumberBox value={it.amount} min={0} max={3650} label={`Số lượng lần nhắc ${i + 1}`} disabled={readOnly} onChange={(x) => set(i, "amount", x)} />
+          <EnumBox value={str(it.unit)} options={unitOptions()} label={`Đơn vị lần nhắc ${i + 1}`} disabled={readOnly} onChange={(x) => set(i, "unit", x)} />
+          <EnumBox value={str(it.direction)} options={directionOptions()} label={`Thời điểm lần nhắc ${i + 1}`} disabled={readOnly} onChange={(x) => set(i, "direction", x)} />
+          {!readOnly && <button type="button" aria-label={`Xoá lần nhắc ${i + 1}`} onClick={() => onChange(items.filter((_, j) => j !== i))} className="ml-auto inline-flex size-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-primary"><Trash2 size={15} aria-hidden /></button>}
         </div>
       ))}
       {!readOnly && (items.length < MAX_MORE ? (
-        <button type="button" data-testid="add-more" onClick={() => onChange([...items, { direction: "before", amount: 1, unit: "day" }])} className="inline-flex items-center gap-1 self-start text-xs font-medium text-primary hover:underline"><Plus size={13} aria-hidden /> Thêm mốc</button>
-      ) : <span className="text-xs text-muted-foreground">Tối đa {MAX_MORE} mốc</span>)}
+        <button type="button" data-testid="add-more" onClick={() => onChange([...items, { direction: "before", amount: 1, unit: "day" }])} className="inline-flex items-center gap-1 self-start text-xs font-medium text-primary hover:underline"><Plus size={13} aria-hidden /> Thêm lần nhắc</button>
+      ) : <span className="text-xs text-muted-foreground">Tối đa {MAX_MORE} lần nhắc</span>)}
     </div>
   );
 }

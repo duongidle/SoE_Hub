@@ -43,13 +43,13 @@ export const AUTOMATION_TEMPLATES: AutomationTemplate[] = [
   },
   {
     key: "date_reminder",
-    name: "Tới mốc theo cột ngày: nhắc tôi",
+    name: "Nhắc tôi trước hoặc sau ngày đã chọn",
     description: "Trước ngày ở một cột của dòng 1 ngày, tôi nhận lời nhắc (08:00).",
     to_fill: ["Bảng", "Cột ngày"],
     build: (userId) => ({
       nodes: [
-        node("t1", "trigger.date_offset", { table_id: "", column: "", direction: "before", amount: 1, unit: "day", at_time: "08:00", more: [] }, "Tới mốc"),
-        node("n1", "notify.send", { recipients: [{ kind: "user", user_id: userId }], title: "Sắp tới hạn", body: "Một dòng sắp tới mốc ngày {t1.due_at}." }),
+        node("t1", "trigger.date_offset", { table_id: "", column: "", direction: "before", amount: 1, unit: "day", at_time: "08:00", more: [] }, "Trước hoặc sau ngày đã chọn"),
+        node("n1", "notify.send", { recipients: [{ kind: "user", user_id: userId }], title: "Sắp tới hạn", body: "Một dòng sắp tới ngày {t1.due_at}." }),
       ],
       edges: [edge("t1", "n1")],
     }) as Flow,

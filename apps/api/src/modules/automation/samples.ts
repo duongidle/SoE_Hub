@@ -46,10 +46,11 @@ function recipientsOf(who: Who[], managerId: string, rowVar: string) {
 }
 
 /** The flow of a reminder: trigger on the date column with every milestone of the rule, then one message per milestone (a chain of conditions on `offset_index`). */
-function reminderFlow(o: { tableId: string; column: string; condition: unknown; milestones: Milestone[]; managerId: string; dealVar: string; what: string; verb: string; link: string; noun: string; action?: { object_type: "deal_payment"; object_id: string } }): Flow {
+const cap = (s: string): string => s.charAt(0).toUpperCase() + s.slice(1);
+function reminderFlow(o: { tableId: string; column: string; condition: unknown; milestones: Milestone[]; managerId: string; dealVar: string; what: string; verb: string; link: string; noun: string; triggerName: string; action?: { object_type: "deal_payment"; object_id: string } }): Flow {
   const ms = o.milestones;
   const [first, ...rest] = ms;
-  const nodes: Node[] = [node("t1", "trigger.date_offset", { table_id: o.tableId, column: o.column, ...offsetOf(first!), at_time: SEND_AT, more: rest.map(offsetOf), condition: o.condition }, "Tới mốc")];
+  const nodes: Node[] = [node("t1", "trigger.date_offset", { table_id: o.tableId, column: o.column, ...offsetOf(first!), at_time: SEND_AT, more: rest.map(offsetOf), condition: o.condition }, o.triggerName)];
   const edges: Flow["edges"] = [];
   const message = (m: Milestone, i: number): Node =>
     node(`n${i}`, "notify.send", {
@@ -66,7 +67,7 @@ function reminderFlow(o: { tableId: string; column: string; condition: unknown; 
   ms.forEach((m, i) => {
     const last = i === ms.length - 1;
     if (!last) {
-      const c = node(`c${i}`, "logic.condition", { condition: { mode: "rules", match: "all", rules: [{ left: "{t1.offset_index}", op: "eq", right: String(i) }] } }, `Mốc ${i + 1}?`);
+      const c = node(`c${i}`, "logic.condition", { condition: { mode: "rules", match: "all", rules: [{ left: "{t1.offset_index}", op: "eq", right: String(i) }] } }, `${m.kind === "on" ? "Đúng ngày" : cap(whenText(m))}?`);
       nodes.push(c, message(m, i));
       edges.push(edge(prev.id, c.id, prev.handle), edge(c.id, `n${i}`, "true"));
       prev = { id: c.id, handle: "false" };
@@ -90,7 +91,7 @@ const SAMPLES: Sample[] = [
   {
     key: "expected_close",
     name: "Nhắc ngày dự kiến chốt",
-    description: "Thay quy tắc nhắc ngày dự kiến chốt của Quản lý Deal: cùng mốc và người nhận đang cài. Sửa mốc, người nhận, chữ ở đây.",
+    description: "Thay quy tắc nhắc ngày dự kiến chốt của Quản lý Deal: cùng lần nhắc và người nhận đang cài. Sửa lần nhắc, người nhận, chữ ở đây.",
     on: true,
     build: (t, rules, open) => {
       const rule = rules.find((r) => r.key === "deal_expected_close") ?? DEFAULT_RULES[0]!;
@@ -98,7 +99,7 @@ const SAMPLES: Sample[] = [
       const status = t.deals.key("trang_thai");
       if (!date || rule.milestones.length === 0) return null;
       return reminderFlow({
-        tableId: t.deals.tableId, column: date, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Deal", noun: "deal", verb: "dự kiến chốt",
+        tableId: t.deals.tableId, column: date, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Deal", noun: "deal", triggerName: "Theo ngày dự kiến chốt", verb: "dự kiến chốt",
         link: `/quan-ly-deal/${idToPath(t.deals.tableId)}`,
         condition: status && open.length ? { mode: "rules", match: "all", rules: [{ left: `{t1.row.${status}}`, op: "in", right: open.join(",") }] } : undefined,
       });
@@ -107,7 +108,7 @@ const SAMPLES: Sample[] = [
   {
     key: "payment_due",
     name: "Nhắc đợt thanh toán",
-    description: "Thay quy tắc nhắc đợt thanh toán của Quản lý Deal: cùng mốc và người nhận đang cài. Chỉ nhắc đợt chưa có ngày tiền về.",
+    description: "Thay quy tắc nhắc đợt thanh toán của Quản lý Deal: cùng lần nhắc và người nhận đang cài. Chỉ nhắc đợt chưa có ngày tiền về.",
     on: true,
     build: (t, rules) => {
       const rule = rules.find((r) => r.key === "payment_due") ?? DEFAULT_RULES[1]!;
@@ -115,7 +116,7 @@ const SAMPLES: Sample[] = [
       const paid = t.pay?.key("ngay_tien_ve");
       if (!t.pay || !due || rule.milestones.length === 0) return null;
       return reminderFlow({
-        tableId: t.pay.tableId, column: due, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Đợt thanh toán của deal", noun: "đợt thanh toán", verb: "đến hạn", action: { object_type: "deal_payment", object_id: "{t1.row_id}" },
+        tableId: t.pay.tableId, column: due, managerId: t.managerId, milestones: rule.milestones, dealVar: "{t1.deal_id}", what: "Đợt thanh toán của deal", noun: "đợt thanh toán", triggerName: "Theo ngày đến hạn thanh toán", verb: "đến hạn", action: { object_type: "deal_payment", object_id: "{t1.row_id}" },
         link: `/quan-ly-deal/${idToPath(t.deals.tableId)}`,
         condition: paid ? { mode: "rules", match: "all", rules: [{ left: `{t1.row.${paid}}`, op: "empty" }] } : undefined,
       });
