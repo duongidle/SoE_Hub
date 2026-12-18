@@ -1,0 +1,26 @@
+meta {
+  name: calendar.people.events
+  type: http
+  seq: 208
+}
+
+get {
+  url: {{baseUrl}}/api/v1/calendar/people/events
+  body: none
+  auth: none
+}
+
+params:query {
+  emails: a@example.com,b@example.com
+  from: 2026-12-14
+  to: 2026-12-20
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+Lịch của người khác: sự kiện (`details`), chỉ khối bận (`busy`) hoặc không xem được (`none`). Đọc thẳng từ Google, không lưu.
+  Quyền: `workspace:task:read`. Menu AI: Lịch.
+}

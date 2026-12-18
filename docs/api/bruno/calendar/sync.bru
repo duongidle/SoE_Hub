@@ -1,0 +1,24 @@
+meta {
+  name: calendar.sync
+  type: http
+  seq: 206
+}
+
+post {
+  url: {{baseUrl}}/api/v1/calendar/sync
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+body:json {
+{}
+}
+
+docs {
+Làm mới lịch Google của tôi ngay (nút Làm mới).
+  Quyền: `workspace:task:read`. Không mở cho AI.
+}

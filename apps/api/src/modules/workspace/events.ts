@@ -212,6 +212,13 @@ export const workspaceEvents: EventDef[] = [
     audience: (p: { user_id: string }) => ({ users: [p.user_id] }),
     coalesce: true,
   },
+  {
+    name: "ws.calendar.sync_requested",
+    version: 1,
+    description: "Một người mở màn Lịch mà lần đồng bộ lịch Google của họ đã cũ hơn khoảng 1 phút: worker đọc lại lịch của người đó ở nền (10U). Không có người nhận tín hiệu; khi đồng bộ thấy khác thì worker phát ws.calendar.changed.",
+    schema: z.object({ user_id: Id }),
+    coalesce: true,
+  },
 ];
 
 const defOf = (name: string): EventDef => workspaceEvents.find((e) => e.name === name)!;
@@ -295,6 +302,11 @@ export async function emitList(
 /** The calendar of this person changed (10U): every screen of theirs that shows it reloads. `coalesce`: a burst of writes sends one signal. */
 export async function emitCalendarChanged(ctx: EmitCtx, userId: string): Promise<void> {
   await write(ctx, "ws.calendar.changed", "ws_calendar", userId, { user_id: userId });
+}
+
+/** Asks the worker to read this person's Google calendars again, off the request (the screen does not wait). Several asks while one waits make one. */
+export async function emitCalendarSyncRequested(ctx: EmitCtx, userId: string): Promise<void> {
+  await write(ctx, "ws.calendar.sync_requested", "ws_calendar", userId, { user_id: userId });
 }
 
 export async function emitFolder(ctx: EmitCtx, f: { scope: "shared" | "personal"; treeId: string | null; ownerId: string | null; id: string | null }, change: string): Promise<void> {

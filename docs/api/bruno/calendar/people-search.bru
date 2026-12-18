@@ -1,0 +1,25 @@
+meta {
+  name: calendar.people.search
+  type: http
+  seq: 207
+}
+
+get {
+  url: {{baseUrl}}/api/v1/calendar/people
+  body: none
+  auth: none
+}
+
+params:query {
+  q: nguyen
+  ~limit: 10
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+Tìm người theo tên hoặc email trong danh bạ Google của công ty; không được thì tìm trong tài khoản SoE (`source`).
+  Quyền: `workspace:task:read`. Menu AI: Lịch.
+}

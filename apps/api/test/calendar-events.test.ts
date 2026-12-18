@@ -101,6 +101,9 @@ const fake: GoogleApi = {
   listInstances: async (_t, cal, masterId, before) =>
     [...store.values()].filter((r) => r.cal === cal && r.d.recurringEventId === masterId && (!before || msOf(r.d.originalStart ?? r.d.start) < before.getTime()))
       .map((r) => ({ id: r.d.id, start: r.d.start, originalStart: r.d.originalStart ?? r.d.start })).sort((x, y) => msOf(x.originalStart) - msOf(y.originalStart)),
+  searchDirectory: async () => [],
+  listPeerEvents: async () => null,
+  freeBusy: async () => [],
 };
 function structuredCloneOf<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;

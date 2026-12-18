@@ -21,7 +21,13 @@ export const SCOPES = {
   driveMeta: "https://www.googleapis.com/auth/drive.metadata.readonly",
 } as const;
 
-export interface GoogleCalendar { id: string; summary: string; primary: boolean }
+export interface GoogleCalendar { id: string; summary: string; primary: boolean; /** The colour of the calendar in Google (hex), when Google gives it. */ color?: string | null }
+/** A person of the company directory (People API `searchDirectoryPeople`). */
+export interface DirectoryPerson { email: string; name: string | null; photo: string | null }
+/** An event of ANOTHER person's calendar as far as Google lets the caller see it (a private event comes without a title). */
+export interface PeerEvent { id: string; status: string; summary: string | null; start: string; end: string; allDay: boolean; busy: boolean; visibility: string | null }
+/** The answer of `freebusy.query` for one calendar: `ok` false when Google could not read it (not found, no right). */
+export interface FreeBusyResult { email: string; ok: boolean; busy: { start: string; end: string }[] }
 export interface GoogleEvent {
   id: string; status: string; summary: string | null; start: string; end: string; allDay: boolean; busy: boolean;
   etag?: string | null;
@@ -109,6 +115,13 @@ export interface GoogleApi {
   respondEvent(accessToken: string, calendarId: string, eventId: string, response: Exclude<ResponseStatus, "needsAction">, sendUpdates: SendUpdates): Promise<EventDetail | null>;
   /** The instances of a series (not cancelled), from the first up to `before` (exclusive, by original start) when given. */
   listInstances(accessToken: string, calendarId: string, masterId: string, before?: Date): Promise<SeriesInstance[]>;
+  // ---- reading other people (10U-A2): all reads, never stored ------------------------------------------------------------------------------------
+  /** People of the company directory whose name or email starts with `query`. Google refusing (no right, directory sharing off) throws `AppError` with reason `google_directory_unavailable`. */
+  searchDirectory(accessToken: string, query: string, limit: number): Promise<DirectoryPerson[]>;
+  /** The events of another person's calendar for a range (single events). `null` when Google refuses (403, 404): the caller then asks for free/busy. */
+  listPeerEvents(accessToken: string, calendarId: string, timeMin: Date, timeMax: Date): Promise<PeerEvent[] | null>;
+  /** Free/busy blocks of up to 50 calendars in one call. */
+  freeBusy(accessToken: string, emails: string[], timeMin: Date, timeMax: Date): Promise<FreeBusyResult[]>;
 }
 
 export const googleConfigured = (cfg: Config): boolean => !!cfg.GOOGLE_CLIENT_ID && !!cfg.GOOGLE_CLIENT_SECRET;
@@ -263,8 +276,8 @@ function realApi(cfg: Config): GoogleApi {
       await fetch("https://oauth2.googleapis.com/revoke", form({ token })).catch(() => undefined);
     },
     async listCalendars(t) {
-      const r = await json<{ items?: { id: string; summary?: string; summaryOverride?: string; primary?: boolean }[] }>(await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,summaryOverride,primary)", auth(t)), "đọc danh sách lịch");
-      return (r.items ?? []).map((c) => ({ id: c.id, summary: c.summaryOverride ?? c.summary ?? c.id, primary: !!c.primary }));
+      const r = await json<{ items?: { id: string; summary?: string; summaryOverride?: string; primary?: boolean; backgroundColor?: string }[] }>(await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,summaryOverride,primary,backgroundColor)", auth(t)), "đọc danh sách lịch");
+      return (r.items ?? []).map((c) => ({ id: c.id, summary: c.summaryOverride ?? c.summary ?? c.id, primary: !!c.primary, color: c.backgroundColor ?? null }));
     },
     async listEvents(t, calendarId, timeMin, timeMax) {
       const out: GoogleEvent[] = [];
@@ -348,6 +361,45 @@ function realApi(cfg: Config): GoogleApi {
         page = r.nextPageToken;
       } while (page);
       return out;
+    },
+    async searchDirectory(t, query, limit) {
+      const u = new URL("https://people.googleapis.com/v1/people:searchDirectoryPeople");
+      u.search = new URLSearchParams({ query, readMask: "names,emailAddresses,photos", pageSize: String(limit) }).toString() + "&sources=DIRECTORY_SOURCE_TYPE_DOMAIN_PROFILE";
+      const res = await fetch(u, auth(t));
+      if (res.status === 400 || res.status === 403 || res.status === 404) throw new AppError("conflict", "Google không cho tìm trong danh bạ công ty.", { reason: "google_directory_unavailable", status: res.status });
+      type P = { names?: { displayName?: string }[]; emailAddresses?: { value?: string; metadata?: { primary?: boolean } }[]; photos?: { url?: string }[] };
+      const r = await json<{ people?: P[] }>(res, "tìm trong danh bạ");
+      const out: DirectoryPerson[] = [];
+      for (const p of r.people ?? []) {
+        const email = (p.emailAddresses?.find((e) => e.metadata?.primary) ?? p.emailAddresses?.[0])?.value;
+        if (email) out.push({ email, name: p.names?.[0]?.displayName ?? null, photo: p.photos?.[0]?.url ?? null });
+      }
+      return out;
+    },
+    async listPeerEvents(t, calendarId, timeMin, timeMax) {
+      const out: PeerEvent[] = [];
+      let page: string | undefined;
+      do {
+        const u = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`);
+        u.search = new URLSearchParams({ timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString(), singleEvents: "true", showDeleted: "false", maxResults: "250", fields: "nextPageToken,items(id,status,summary,start,end,transparency,visibility)", ...(page ? { pageToken: page } : {}) }).toString();
+        const res = await fetch(u, auth(t));
+        if (res.status === 403 || res.status === 404) return null;
+        const r = await json<{ nextPageToken?: string; items?: Raw[] }>(res, "đọc lịch của người khác");
+        for (const e of r.items ?? []) {
+          const ev = toEvent(e);
+          if (ev && ev.status !== "cancelled") out.push({ id: ev.id, status: ev.status, summary: ev.summary, start: ev.start, end: ev.end, allDay: ev.allDay, busy: ev.busy, visibility: ev.visibility ?? null });
+        }
+        page = r.nextPageToken;
+      } while (page);
+      return out;
+    },
+    async freeBusy(t, emails, timeMin, timeMax) {
+      const r = await json<{ calendars?: Record<string, { busy?: { start: string; end: string }[]; errors?: unknown[] }> }>(
+        await fetch("https://www.googleapis.com/calendar/v3/freeBusy", send(t, "POST", { timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString(), items: emails.map((id) => ({ id })) })), "đọc giờ bận");
+      return emails.map((email) => {
+        const c = r.calendars?.[email];
+        return { email, ok: !!c && !(c.errors && c.errors.length > 0), busy: c?.busy ?? [] };
+      });
     },
     async driveFile(t, fileId) {
       const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?supportsAllDrives=true&fields=id,name,mimeType,iconLink`, auth(t));

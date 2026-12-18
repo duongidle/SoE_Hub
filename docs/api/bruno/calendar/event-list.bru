@@ -1,0 +1,26 @@
+meta {
+  name: calendar.event.list
+  type: http
+  seq: 205
+}
+
+get {
+  url: {{baseUrl}}/api/v1/calendar/events
+  body: none
+  auth: none
+}
+
+params:query {
+  from: 2026-12-14
+  to: 2026-12-20
+  ~calendar_ids: 
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+Sự kiện Google Calendar của tôi trong khoảng ngày (menu Lịch và Lịch của Workhub dùng chung): từ bộ đệm, phần ngoài cửa sổ đọc thẳng từ Google. Kèm danh sách lịch (màu) và trạng thái đồng bộ.
+  Quyền: `workspace:task:read`. Menu AI: Lịch.
+}

@@ -74,6 +74,9 @@ const fake: GoogleApi = {
   removeEvent: async () => undefined,
   respondEvent: async () => null,
   listInstances: async () => [],
+  searchDirectory: async () => [],
+  listPeerEvents: async () => null,
+  freeBusy: async () => [],
 };
 
 beforeAll(async () => {

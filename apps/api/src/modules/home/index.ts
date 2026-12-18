@@ -32,6 +32,7 @@ export const PREF_SCHEMAS = {
   "home.dashboard_tabs": z.array(Id).max(TABS_MAX).describe("Id các dashboard của mình được ghim làm tab ở trang Tổng quan, theo thứ tự."),
   "workhub.keys": z.record(z.string().min(1).max(60), z.string().min(1).max(20)).refine((m) => Object.keys(m).length <= 60, "Quá nhiều phím.").refine((m) => { const v = Object.values(m).filter((x) => x !== "none"); return new Set(v).size === v.length; }, "Hai việc không dùng chung một phím.").describe("Phím tắt Workhub đã đổi: {mã lệnh: phím}; `none` = bỏ phím. Lệnh không có trong bảng dùng phím mặc định. Một phím chỉ gán cho một lệnh."),
   "workhub.pomodoro": z.object({ work_min: z.number().int().min(1).max(240), break_min: z.number().int().min(0).max(120) }).describe("Pomodoro của Workhub: số phút làm và số phút nghỉ (mặc định 25 và 5)."),
+  "calendar.overlay": z.array(z.object({ email: z.email().max(320), name: z.string().max(200).nullable().optional() })).max(10).describe("Người đang chồng lịch ở menu Lịch (tối đa 10): [{email, name}], theo thứ tự."),
   "notify.quiet": QuietPref.describe("Giờ yên lặng của Web Push: {enabled, from, to, days}. Trong giờ yên lặng thông báo vẫn vào chuông nhưng không đẩy tới thiết bị (trừ loại quan trọng và nhắc hẹn, nhắc hạn). Mặc định 21:00-07:30 và Chủ nhật (days: 0 = Chủ nhật … 6 = thứ Bảy)."),
   theme: ThemePrefSchema.describe("Giao diện cá nhân: chế độ sáng/tối, màu nhấn, nền sau app, nền trong trang. Chỉ nhận mã có sẵn, không nhận mã màu."),
 } as const;
@@ -167,7 +168,7 @@ export const homeOperations = [
 
   defineCommand({
     name: "home.prefs.set",
-    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard mình xem được (của mình hoặc được chia sẻ) ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn. `workhub.keys`: phím tắt Workhub đã đổi {mã lệnh: phím}. `workhub.pomodoro`: {work_min, break_min} của đồng hồ Focus. `notify.quiet`: giờ yên lặng của Web Push {enabled, from, to, days}.",
+    summary: "Ghi một tuỳ chọn của chính mình. `home.dashboard_tabs`: dashboard mình xem được (của mình hoặc được chia sẻ) ghim ở trang Tổng quan, theo thứ tự. `datahub.pins`: datahub mình xem được và đã ghim ở trang Datahub. `form.pins`: form của mình đã ghim ở trang Dynamic Form. `theme`: {mode, accent, backdrop, page}, chỉ nhận mã trong danh sách có sẵn. `workhub.keys`: phím tắt Workhub đã đổi {mã lệnh: phím}. `workhub.pomodoro`: {work_min, break_min} của đồng hồ Focus. `notify.quiet`: giờ yên lặng của Web Push {enabled, from, to, days}. `calendar.overlay`: người đang chồng lịch ở menu Lịch [{email, name}], tối đa 10.",
     permission: "system:whoami",
     aiAllowed: false,
     audit: "none",
@@ -177,7 +178,7 @@ export const homeOperations = [
     handler: async (ctx, i) => {
       const parsed = PREF_SCHEMAS[i.key].safeParse(i.value);
       if (!parsed.success) throw new AppError("validation_error", "Giá trị tuỳ chọn không hợp lệ.", { reason: "pref_invalid", key: i.key });
-      if (i.key === "theme" || i.key === "workhub.keys" || i.key === "workhub.pomodoro" || i.key === "notify.quiet") {
+      if (i.key === "theme" || i.key === "workhub.keys" || i.key === "workhub.pomodoro" || i.key === "notify.quiet" || i.key === "calendar.overlay") {
         await writePref(ctx.db, ctx.actor.userId, i.key, parsed.data);
         return { key: i.key, value: parsed.data };
       }

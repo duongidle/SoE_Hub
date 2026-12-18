@@ -138,9 +138,9 @@ export function shiftWhen(base: EventWhen, from: EventWhen, to: EventWhen): Even
 }
 
 // ---- session and cache ---------------------------------------------------------------------------------------------------------------------------
-interface Session { link: LinkRow; token: string; api: GoogleApi; me: string }
+export interface Session { link: LinkRow; token: string; api: GoogleApi; me: string }
 /** A member (not a Guest) with a Google link that holds the calendar. `write`: also the grants of the Lịch menu (`needs_reconsent` otherwise: connect once more). */
-async function session(ctx: Ctx, cfg: Config, write: boolean): Promise<Session> {
+export async function session(ctx: Ctx, cfg: Config, write: boolean): Promise<Session> {
   requireMember(await viewerOf(ctx));
   assertGoogleConfigured(cfg);
   const me = ctx.actor.userId;

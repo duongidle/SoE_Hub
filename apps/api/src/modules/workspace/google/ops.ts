@@ -14,6 +14,7 @@ import { resolveDriveLink } from "./drive";
 import { AddDriveInput, addTaskDrive, DriveAttachOut, RemoveDriveInput, removeTaskDrive } from "./task-drive";
 import { accessTokenFor, disconnect, getLink, hasCalendarScope, hasCalendarWrite, hasDriveScope, linkState, saveLink, scopesFor } from "./link";
 import { calendarEventOperations } from "./events";
+import { cachedItems, calendarReadOperations } from "./calendar-read";
 import { GcalOut, getTaskGcal, removeTaskGcal, setGcalVisibility, VISIBILITIES, writeTaskGcal } from "./task-calendar";
 
 /**
@@ -73,6 +74,7 @@ export function workspaceGoogleOperations(cfg: Config) {
   const NO_AI = { aiAllowed: false, permission: WRITE } as const;
   return [
     ...calendarEventOperations(cfg),
+    ...calendarReadOperations(cfg),
     defineQuery({
       name: "workspace.google.status",
       summary: "Trạng thái nối Google của tôi (Calendar, Drive) và việc máy chủ đã cấu hình Google chưa.",
@@ -162,12 +164,9 @@ export function workspaceGoogleOperations(cfg: Config) {
       handler: async (ctx, i) => {
         const l = await getLink(ctx.db, ctx.actor.userId);
         if (!l || !l.calendar_on) return { linked: false, items: [] };
-        const r = await ctx.db.execute(sql`SELECT id, calendar_id, title, starts_at, ends_at, all_day, busy FROM ws_calendar_events /*scope:system*/
-          WHERE user_id = ${ctx.actor.userId}::uuid AND starts_at < (${i.to}::date + 1)::timestamptz AND ends_at > ${i.from}::date::timestamptz ORDER BY starts_at, id LIMIT 2000`);
-        return {
-          linked: true,
-          items: (r.rows as { id: string; calendar_id: string; title: string; starts_at: Date; ends_at: Date; all_day: boolean; busy: boolean }[]).map((x) => ({ id: x.id, calendar_id: x.calendar_id, title: x.title, start: new Date(x.starts_at).toISOString(), end: new Date(x.ends_at).toISOString(), all_day: x.all_day, busy: x.busy })),
-        };
+        // The same reader as calendar.event.list (the one place that reads the cache); the old output shape and day bounds stay until the Workhub Lịch moves to the new command (B2).
+        const rows = await cachedItems(ctx.db, ctx.actor.userId, new Date(i.from + "T00:00:00Z"), new Date(new Date(i.to + "T00:00:00Z").getTime() + 86400_000));
+        return { linked: true, items: rows.map((x) => ({ id: x.id!, calendar_id: x.calendar_id, title: x.title, start: x.start, end: x.end, all_day: x.all_day, busy: x.busy })) };
       },
     }),
     defineCommand({

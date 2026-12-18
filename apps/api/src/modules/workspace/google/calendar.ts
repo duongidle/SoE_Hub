@@ -4,6 +4,7 @@ import type { Logger } from "pino";
 import type { Config } from "../../../config";
 import { googleApi, googleConfigured, type GoogleEvent } from "./client";
 import { accessTokenFor, getLink } from "./link";
+import { emitCalendarChanged } from "../events";
 import { reconcileUser } from "./task-calendar";
 
 /**
@@ -60,7 +61,23 @@ export async function resyncCalendar(db: Executor, cfg: Config, userId: string, 
 
 export interface SyncResult { events: number; calendars: number }
 
+/** A short fingerprint of the cached events of one person: two equal fingerprints mean the sync changed nothing the screens show. */
+async function cacheDigest(db: Executor, userId: string): Promise<string> {
+  const r = await db.execute(sql`SELECT coalesce(md5(string_agg(calendar_id || '|' || event_id || '|' || title || '|' || starts_at::text || '|' || ends_at::text || '|' || all_day::text || '|' || busy::text, ',' ORDER BY calendar_id, event_id)), '') AS d
+    FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid`);
+  return (r.rows[0] as { d: string }).d;
+}
+const WORKER = { via: "worker" as const, connectionId: null, automationId: null, sessionId: null, scopes: [] as string[], ip: null, userAgent: "soe-calendar-sync" };
+
+/** Reads the calendars again, and tells the person's screens (`ws.calendar.changed`) when the cache is not the same as before. */
 export async function syncUser(db: Executor, cfg: Config, userId: string, now = new Date()): Promise<SyncResult> {
+  const before = await cacheDigest(db, userId);
+  const r = await syncUserCalendars(db, cfg, userId, now);
+  if ((await cacheDigest(db, userId)) !== before) await emitCalendarChanged({ db, actor: { ...WORKER, userId }, requestId: null }, userId);
+  return r;
+}
+
+async function syncUserCalendars(db: Executor, cfg: Config, userId: string, now: Date): Promise<SyncResult> {
   const link = await getLink(db, userId);
   if (!link || link.status !== "ok") return { events: 0, calendars: 0 };
   // The calendars read for the capacity (only when the calendar is on), and the ones holding events SoE wrote (those are read for the ties even when it is off).
