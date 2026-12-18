@@ -216,7 +216,7 @@ export function roomOperations(cfg: Pick<Config, "AUTH_SECRET">) {
   defineQuery({
     name: "game.room.lookup",
     summary: "Tra mã PIN trước khi vào: phòng nội bộ hay công khai, cần đăng nhập không, các ô thông tin phải điền. Không cần đăng nhập.",
-    description: "Phòng nội bộ mà chưa đăng nhập chỉ trả `login_required: true`: không tên game, không câu hỏi. Mã PIN không có phòng, hoặc phòng nội bộ khi chưa đăng nhập, tính là một lần nhập sai: 30 lần sai trong 10 phút cùng một IP thì bị chặn (`rate_limited`, `reason: pin_rate`). Người đã vào phòng này (cùng trình duyệt) nhận thêm `room_id` và `nickname` để vào lại thẳng.",
+    description: "Phòng nội bộ mà chưa đăng nhập chỉ trả `login_required: true`: không tên game, không câu hỏi. Chỉ mã PIN không có phòng tính là một lần nhập sai: chưa đăng nhập 150 lần trong 10 phút mỗi IP, đã đăng nhập 30 lần trong 10 phút mỗi tài khoản thì bị chặn (`rate_limited`, `reason: pin_rate`). Người đã vào phòng này (cùng trình duyệt) nhận thêm `room_id` và `nickname` để vào lại thẳng.",
     permission: null,
     aiAllowed: false,
     input: z.object({ pin: z.string().trim().regex(/^\d{6}$/, "Mã PIN gồm 6 chữ số.") }),
@@ -259,7 +259,7 @@ export function roomOperations(cfg: Pick<Config, "AUTH_SECRET">) {
   defineCommand({
     name: "game.room.join",
     summary: "Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng người khác trong phòng). Phòng công khai: không cần đăng nhập, điền thêm các ô thông tin của game. Vào lại phòng đã vào thì giữ biệt danh cũ.",
-    description: "Phòng nội bộ cần đăng nhập SoE Hub (kể cả Guest): chưa đăng nhập thì trả `unauthenticated` với `reason: login_required`. Người chưa đăng nhập vào phòng công khai nhận một cookie httpOnly riêng của phòng đó (`soe_play_*`) và `csrf`: mọi lệnh ghi sau đó (trả lời) phải gửi `csrf` trong header `X-CSRF-Token`. Mã PIN sai tính vào giới hạn 30 lần trong 10 phút cùng một IP; người vào đúng không bị đếm. Tối đa 300 người một phòng. Không qua token, kết nối AI hay automation.",
+    description: "Phòng nội bộ cần đăng nhập SoE Hub (kể cả Guest): chưa đăng nhập thì trả `unauthenticated` với `reason: login_required`. Người chưa đăng nhập vào phòng công khai nhận một cookie httpOnly riêng của phòng đó (`soe_play_*`) và `csrf`: mọi lệnh ghi sau đó (trả lời) phải gửi `csrf` trong header `X-CSRF-Token`. Chỉ mã PIN sai tính vào giới hạn: chưa đăng nhập 150 lần trong 10 phút mỗi IP, đã đăng nhập 30 lần mỗi tài khoản; người vào đúng không bị đếm. Tối đa 300 người một phòng. Không qua token, kết nối AI hay automation.",
     permission: null,
     aiAllowed: false,
     audit: "none",
