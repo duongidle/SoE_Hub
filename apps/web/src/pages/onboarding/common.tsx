@@ -118,8 +118,11 @@ export function useJustPassed(status: string): boolean {
 }
 
 export interface FlatOcc { occ: Occ; item: Item; week: number }
-export const flatten = (plan: PlanFull): FlatOcc[] =>
-  plan.stages.flatMap((s) => s.weeks.flatMap((w, wi) => w.items.flatMap((it) => (it.occurrences ?? []).map((occ) => ({ occ, item: it, week: w.week_no ?? wi + 1 })))));
+/** The week of an occurrence is its number in the whole plan (the running count `buildWeeks` uses), not its place inside its stage. */
+export const flatten = (plan: PlanFull): FlatOcc[] => {
+  let no = 0;
+  return plan.stages.flatMap((s) => s.weeks.flatMap((w) => { no += 1; const week = no; return w.items.flatMap((it) => (it.occurrences ?? []).map((occ) => ({ occ, item: it, week }))); }));
+};
 
 export type WeekState = "done" | "doing" | "future" | "late" | "break";
 export interface WeekInfo { no: number; w: Week; stage: number; state: WeekState; start: string | null; end: string | null; done: number; total: number }

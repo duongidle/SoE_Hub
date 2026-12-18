@@ -114,10 +114,12 @@ export function CpWeekCard({ cp, plan, flash, headless }: { cp: ProgressCp; plan
   const links = cpLinks(plan, cp.id);
   return (
     <div className={cn("rounded-md", (pop || flash) && "onb-pop")} data-testid="onb-cp-week">
-      {!headless && <div className="mb-2 flex flex-wrap items-center gap-2">
-        <Flag size={14} aria-hidden className="text-muted-foreground" />
-        <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{cp.name}</span>
-        <Pill tone={CP_TONE[cp.status] ?? "neutral"}>{(CP_STATUS[cp.status] ?? CP_STATUS.not_yet!).label}</Pill>
+      {!headless && <div className="mb-2 flex flex-wrap items-start gap-x-2 gap-y-1.5">
+        <div className="flex min-w-0 flex-1 basis-64 items-start gap-2">
+          <Flag size={14} aria-hidden className="mt-1 shrink-0 text-muted-foreground" />
+          <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{cp.name}</span>
+        </div>
+        <Pill tone={CP_TONE[cp.status] ?? "neutral"} className="shrink-0">{(CP_STATUS[cp.status] ?? CP_STATUS.not_yet!).label}</Pill>
       </div>}
       <div className="flex flex-col gap-3">
         {cp.conditions.length === 0 && <p className="text-xs text-muted-foreground">Chưa tới tuần này, giá trị hiện khi tuần bắt đầu.</p>}
