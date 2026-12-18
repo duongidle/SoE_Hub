@@ -1,9 +1,11 @@
+import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
 import type { Config } from "../../../config";
 import { defineCommand, defineQuery } from "../../../core/registry";
 import { emitCalendarChanged } from "../events";
-import { requireMember, type Ctx } from "../tasks";
+import { CreateInput, createTask, loadTask, requireMember, taskOut, TaskOut, type Ctx } from "../tasks";
+import { Priority } from "../task-consts";
 import { viewerOf } from "../visibility";
 import { cacheEvent, cachesCalendar, resyncCalendar, uncacheEvent } from "./calendar";
 import { assertGoogleConfigured, googleApi, type EventDetail, type EventWhen, type EventWrite, type GoogleApi, type GoogleEvent, type ResponseStatus, type SendUpdates } from "./client";
@@ -72,6 +74,8 @@ export const CalendarEventOut = z.object({
   html_link: z.string().nullable(), updated: z.string().nullable(),
   /** The id of the Workhub task when this event is the copy SoE Hub wrote for a task (it is changed from the task, not here). */
   soe_task_id: z.string().nullable(),
+  /** Only on `calendar.event.get`: the Workhub task I made from this event with `calendar.event.to_task` (null: none yet). */
+  task_id: z.string().nullable().optional(),
 });
 type EventOut = z.infer<typeof CalendarEventOut>;
 
@@ -194,9 +198,43 @@ async function primaryCalendar(s: Session): Promise<string> {
 }
 
 // ---- the operations ------------------------------------------------------------------------------------------------------------------------------
+/** The task I made from an event: its source_ref is the Google event id (10U-E) or, for the older "Gắn vào deal", the id of the cache row. */
+async function taskOfEvent(ctx: Ctx, me: string, cal: string, eventId: string): Promise<string | null> {
+  const r = (await ctx.db.execute(sql`SELECT t.id FROM ws_tasks t /*scope:system*/ WHERE t.source_module = 'google_calendar' AND t.created_by = ${me}::uuid AND t.deleted_at IS NULL
+    AND (t.source_ref = ${eventId} OR t.source_ref IN (SELECT c.id::text FROM ws_calendar_events c WHERE c.user_id = ${me}::uuid AND c.calendar_id = ${cal} AND c.event_id = ${eventId})) ORDER BY t.created_at LIMIT 1`)).rows[0] as { id: string } | undefined;
+  return r?.id ?? null;
+}
+
 export async function getCalendarEvent(ctx: Ctx, cfg: Config, i: { calendar_id: string; event_id: string }): Promise<EventOut> {
   const s = await session(ctx, cfg, false);
-  return detailOut(i.calendar_id, await load(s, i.calendar_id, i.event_id));
+  const out = detailOut(i.calendar_id, await load(s, i.calendar_id, i.event_id));
+  return { ...out, task_id: await taskOfEvent(ctx, s.me, i.calendar_id, i.event_id) };
+}
+
+const ToTaskIn = z.object({
+  calendar_id: CalId, event_id: EventId, name: z.string().trim().min(1).max(200).optional(), list_id: z.uuid().optional(), priority: Priority.optional(),
+  row_table_id: z.uuid().optional(), row_id: z.uuid().optional(),
+});
+
+/** "Tạo việc" on the card of an event: a new task with the name and the hours of the event as its Lịch làm. A second call for the same event returns the task already made. */
+export async function eventToTask(ctx: Ctx, cfg: Config, i: z.infer<typeof ToTaskIn>): Promise<z.infer<typeof TaskOut>> {
+  const s = await session(ctx, cfg, false);
+  const v = await viewerOf(ctx);
+  const had = await taskOfEvent(ctx, s.me, i.calendar_id, i.event_id);
+  if (had) return taskOut(await loadTask(ctx, v, had));
+  const e = await load(s, i.calendar_id, i.event_id);
+  const day = "date" in e.start ? e.start.date : null;
+  const planStart = day ? new Date(day + "T00:00:00+07:00") : new Date(whenMs(e.start));
+  const planEnd = day ? new Date(planStart.getTime() + DAY) : new Date(whenMs(e.end));
+  const meeting = e.attendees.some((a) => !a.self && !a.resource) || !!e.meetLink;
+  const t = await createTask(ctx, CreateInput.parse({
+    name: (i.name ?? e.summary ?? "").trim().slice(0, 200) || "Sự kiện không có tiêu đề", kind: meeting ? "meeting" : "task", assignee_id: s.me,
+    plan_start: planStart.toISOString(), plan_end: planEnd.toISOString(),
+    ...(i.list_id ? { list_id: i.list_id } : {}), ...(i.priority ? { priority: i.priority } : {}),
+    ...(i.row_table_id && i.row_id ? { row_table_id: i.row_table_id, row_id: i.row_id } : {}),
+    source_module: "google_calendar", source_ref: i.event_id,
+  }));
+  return taskOut(t);
 }
 
 export async function createCalendarEvent(ctx: Ctx, cfg: Config, i: FieldsIn & { calendar_id?: string; send_updates: SendUpdates }): Promise<EventOut> {
@@ -367,6 +405,17 @@ export function calendarEventOperations(cfg: Config) {
       output: z.object({ deleted: z.literal(true) }),
       http: { method: "DELETE", path: "/calendar/events/:event_id" },
       handler: async (ctx, i) => deleteCalendarEvent(ctx, cfg, i),
+    }),
+    defineCommand({
+      name: "calendar.event.to_task",
+      summary: "\"Tạo việc\" từ một sự kiện Google Calendar: việc mới của tôi chép tên và giờ sự kiện thành Lịch làm; chọn list, ưu tiên, dòng deal. Không ghi gì lên Google.",
+      description: "Sự kiện có khách hoặc link Meet thì việc là loại Họp, còn lại là việc thường. Sự kiện cả ngày chép từ 00:00 đến 24:00. Bấm lần hai cho cùng sự kiện thì trả lại việc đã tạo (`calendar.event.get` trả `task_id`). `name` bỏ trống thì lấy tên sự kiện; `list_id` bỏ trống thì vào Inbox; dòng deal (`row_table_id`, `row_id`) tuỳ chọn, phải là dòng tôi xem được.",
+      permission: WRITE,
+      aiAllowed: true,
+      input: ToTaskIn,
+      output: TaskOut,
+      http: { method: "POST", path: "/calendar/events/:event_id/task", status: 201 },
+      handler: async (ctx, i) => eventToTask(ctx, cfg, i),
     }),
     defineCommand({
       name: "calendar.event.respond",

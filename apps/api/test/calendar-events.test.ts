@@ -349,6 +349,32 @@ describe("answering an invitation", () => {
   });
 });
 
+describe("creating a task from an event", () => {
+  const out = (r: unknown) => r as { id: string; name: string; kind: string; plan_start: string; plan_end: string; source_ref: string | null };
+  it("copies name and hours, is a meeting with guests, idempotent, and calendar.event.get tells the task", async () => {
+    reset();
+    put(base("solo", { summary: "Soạn kịch bản" }));
+    put(base("withg", { summary: "Họp khách", attendees: [guestOf(ME, "accepted", true), guestOf("x@example.com")] }));
+    const none = (await a1("calendar.event.get", { calendar_id: CAL, event_id: "solo" })) as { task_id: string | null };
+    expect(none.task_id).toBeNull();
+    const a = out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "solo" }));
+    expect(a).toMatchObject({ name: "Soạn kịch bản", kind: "task", plan_start: dt(day(10), "09:00"), plan_end: dt(day(10), "10:00") });
+    expect(log.filter((l) => l.op !== "get")).toEqual([]);
+    const again = out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "solo", name: "Khác" }));
+    expect(again.id).toBe(a.id);
+    expect(((await a1("calendar.event.get", { calendar_id: CAL, event_id: "solo" })) as { task_id: string }).task_id).toBe(a.id);
+    expect(out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "withg", name: "Họp (việc)", priority: "high" }))).toMatchObject({ name: "Họp (việc)", kind: "meeting" });
+  });
+  it("an all-day event becomes 00:00 to 24:00; a Guest is refused", async () => {
+    reset();
+    put(base("ad", { allDay: true, summary: "Nghỉ", start: { date: day(12) }, end: { date: day(13) } }));
+    const r = out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "ad" }));
+    expect(r.plan_start).toBe(dt(day(12), "00:00"));
+    expect(r.plan_end).toBe(dt(day(13), "00:00"));
+    await fails(guest("calendar.event.to_task", { calendar_id: CAL, event_id: "ad" }));
+  });
+});
+
 describe("the test instance", () => {
   it("APP_ENV=test refuses every write of the Lịch menu, reading goes through", async () => {
     const calls: string[] = [];

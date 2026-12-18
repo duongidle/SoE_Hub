@@ -1,0 +1,30 @@
+meta {
+  name: calendar.event.to_task
+  type: http
+  seq: 245
+}
+
+post {
+  url: {{baseUrl}}/api/v1/calendar/events/{{event_id}}/task
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+  Content-Type: application/json
+}
+
+body:json {
+  {
+    "calendar_id": "{{calendar_id}}",
+    "name": "Soạn kịch bản demo",
+    "priority": "medium"
+  }
+}
+
+docs {
+  "Tạo việc" từ sự kiện: việc mới chép tên và giờ sự kiện thành Lịch làm; bấm lại trả việc đã tạo.
+  Quyền: `workspace:task:write`. Menu AI: Lịch.
+}
