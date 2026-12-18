@@ -21,7 +21,7 @@ export function useTaskMoves(me: string) {
   const act = useAct();
   const { tick, dialog: tickDialog } = useTick();
   const [ask, setAsk] = useState<{ task: Task; date: string } | null>(null);
-  const upd = useCallback((t: Task, body: Record<string, unknown>) => act(() => patch(taskPath(t.id), { ...body, version: t.version })), [act]);
+  const upd = useCallback((t: Pick<Task, "id" | "version">, body: Record<string, unknown>) => act(() => patch(taskPath(t.id), { ...body, version: t.version })), [act]);
 
   const moveSection = useCallback((t: Task, sectionId: string | null) => (t.section_id === sectionId ? undefined : upd(t, { section_id: sectionId })), [upd]);
 
@@ -74,7 +74,7 @@ export function useTaskMoves(me: string) {
   const askDue = useCallback((t: Task, date: string) => setAsk({ task: t, date }), []);
 
   /** A card dropped on another cell of the matrix (design 9.4). `cur`: where the server put it. */
-  const dropMatrix = useCallback(async (t: Task, cur: { cell: MatrixCellId; overridden: boolean }, target: MatrixCellId, today: string, urgentDays: number) => {
+  const dropMatrix = useCallback(async (t: Pick<Task, "id" | "version" | "status" | "assigner_id"> & { can_priority?: boolean }, cur: { cell: MatrixCellId; overridden: boolean }, target: MatrixCellId, today: string, urgentDays: number) => {
     const d = decideMatrixDrop(t, cur, target, me, today, urgentDays);
     if (d.kind === "none") return;
     if (d.kind === "deny") { notify.error(d.reason); return; }

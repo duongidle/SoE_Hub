@@ -71,7 +71,7 @@ function specFor(view: Exclude<View, Own>, me: string, today: string): ScreenSpe
     case "week":
       return { id: "week", title: TITLE.week, path: "/workspace/tasks", params: { assignee_id: me, due_from: today, due_to: addDays(today, 7) }, grouping: "due", defaults: { assigneeId: me }, emptyTitle: "7 ngày tới không có việc" };
     case "mine":
-      return { id: "mine", title: TITLE.mine, path: "/workspace/tasks", params: { assignee_id: me }, grouping: "due", defaults: { assigneeId: me }, pendingApproval: true, emptyTitle: "Chưa có việc nào giao cho bạn" };
+      return { id: "mine", title: TITLE.mine, path: "/workspace/tasks", params: { assignee_id: me }, grouping: "due", defaults: { assigneeId: me }, pendingApproval: true, matrix: true, emptyTitle: "Chưa có việc nào giao cho bạn" };
     case "meetings":
       return { id: "meetings", title: TITLE.meetings, path: "/workspace/tasks", params: { assignee_id: me, kind: "meeting" }, grouping: "due", defaults: { assigneeId: me }, emptyTitle: "Bạn chưa có cuộc họp nào" };
     case "assigned":

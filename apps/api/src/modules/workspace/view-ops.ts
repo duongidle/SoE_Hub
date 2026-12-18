@@ -1,8 +1,11 @@
 import { z } from "zod";
+import { FilterSchema, jsonParam, listParamsShape } from "@soe/shared";
 import { defineCommand, defineQuery } from "../../core/registry";
 import { BulkInput, BulkOut, bulkUpdate } from "./bulk";
 import { addDep, DepInput, DepOut, DepRemoveInput, removeDep } from "./deps";
-import { clearMatrixCell, GanttOut, listGantt, listMatrix, MatrixOut, MatrixSetInput, setMatrixCell, ViewInput } from "./views";
+import { myMatrix } from "./queries";
+import { viewerOf } from "./visibility";
+import { clearMatrixCell, GanttOut, listGantt, listMatrix, MatrixOut, MatrixSetInput, MyMatrixOut, setMatrixCell, ViewInput } from "./views";
 
 const Id = z.uuid();
 const LREAD = "workspace:list:read" as const;
@@ -53,6 +56,23 @@ export const workspaceViewOperations = [
     output: MatrixOut,
     http: { method: "GET", path: "/workspace/lists/:id/matrix" },
     handler: async (ctx, i) => listMatrix(ctx, i),
+  }),
+  defineQuery({
+    name: "workspace.task.my_matrix",
+    summary: "Ma trận Eisenhower của Việc của tôi: việc tôi nhận từ mọi list, Inbox và việc không list, cùng việc chờ tôi duyệt, mỗi việc kèm tên list.",
+    description: "Cùng tập việc và cùng bộ lọc với màn Việc của tôi (`workspace.task.list` với assignee_id là tôi): `status` (open mặc định, closed, all), `filter`, `adv`, `adv_expr`, `saved_filter_id`. Ô q1 đến q4 như `workspace.list.matrix`; `can_priority` cho biết tôi có đổi được ưu tiên của việc (kéo qua trục Quan trọng) hay không; `list_name` null khi việc không có list hoặc tôi không biết tên list đó.",
+    permission: "workspace:task:read",
+    aiAllowed: true,
+    input: z.object({
+      status: z.enum(["open", "closed", "all"]).default("open"),
+      filter: listParamsShape.filter,
+      adv: jsonParam(FilterSchema),
+      adv_expr: z.string().max(2000).optional(),
+      saved_filter_id: Id.optional(),
+    }),
+    output: MyMatrixOut,
+    http: { method: "GET", path: "/workspace/my/matrix" },
+    handler: async (ctx, i) => myMatrix(ctx, i, await viewerOf(ctx)),
   }),
   defineCommand({
     name: "workspace.task.matrix.set",

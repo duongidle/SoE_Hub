@@ -27,7 +27,7 @@ export const VIEW_SHORTCUTS = [
   { id: "workhub.view.table", label: "Bảng", key: "2" },
   { id: "workhub.view.board", label: "Kanban", key: "3" },
   { id: "workhub.view.gantt", label: "Gantt", key: "4" },
-  { id: "workhub.view.matrix", label: "Ma trận", key: "5" },
+  { id: "workhub.view.matrix", label: "Ma trận Eisenhower", key: "5" },
 ] as const;
 
 export const SHORTCUT_DEFS: ShortcutDef[] = [

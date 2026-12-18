@@ -2,8 +2,8 @@ import { sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { BAR_COLUMNS, barOf, DEP_KINDS, depWarning, DepWarning, type BarSource, type DepKind } from "./deps";
 import { loadList } from "./lists";
-import { loadTask, vnDate, type Ctx } from "./tasks";
-import { taskVisibleSql, uuidArray, viewerOf } from "./visibility";
+import { canSetPriority, loadTask, rightsFrom, vnDate, type Ctx } from "./tasks";
+import { taskVisibleSql, uuidArray, viewerOf, type ListRole, type Viewer } from "./visibility";
 
 /**
  * The data of the Gantt and of the Eisenhower matrix of a list (design 9.2, 9.4). Both read tasks through the shared visibility function, narrowed
@@ -119,6 +119,8 @@ export const MatrixTask = z.object({
   due_date: z.string().nullable(),
   assignee_id: Id.nullable(),
   assignee_name: z.string().nullable(),
+  assigner_id: Id,
+  list_id: Id.nullable(),
   section_id: Id.nullable(),
   version: z.number().int(),
   /** Quan trọng: priority is high. */
@@ -126,10 +128,15 @@ export const MatrixTask = z.object({
   /** Gấp: the deadline is within 2 days, unless the caller placed the task by hand (`overridden`). */
   urgent: z.boolean(),
   overridden: z.boolean(),
+  /** The caller may change the priority of this task: without it a drag across the Quan trọng axis is refused before anything is sent. */
+  can_priority: z.boolean(),
   /** q1 = important and urgent, q2 = important only, q3 = urgent only, q4 = neither. */
   cell: z.enum(CELLS),
 });
 export const MatrixOut = z.object({ list_id: Id, today: z.string(), urgent_days: z.number().int(), tasks: z.array(MatrixTask), truncated: z.boolean() });
+/** The matrix of "Việc của tôi": tasks of many lists, each with the name of its list (null when it has none or the caller may not know it). */
+export const MyMatrixTask = MatrixTask.extend({ list_name: z.string().nullable() });
+export const MyMatrixOut = z.object({ today: z.string(), urgent_days: z.number().int(), tasks: z.array(MyMatrixTask), truncated: z.boolean() });
 
 export const cellOf = (important: boolean, urgent: boolean): (typeof CELLS)[number] => (important ? (urgent ? "q1" : "q2") : urgent ? "q3" : "q4");
 
@@ -137,23 +144,46 @@ function addDaysIso(day: string, n: number): string {
   return new Date(new Date(`${day}T00:00:00Z`).getTime() + n * 86_400_000).toISOString().slice(0, 10);
 }
 
+/** What the matrix reads of a task: select these columns from `matrixFrom`. */
+export const MATRIX_COLUMNS = sql`t.id, t.name, t.status, t.priority, t.due_date::text AS due_date, t.assignee_id, t.assigner_id, t.is_private, t.list_id, u.full_name AS assignee_name, t.section_id, t.version, o.urgent AS override`;
+export const matrixFrom = (userId: string): SQL => sql`ws_tasks t LEFT JOIN users u ON u.id = t.assignee_id LEFT JOIN ws_matrix_overrides o ON o.task_id = t.id AND o.user_id = ${userId}::uuid /*scope:system*/`;
+export const MATRIX_ORDER = sql`ORDER BY t.due_date NULLS LAST, t.created_at, t.id`;
+export interface MatrixRow {
+  id: string; name: string; status: string; priority: string | null; due_date: string | null; assignee_id: string | null; assigner_id: string; is_private: boolean; list_id: string | null;
+  assignee_name: string | null; section_id: string | null; version: number; override: boolean | null;
+}
+
+/**
+ * The one place that puts tasks into cells, for the matrix of a list and the matrix of Việc của tôi: important = priority high, urgent = deadline within 2 days
+ * (the caller's own placement replaces it), and whether the caller may change the priority (the same rule as `updateTask`, from `rightsFrom`).
+ */
+export async function matrixTasks(ctx: Ctx, v: Viewer, rows: MatrixRow[], today: string): Promise<z.infer<typeof MatrixTask>[]> {
+  const limit = addDaysIso(today, URGENT_DAYS);
+  const listIds = [...new Set(rows.map((x) => x.list_id).filter((x): x is string => !!x))];
+  const roles = new Map<string, ListRole>();
+  if (listIds.length > 0) {
+    const m = await ctx.db.execute(sql`SELECT list_id, role FROM ws_list_members /*scope:system*/ WHERE user_id = ${v.userId}::uuid AND list_id = ANY(${uuidArray(listIds)})`);
+    for (const x of m.rows as { list_id: string; role: ListRole }[]) roles.set(x.list_id, x.role);
+  }
+  return rows.map((x) => {
+    const important = x.priority === "high";
+    const urgent = x.override ?? (x.due_date !== null && x.due_date <= limit);
+    const rights = rightsFrom(v, { assignerId: x.assigner_id, assigneeId: x.assignee_id, isPrivate: x.is_private, listId: x.list_id }, x.list_id ? (roles.get(x.list_id) ?? null) : null, false);
+    return { id: x.id, name: x.name, status: x.status, priority: x.priority, due_date: x.due_date, assignee_id: x.assignee_id, assignee_name: x.assignee_name, assigner_id: x.assigner_id, list_id: x.list_id, section_id: x.section_id, version: x.version, important, urgent, overridden: x.override !== null, can_priority: canSetPriority(rights), cell: cellOf(important, urgent) };
+  });
+}
+
 /** The cell of every task of a list for the caller: important = priority high, urgent = deadline within 2 days (the caller's own placement replaces it). */
 export async function listMatrix(ctx: Ctx, i: z.output<typeof ViewInput>): Promise<z.infer<typeof MatrixOut>> {
   const a = await loadList(ctx, i.id, "open");
   const today = vnDate(new Date());
-  const limit = addDaysIso(today, URGENT_DAYS);
-  const r = await ctx.db.execute(sql`SELECT t.id, t.name, t.status, t.priority, t.due_date::text AS due_date, t.assignee_id, u.full_name AS assignee_name, t.section_id, t.version, o.urgent AS override
-    FROM ws_tasks t LEFT JOIN users u ON u.id = t.assignee_id LEFT JOIN ws_matrix_overrides o ON o.task_id = t.id AND o.user_id = ${a.v.userId}::uuid /*scope:system*/
+  const r = await ctx.db.execute(sql`SELECT ${MATRIX_COLUMNS}
+    FROM ${matrixFrom(a.v.userId)}
     WHERE t.list_id = ${i.id}::uuid AND t.deleted_at IS NULL${statusSql(i.status)} AND t.id IN (${taskVisibleSql(a.v, { listIds: [i.id], status: i.status })})
-    ORDER BY t.due_date NULLS LAST, t.created_at, t.id LIMIT ${MAX_GANTT_TASKS + 1}`);
-  const all = r.rows as { id: string; name: string; status: string; priority: string | null; due_date: string | null; assignee_id: string | null; assignee_name: string | null; section_id: string | null; version: number; override: boolean | null }[];
+    ${MATRIX_ORDER} LIMIT ${MAX_GANTT_TASKS + 1}`);
+  const all = r.rows as unknown as MatrixRow[];
   const truncated = all.length > MAX_GANTT_TASKS;
-  const tasks = (truncated ? all.slice(0, MAX_GANTT_TASKS) : all).map((x) => {
-    const important = x.priority === "high";
-    const urgent = x.override ?? (x.due_date !== null && x.due_date <= limit);
-    return { id: x.id, name: x.name, status: x.status, priority: x.priority, due_date: x.due_date, assignee_id: x.assignee_id, assignee_name: x.assignee_name, section_id: x.section_id, version: x.version, important, urgent, overridden: x.override !== null, cell: cellOf(important, urgent) };
-  });
-  return { list_id: i.id, today, urgent_days: URGENT_DAYS, tasks, truncated };
+  return { list_id: i.id, today, urgent_days: URGENT_DAYS, tasks: await matrixTasks(ctx, a.v, truncated ? all.slice(0, MAX_GANTT_TASKS) : all, today), truncated };
 }
 
 export const MatrixSetInput = z.object({ id: Id, urgent: z.boolean() });

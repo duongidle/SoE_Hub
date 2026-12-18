@@ -167,21 +167,27 @@ export interface Rights {
 
 export async function rightsOf(ctx: Ctx, v: Viewer, t: TaskRow): Promise<Rights> {
   const me = v.userId;
-  const isAssigner = t.assignerId === me;
-  const isAssignee = t.assigneeId === me;
   let listRole: ListRole | null = null;
   if (t.listId) {
     const r = await ctx.db.execute(sql`SELECT role FROM ws_list_members WHERE /*scope:system*/ list_id = ${t.listId}::uuid AND user_id = ${me}::uuid`);
     listRole = ((r.rows[0] as { role: ListRole } | undefined)?.role ?? null) as ListRole | null;
   }
   const w = await ctx.db.execute(sql`SELECT 1 FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${t.id}::uuid AND user_id = ${me}::uuid`);
+  return rightsFrom(v, t, listRole, w.rows.length > 0);
+}
+
+/** The rights of a viewer on a task from what is already known (the role in its list, whether they watch it): one place for the rule, `rightsOf` and the views that read many tasks call it. */
+export function rightsFrom(v: Viewer, t: Pick<TaskRow, "assignerId" | "assigneeId" | "isPrivate" | "listId">, listRole: ListRole | null, isWatcher: boolean): Rights {
+  const me = v.userId;
+  const isAssigner = t.assignerId === me;
+  const isAssignee = t.assigneeId === me;
   const inSet = (ids: string[]) => ids.includes(t.assignerId) || (!!t.assigneeId && ids.includes(t.assigneeId));
   const owner = t.isPrivate && isAssigner;
   const lm = listRole === "manager";
   const full =
     owner ||
     (!t.isPrivate && (isAssigner || (lm && !isAssignee) || (v.isManager && inSet(v.tree)) || (v.isLeader && !isAssignee && inSet(v.team) && (!t.listId || lm))));
-  return { owner, isAssigner, isAssignee, isWatcher: w.rows.length > 0, listRole, full, self: isAssigner && isAssignee };
+  return { owner, isAssigner, isAssignee, isWatcher, listRole, full, self: isAssigner && isAssignee };
 }
 
 /** Every channel of the AI (MCP, personal connection) is refused on a task that only a real person may tick (design 5.2). */
@@ -392,6 +398,8 @@ export type UpdateInputT = z.infer<typeof UpdateInput>;
 
 /** Fields the receiver changes alone (design 4): status is separate, these are priority, planning time, estimate. */
 const ASSIGNEE_FIELDS = new Set(["priority", "plan_start", "plan_end", "estimate_min"]);
+/** Whether the person may change the priority of the task (the rule of `updateTask` below, written once: the matrix tells the screen before a drag). */
+export const canSetPriority = (r: Rights): boolean => r.full || r.self || (r.isAssignee && ASSIGNEE_FIELDS.has("priority"));
 /** Fields the receiver may fill only while the giver left them empty (Inbox sorting). */
 const ASSIGNEE_IF_EMPTY = new Set(["list_id", "section_id", "due_date", "due_time", "row_table_id", "row_id"]);
 

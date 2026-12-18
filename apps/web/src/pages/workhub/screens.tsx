@@ -15,6 +15,7 @@ import { NameDialog, useViewActions } from "./saved-views";
 import { SelectMenuItem, TaskActions } from "./task-actions";
 import { Segmented } from "@/components/ui/segmented";
 import { Board } from "./list-views/board";
+import { MyMatrix } from "./list-views/matrix";
 import type { ListDetail } from "./types";
 import { PathIcon, PATHS } from "./mock-icons";
 import { quickFilter } from "./filter-model";
@@ -52,10 +53,12 @@ export interface ScreenSpec {
   saved?: string;
   /** Extra filters (`adv`) are not offered (a screen whose filter is its definition, like a tag). */
   noAdv?: boolean;
+  /** The screen also has the Ma trận Eisenhower view (Việc của tôi only, design 9.2). */
+  matrix?: boolean;
 }
 
 type Status = "open" | "closed" | "all";
-type Mode = "list" | "board";
+type Mode = "list" | "board" | "matrix";
 
 /**
  * The Kanban of a screen that gathers tasks of many lists use only the system fields (status, deadline): this is the "list" they are given,
@@ -135,9 +138,9 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone, onClose,
   const [autoId, setAutoId] = useState<string | null>(null);
   const pickAuto = (id: string) => { setAutoId(id); onOpen(id); };
   const userOpen = (id: string) => { setAutoId(null); onOpen(id); };
-  const changeMode = (m: Mode) => { setMode(m); if (m === "board" && autoId) { setAutoId(null); onClose?.(); } };
+  const changeMode = (m: Mode) => { setMode(m); if (m !== "list" && autoId) { setAutoId(null); onClose?.(); } };
   const openRow = spec.inbox && phone ? (id: string) => { setSheetFirst(id); setOpened(true); } : userOpen;
-  useEffect(() => { onBoard?.(mode === "board"); return () => onBoard?.(false); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { onBoard?.(mode !== "list"); return () => onBoard?.(false); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const inboxPrefs = useInboxPrefs();
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -169,7 +172,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone, onClose,
         <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
         {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{spec.id === "today" ? `${todayLabel(now)} · ` : ""}{total}{q.hasNextPage ? "+" : ""} việc{spec.inbox ? " chưa đủ thông tin" : ""}</span>}
         <span className="flex-1" />
-        {!spec.inbox && <Segmented label="Dạng xem" role="tab" value={mode} onChange={changeMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }]} />}
+        {!spec.inbox && <Segmented label="Dạng xem" role="tab" value={mode} onChange={changeMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }, ...(spec.matrix ? [{ value: "matrix" as const, label: "Ma trận Eisenhower", testid: "mode-matrix" }] : [])]} />}
         {spec.inbox && <Button onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
         {!spec.noAdv && (
           <AdvancedFilter iconOnly otherActive={!!(f.q || f.priority || (!spec.inbox && f.status !== "open"))} value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs}
@@ -211,8 +214,10 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone, onClose,
           {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
         </div>
       )}
-      <div className={cn("contain-scroll-y min-h-0 flex-1 overflow-y-auto", mode === "board" ? "flex flex-col px-4 pb-3 sm:px-6" : "px-3 pb-6")} data-testid="task-scroll">
-        {q.isLoading ? (
+      <div className={cn("contain-scroll-y min-h-0 flex-1 overflow-y-auto", mode !== "list" ? "flex flex-col px-4 pb-3 sm:px-6" : "px-3 pb-6")} data-testid="task-scroll">
+        {mode === "matrix" ? (
+          <MyMatrix params={{ status: f.status, filter: filter as never, ...(spec.saved ? { saved_filter_id: spec.saved } : { adv: adv as never }) }} me={me} moves={moves} onOpen={userOpen} filtered={filtered} onClear={clear} />
+        ) : q.isLoading ? (
           <TaskRowsSkeleton />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách việc" />

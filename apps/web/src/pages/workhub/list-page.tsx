@@ -45,7 +45,7 @@ import { useOpenTaskId } from "./actions-context";
 export type ListTab = "tq" | "viec" | "tl";
 export type ListViewId = "list" | "table" | "board" | "gantt" | "matrix";
 const VIEW_IDS: ListViewId[] = ["list", "table", "board", "gantt", "matrix"];
-const VIEW_LABEL: Record<ListViewId, string> = { list: "Danh sách", table: "Bảng", board: "Kanban", gantt: "Gantt", matrix: "Ma trận" };
+const VIEW_LABEL: Record<ListViewId, string> = { list: "Danh sách", table: "Bảng", board: "Kanban", gantt: "Gantt", matrix: "Ma trận Eisenhower" };
 /** The Lịch view is gone (Dương 18/12): an old address, saved view or default that still says "calendar" opens the Gantt. */
 const oldView = (v: string): string => (v === "calendar" ? "gantt" : v);
 const STATUS_TONE: Record<ListStatus, "ok" | "info" | "warn" | "muted"> = { active: "info", paused: "warn", done: "ok", archived: "muted" };
@@ -234,7 +234,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
               ) : cur === "gantt" ? (
                 <Gantt listId={list.id} status={status} rows={tasks.rows} visible={visibleIds} moves={moves} onOpen={onOpen} canMove={open} />
               ) : cur === "matrix" ? (
-                <Matrix listId={list.id} status={status} rows={tasks.rows} visible={visibleIds} moves={moves} onOpen={onOpen} canMove={open} />
+                <Matrix listId={list.id} status={status} me={me} visible={visibleIds} moves={moves} onOpen={onOpen} canMove={open} />
               ) : cur === "board" ? (
                 <Board list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} by={boardBy} onBy={setBoardBy} fields={boardChoices} fieldId={boardDef?.id ?? ""} onField={setBoardField} values={bv.values} />
               ) : (

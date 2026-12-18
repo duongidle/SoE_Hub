@@ -11,7 +11,9 @@ import { advFromInput, type AdvInput } from "./filters";
 import { canFillRegion, cfFieldMap, cfIdOf, cfPushdown, cfRefs, fieldsOfTask, loadCfDefs } from "./fields";
 import { openDueRequest } from "./due-requests";
 import { tagsOf, tagWithDescendants } from "./tags";
-import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, watcherIds, type Ctx } from "./tasks";
+import { listNames } from "./lists";
+import { canReopen, isOpen, loadTask, loadTaskAccess, rightsOf, taskOut, vnDate, watcherIds, type Ctx } from "./tasks";
+import { matrixFrom, MATRIX_COLUMNS, MATRIX_ORDER, matrixTasks, MAX_GANTT_TASKS, URGENT_DAYS, type MatrixRow, type MyMatrixOut } from "./views";
 import { driveOfTask } from "./google/task-drive";
 import { inboxExtra, inboxWhere } from "./inbox-prefs";
 import { impliesRole, taskVisibleSql, uuidArray, viewerOf, visiblePred, type TaskFilter, type Viewer } from "./visibility";
@@ -223,6 +225,29 @@ export async function totalTasks(ctx: Ctx, i: TaskListFilters & ListParams & { c
   const r = await ctx.db.execute(sql`SELECT count(*)::int AS n${parts.length > 0 ? sql`, ${sql.join(parts, sql`, `)}` : sql``} FROM ${from} WHERE ${where}`);
   const row = r.rows[0] as Record<string, number | null>;
   return { count: row.n as number, values: i.columns.map((c, n) => ({ field: c.field, agg: c.agg, value: row[`v${n}`] ?? null })) };
+}
+
+/**
+ * The Eisenhower matrix of "Việc của tôi" (design 9.2): the SAME tasks as that screen, with its filters. They are the open or filtered tasks the caller receives (`taskQuery`, so the
+ * visibility function and every filter are the ones of `workspace.task.list`) plus the tasks waiting for the caller's approval, which the screen always shows.
+ * Cells, the caller's own placement and the right to change the priority come from `matrixTasks` (the same as the matrix of a list). Two indexed reads, merged here.
+ */
+export async function myMatrix(ctx: Ctx, i: Pick<TaskListFilters, "status" | "adv" | "adv_expr" | "saved_filter_id"> & { filter?: FilterNode | null }, v: Viewer): Promise<z.infer<typeof MyMatrixOut>> {
+  const today = vnDate(new Date());
+  const read = async (where: SQL): Promise<MatrixRow[]> =>
+    (await ctx.db.execute(sql`SELECT ${MATRIX_COLUMNS} FROM ${matrixFrom(v.userId)} WHERE ${where} ${MATRIX_ORDER} LIMIT ${MAX_GANTT_TASKS + 1}`)).rows as unknown as MatrixRow[];
+  const mine = await taskQuery(ctx, { ...i, assignee_id: v.userId, status: i.status ?? "open" }, v, [], {});
+  const filterSql = compileFilter(i.filter, mine.fields);
+  const waiting = await taskQuery(ctx, { approver_id: v.userId, status: "open" }, v, [sql`t.status = 'review'`], {});
+  const [a, b] = await Promise.all([read(filterSql ? sql`${mine.baseWhere} AND ${filterSql}` : mine.baseWhere), read(waiting.baseWhere)]);
+  const seen = new Set<string>();
+  const merged = [...a, ...b].filter((x) => !seen.has(x.id) && !!seen.add(x.id));
+  merged.sort((x, y) => (x.due_date ?? "9999") < (y.due_date ?? "9999") ? -1 : (x.due_date ?? "9999") > (y.due_date ?? "9999") ? 1 : 0);
+  const truncated = merged.length > MAX_GANTT_TASKS;
+  const rows = truncated ? merged.slice(0, MAX_GANTT_TASKS) : merged;
+  const tasks = await matrixTasks(ctx, v, rows, today);
+  const names = new Map(((await listNames(ctx, [...new Set(rows.map((x) => x.list_id).filter((x): x is string => !!x))])).items as { id: string; name: string }[]).map((l) => [l.id, l.name]));
+  return { today, urgent_days: URGENT_DAYS, tasks: tasks.map((t) => ({ ...t, list_name: t.list_id ? (names.get(t.list_id) ?? null) : null })), truncated };
 }
 
 /** One task for its detail pane: the task, followers, sub-tasks (name, receiver, status), Description and Result, and what the caller may do. */

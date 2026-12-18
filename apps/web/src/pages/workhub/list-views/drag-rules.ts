@@ -252,12 +252,14 @@ export type MatrixDrop =
  * A card dropped on another cell. Important = priority high: dragging along that axis sets High, or Medium when it leaves the top row. Urgent = a deadline within
  * `urgentDays` days: the giver moves the deadline to the last urgent day (or the first day after it); anyone else only places the card in their own view.
  */
-export function decideMatrixDrop(t: Pick<Task, "status" | "assigner_id">, cur: { cell: MatrixCellId; overridden: boolean }, target: MatrixCellId, me: string, today: string, urgentDays: number): MatrixDrop {
+export function decideMatrixDrop(t: Pick<Task, "status" | "assigner_id"> & { can_priority?: boolean }, cur: { cell: MatrixCellId; overridden: boolean }, target: MatrixCellId, me: string, today: string, urgentDays: number): MatrixDrop {
   if (!isOpenStatus(t.status)) return { kind: "deny", reason: "Việc đã đóng, không đổi ô." };
   if (cur.cell === target) return { kind: "none" };
   const a = axesOf(cur.cell);
   const b = axesOf(target);
   const out: Extract<MatrixDrop, { kind: "write" }> = { kind: "write" };
+  // Only a person who may change the priority crosses the Quan trọng axis (the server's rule, sent with each card): refused here, before any command.
+  if (a.important !== b.important && t.can_priority === false) return { kind: "deny", reason: "Bạn không đổi được ưu tiên của việc này, nên không kéo sang hàng khác của trục Quan trọng." };
   if (a.important !== b.important) out.priority = b.important ? "high" : "medium";
   if (a.urgent !== b.urgent) {
     if (t.assigner_id === me) {

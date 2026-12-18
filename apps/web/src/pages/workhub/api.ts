@@ -76,6 +76,9 @@ export const useGantt = (listId: string, status: string, enabled = true) => useQ
 /** The four cells of the Eisenhower matrix of a list. */
 export const useMatrix = (listId: string, status: string, enabled = true) => useQuery({ queryKey: [WS, "matrix", listId, status], enabled, queryFn: () => api<MatrixData>("GET", `/workspace/lists/${listId}/matrix${qs({ status })}`) });
 
+/** The matrix of Việc của tôi: the tasks of that screen with its filters (`status`, quick `filter`, advanced `adv` or the saved filter `saved_filter_id`). */
+export const useMyMatrix = (params: { status: string; filter?: unknown; adv?: unknown; saved_filter_id?: string }, enabled = true) => useQuery({ queryKey: [WS, "matrix", "my", params], enabled, queryFn: () => api<MatrixData>("GET", `/workspace/my/matrix${qs({ ...params, filter: params.filter as object | undefined, adv: params.adv as object | undefined })}`) });
+
 export const useList = (id: string | null) => useQuery({ queryKey: [WS, "list", id], enabled: !!id, retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, queryFn: () => api<ListDetail>("GET", `/workspace/lists/${id}`) });
 
 /** `rowId`: the task is opened from the Datahub row it is attached to (read only for a person with no role on it). */

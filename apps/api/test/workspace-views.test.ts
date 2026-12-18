@@ -276,3 +276,79 @@ describe("bulk update", () => {
     expect(((await db.execute(sql`SELECT view_type FROM ws_saved_views /*scope:system*/ WHERE id = ${v.id}::uuid`)).rows[0] as { view_type: string }).view_type).toBe("gantt");
   });
 });
+
+describe("my matrix (Việc của tôi)", () => {
+  const ids = (xs: Any[]) => xs.map((x) => x.id).sort();
+  it("is the task set of Việc của tôi with the same filters, with list names, own cells and the right to change the priority", async () => {
+    const l = await listWith();
+    const a = await mk(userA2, l, { name: "my-a", priority: "high", due_date: day(1) });
+    const b = await mk(userA2, l, { name: "my-b", priority: "low", due_date: day(9) });
+    const free = await userA1("workspace.task.create", { name: "my-free", assignee_id: org.userA1.id, due_date: day(1) });
+    const other = await mk(userA2, l, { name: "my-other", assignee_id: org.userA2.id });
+    const closed = await mk(userA2, l, { name: "my-closed" });
+    await userA1("workspace.task.status.set", { id: closed.id, status: "done", version: closed.version }).catch(() => undefined);
+    const m = await userA1("workspace.task.my_matrix", {});
+    const listed = await userA1("workspace.task.list", { assignee_id: org.userA1.id, status: "open", limit: 200 });
+    // The same tasks as the screen (nothing of another person, nothing closed), and the cell of each.
+    expect(ids(m.tasks.filter((x: Any) => x.assignee_id === org.userA1.id))).toEqual(ids(listed.items));
+    expect(m.tasks.map((x: Any) => x.id)).not.toContain(other.id);
+    expect(m.truncated).toBe(false);
+    const by = (id: string) => m.tasks.find((x: Any) => x.id === id);
+    expect(by(a.id)).toMatchObject({ cell: "q1", list_id: l, can_priority: true, assigner_id: org.userA2.id });
+    expect(by(a.id).list_name).toContain("List 10K");
+    expect(by(b.id).cell).toBe("q4");
+    expect(by(free.id)).toMatchObject({ list_id: null, list_name: null, can_priority: true });
+    // The own cell is the caller's alone and is read here as in the matrix of a list.
+    await userA1("workspace.task.matrix.set", { id: b.id, urgent: true });
+    expect((await userA1("workspace.task.my_matrix", {})).tasks.find((x: Any) => x.id === b.id)).toMatchObject({ cell: "q3", overridden: true });
+    expect((await userA2("workspace.list.matrix", { id: l })).tasks.find((x: Any) => x.id === b.id).cell).toBe("q4");
+  });
+
+  it("the filters of the screen narrow it: priority and name (filter), status", async () => {
+    const l = await listWith();
+    const hi = await mk(userA2, l, { name: "lọc-cao", priority: "high" });
+    const lo = await mk(userA2, l, { name: "lọc-thấp", priority: "low" });
+    const f = await userA1("workspace.task.my_matrix", { filter: JSON.stringify({ field: "priority", op: "eq", value: "high" }) });
+    expect(f.tasks.map((x: Any) => x.id)).toContain(hi.id);
+    expect(f.tasks.map((x: Any) => x.id)).not.toContain(lo.id);
+    const n = await userA1("workspace.task.my_matrix", { filter: JSON.stringify({ field: "name", op: "contains", value: "lọc-thấp" }) });
+    expect(ids(n.tasks)).toEqual([lo.id]);
+    expect((await userA1("workspace.task.my_matrix", { status: "closed" })).tasks.map((x: Any) => x.id)).not.toContain(hi.id);
+  });
+
+  it("a private task of someone else, or a task the caller does not see, never shows; the person who only approves cannot change the priority", async () => {
+    const priv = await userA2("workspace.task.create", { name: "riêng tư của A2", assignee_id: org.userA2.id, is_private: true });
+    expect((await userA1("workspace.task.my_matrix", {})).tasks.map((x: Any) => x.id)).not.toContain(priv.id);
+    expect((await userB1("workspace.task.my_matrix", {})).tasks.map((x: Any) => x.id)).not.toContain(priv.id);
+    const l = await listWith();
+    const w = await mk(userA2, l, { name: "chờ A1 duyệt", assignee_id: org.userA2.id });
+    await t.c.db.db.execute(sql`UPDATE ws_tasks SET status = 'review', current_approver_id = ${org.userA1.id}::uuid /*scope:system*/ WHERE id = ${w.id}::uuid`);
+    const x = (await userA1("workspace.task.my_matrix", {})).tasks.find((y: Any) => y.id === w.id);
+    expect(x).toBeDefined();
+    // A1 is a member of the list but not the receiver or giver of this task: updateTask refuses the priority too (one rule).
+    expect(x.can_priority).toBe(false);
+    const fresh = await get(userA1, w.id);
+    expect((await fails(userA1("workspace.task.update", { id: w.id, version: fresh.version, priority: "high" }))).code).toBe("forbidden");
+    // Its giver and receiver can.
+    expect((await userA2("workspace.task.my_matrix", {})).tasks.find((y: Any) => y.id === w.id).can_priority).toBe(true);
+  });
+
+  it("stops at the limit and says so (truncated)", async () => {
+    const l = await listWith();
+    const base = await mk(userA2, l, { name: "gốc-giới-hạn" });
+    const cols = (await t.c.db.db.execute(sql`SELECT column_name FROM information_schema.columns WHERE table_name = 'ws_tasks' AND column_name NOT IN ('id', 'generated_tsv', 'name_tsv') AND is_generated = 'NEVER' ORDER BY ordinal_position`)).rows.map((x) => (x as { column_name: string }).column_name);
+    const list = sql.join(cols.map((c) => sql.identifier(c)), sql`, `);
+    await t.c.db.db.execute(sql`INSERT INTO ws_tasks (id, ${list}) SELECT gen_random_uuid(), ${list} FROM ws_tasks /*scope:system*/, generate_series(1, 2001) WHERE id = ${base.id}::uuid`);
+    const m = await userA1("workspace.task.my_matrix", {});
+    expect(m.truncated).toBe(true);
+    expect(m.tasks).toHaveLength(2000);
+    await t.c.db.db.execute(sql`UPDATE ws_tasks SET deleted_at = now() /*scope:system*/ WHERE list_id = ${l}::uuid`);
+  });
+
+  it("a list matrix says the same about the priority", async () => {
+    const l = await listWith();
+    const a = await mk(userA2, l, { name: "can-prio" });
+    const mat = await userA1("workspace.list.matrix", { id: l });
+    expect(mat.tasks.find((x: Any) => x.id === a.id)).toMatchObject({ can_priority: true, assigner_id: org.userA2.id, list_id: l });
+  });
+});

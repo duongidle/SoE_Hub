@@ -179,8 +179,14 @@ export interface DepWarning { code: DepWarningCode; predecessor_at: string; succ
 export interface GanttDep { before_id: string; after_id: string; kind: DepKind; warning: DepWarning | null }
 export interface GanttData { list_id: string; tasks: GanttTask[]; groups: GanttGroup[]; deps: GanttDep[]; truncated: boolean }
 export type MatrixCellKey = "q1" | "q2" | "q3" | "q4";
-export interface MatrixTask { id: string; name: string; status: string; priority: "high" | "medium" | "low" | null; due_date: string | null; assignee_id: string | null; assignee_name?: string | null; section_id: string | null; version: number; important: boolean; urgent: boolean; overridden: boolean; cell: MatrixCellKey }
-export interface MatrixData { today: string; urgent_days: number; tasks: MatrixTask[] }
+export interface MatrixTask {
+  id: string; name: string; status: string; priority: "high" | "medium" | "low" | null; due_date: string | null; assignee_id: string | null; assignee_name?: string | null; assigner_id: string; list_id: string | null;
+  /** Only the matrix of Việc của tôi: the name of the list (null: no list, or one the person may not know). */
+  list_name?: string | null; section_id: string | null; version: number; important: boolean; urgent: boolean; overridden: boolean;
+  /** The person may change the priority: without it a drag across the Quan trọng axis is refused before anything is sent. */
+  can_priority: boolean; cell: MatrixCellKey;
+}
+export interface MatrixData { today: string; urgent_days: number; tasks: MatrixTask[]; truncated?: boolean }
 
 export type CommentObject = "task" | "list" | "row";
 export interface CommentTarget { type: CommentObject; id: string; /** A private task: mentioning another person makes it public, the box asks first. */ isPrivate?: boolean; /** The Datahub table, required for a row. */ tableId?: string; /** A task opened from the row it is attached to (the way in of someone who only sees the row). */ rowId?: string }
