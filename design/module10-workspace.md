@@ -652,6 +652,13 @@ Dương chốt 18/12/2026. Mục đích: mọi người xem, tạo, sửa lịch
 
 **AI**: menu riêng của Lịch trong Module 5 (Xem: đọc lịch mình và lịch người khác theo chia sẻ Google; Sửa: tạo, sửa, xoá, trả lời, mời khách). Dương 18/12: AI được tạo sự kiện, kể cả mời khách. Tool chọn lọc (xem lịch, lưu sự kiện) nếu còn chỗ trong trần 30, không thì qua `soe_call`.
 
+**Tạo việc từ lịch và giao diện (Dương chốt 18/12/2026, 10U-E)**
+
+- **Popup tạo nhanh có hai tab Sự kiện | Việc** (như Google Calendar). Tab Việc: tên, list (mặc định Inbox), ưu tiên; khoảng giờ vừa chọn thành **Lịch làm**; ô "Ghi vào Google Calendar" (dùng lại 10T). Tạo bằng `workspace.task.create`.
+- **Nút "Tạo việc" trên thẻ sự kiện Google:** tạo **việc mới** chép tên, giờ sự kiện thành Lịch làm, deal tuỳ chọn; thay nút "Gắn vào deal" (gắn deal chỉ là một trường của hộp này). Bấm lại trên cùng sự kiện thì mở việc đã tạo.
+- **Bố cục và thao tác theo Google Calendar:** nút Tạo ở đầu cột trái; cột trái: lịch tháng nhỏ, Tìm người, Lịch của tôi, Lịch của người khác; thanh trên: Hôm nay, ‹ ›, tiêu đề khoảng ngày, chế độ xem; bấm ô trống hoặc kéo là mở **popup nhỏ cạnh khối** (khối tạm vẫn hiện trên lưới, mặc định 1 giờ khi bấm), Enter lưu, Esc đóng, "Thêm tuỳ chọn" mở hộp đầy đủ; thẻ chi tiết mở **cạnh khối** với hàng nút trên đầu (Sửa, Xoá, Tạo việc, Đóng); bấm tiêu đề ngày thì xuống chế độ Ngày; chế độ Tháng có "+N" khi đầy.
+- **Màu và khối theo mockup `design/SoE HUB_giao dien v1/mockups/Lich.dc.html`, `LichThang.dc.html`:** nền nhạt theo màu lịch, viền mảnh, chữ đậm cùng màu, không vạch dày bên trái; tay kéo giãn chỉ hiện khi rê chuột; sự kiện đã qua nhạt hơn; nhãn giờ thẳng đường kẻ; chip "Hạn:" của việc nhạt hơn sự kiện; nghỉ trưa nhạt. Lịch của Workhub đổi theo (cùng thành phần).
+
 **Dời** (`update_v1.2.md`): Google tự báo về khi lịch đổi (`events.watch`: cần HTTPS có chứng chỉ thật, mỗi kênh phải tự gia hạn; đồng bộ lại khi mở màn đã đủ cho bản đầu); "Tìm giờ trống chung" cho nhiều người. **Không làm**: đặt phòng họp, tạo lịch phụ, cài đặt chia sẻ lịch (vào thẳng Google).
 
 ## 9. Giao diện
