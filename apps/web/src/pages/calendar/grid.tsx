@@ -16,6 +16,10 @@ export const OPEN_AT_MIN = 7 * 60 + 30;
 /** Its place in the scroll area: the hours before it plus the padding above the first hour line (`pt-3`). */
 export const OPEN_SCROLL_PX = (OPEN_AT_MIN / 60) * HOUR_PX + 12;
 export const SLOT = 30;
+/** The hours of the night, shaded like the lunch break: from midnight to this minute, and from this minute to midnight. */
+export const NIGHT_END_MIN = 7 * 60;
+export const NIGHT_START_MIN = 21 * 60;
+const SHADE = "pointer-events-none absolute inset-x-0 z-[1] bg-foreground/[0.045]";
 export const SLOT_PX = (HOUR_PX * SLOT) / 60;
 export const SLOTS = (24 * 60) / SLOT;
 
@@ -103,7 +107,9 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
       }}
       onPointerCancel={() => setDrag(null)}>
       {Array.from({ length: SLOTS }, (_, i) => <Slot key={i} day={day} minute={i * SLOT} />)}
-      {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className="pointer-events-none absolute inset-x-0 z-[1] overflow-hidden [background-image:repeating-linear-gradient(135deg,color-mix(in_srgb,var(--border)_75%,var(--card))_0_5px,var(--lane)_5px_10px)]" style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }} />}
+      <div aria-hidden data-testid="cal-night-am" className={SHADE} style={{ top: 0, height: (NIGHT_END_MIN / 60) * HOUR_PX }} />
+      <div aria-hidden data-testid="cal-night-pm" className={SHADE} style={{ top: (NIGHT_START_MIN / 60) * HOUR_PX, height: ((1440 - NIGHT_START_MIN) / 60) * HOUR_PX }} />
+      {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className={SHADE} style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }} />}
       {/* The lane: the width the blocks are laid out in. It stops `LANE_GAP` short of the right line of the day (about 10px; 4px in a narrow column), so the blocks of two days next to each other never touch; the empty strip stays part of the day (drag or click there still creates). */}
       <div data-testid="cal-lane" className="pointer-events-none absolute inset-y-0 left-0 right-1 @min-[8rem]:right-2.5 [&>*:not(.pointer-events-none)]:pointer-events-auto">
         {children}

@@ -88,7 +88,7 @@ export function CalendarPage() {
     ...tasks.filter((t) => t.plan_start).map((t) => ({ key: `t|${t.id}`, start: t.plan_start!, end: new Date(Date.parse(t.plan_start!) + durationOf(t) * 60_000).toISOString(), all_day: false, task: t })),
   ], [events, tasks, people]);
 
-  const [who, setWho] = useState<PersonEntry | null>(null);
+  const [who, setWho] = useState<{ entry: PersonEntry; el: HTMLElement } | null>(null);
   const [draft, setDraft] = useState<{ d: Draft; n: number } | null>(null);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
   const [activeTask, setActiveTask] = useState<Task | null>(null);
@@ -99,7 +99,7 @@ export function CalendarPage() {
 
   const calId = primaryOf(calendars);
   const canCreate = !!data?.linked;
-  const openDraft = (d: Draft) => { panels.close(); setDraft((x) => ({ d, n: (x?.n ?? 0) + 1 })); };
+  const openDraft = (d: Draft) => { panels.close(); setWho(null); setDraft((x) => ({ d, n: (x?.n ?? 0) + 1 })); };
   const createAt = (day: string, s: number, e: number) => { if (canCreate) openDraft(newDraft(day, s, e, calId)); };
   const createButton = () => {
     if (!canCreate) return;
@@ -109,7 +109,9 @@ export function CalendarPage() {
     createAt(day, s, e);
   };
   const toggle = (id: string) => select.mutate(calendars.filter((c) => (c.id === id ? !c.selected : c.selected)).map((c) => c.id), { onError: failed });
-  const openTask = (id: string) => setOpenTaskId(id);
+  const openTask = (id: string) => { setWho(null); setOpenTaskId(id); };
+  const openEvent = (i: CalItem, el?: HTMLElement | null) => { setWho(null); panels.open(i, el); };
+  const openPerson = (entry: PersonEntry, el: HTMLElement) => { panels.close(); setWho({ entry, el }); };
 
   const heightOf = (start: number, end: number): number => Math.max(20, ((end - start) / 60) * HOUR_PX - 2);
   const pos = (b: { start: number; end: number; left: number; width: number }, key: string) => ({ top: (b.start / 60) * HOUR_PX, height: heightOf(b.start, grow?.key === key ? grow.end : b.end), ...spotOf(b) });
@@ -157,7 +159,7 @@ export function CalendarPage() {
       }
       const ev = it.ev!;
       return (
-        <EventChip key={`${it.key}|${day}`} item={ev} day={day} color={colors.get(ev.calendar_id)} dragId={`ev|${ev.calendar_id}|${ev.event_id}|${day}`} onOpen={panels.open} className="absolute z-[2] flex flex-col px-1.5 py-0.5" style={pos(b, it.key)}>
+        <EventChip key={`${it.key}|${day}`} item={ev} day={day} color={colors.get(ev.calendar_id)} dragId={`ev|${ev.calendar_id}|${ev.event_id}|${day}`} onOpen={openEvent} className="absolute z-[2] flex flex-col px-1.5 py-0.5" style={pos(b, it.key)}>
           <BlockText title={ev.title || "(Không có tiêu đề)"} mark={maybeMark(ev.response_status)} time={short ? vnTime(ev.start) : `${vnTime(ev.start)} - ${vnTime(ev.end)}`} height={pos(b, it.key).height} />
           <EventResizeEdge item={ev} start={b.start} end={b.end} onDrag={(end) => setGrow(end === null ? null : { key: it.key, end })} onDone={(end) => void moves.commit(ev, resizedWhen(day, end))} />
         </EventChip>
@@ -165,9 +167,9 @@ export function CalendarPage() {
     }),
     tempBlock(day),
   ];
-  const evChip = (e: CalItem, day: string, cls: string) => <EventChip key={`${e.calendar_id}|${e.event_id}|${day}`} item={e} day={day} color={colors.get(e.calendar_id)} dragId={`ev|${e.calendar_id}|${e.event_id}|${day}`} onOpen={panels.open} className={cls}><span className="block truncate font-medium">{e.title || "(Không có tiêu đề)"}</span></EventChip>;
+  const evChip = (e: CalItem, day: string, cls: string) => <EventChip key={`${e.calendar_id}|${e.event_id}|${day}`} item={e} day={day} color={colors.get(e.calendar_id)} dragId={`ev|${e.calendar_id}|${e.event_id}|${day}`} onOpen={openEvent} className={cls}><span className="block truncate font-medium">{e.title || "(Không có tiêu đề)"}</span></EventChip>;
   const personChip = (p: PersonEntry, cls: string, style?: React.CSSProperties, timed?: boolean) => (
-    <PersonChip key={`${p.key}|${style ? "t" : "s"}`} entry={p} onOpen={setWho} className={cls} style={style}>
+    <PersonChip key={`${p.key}|${style ? "t" : "s"}`} entry={p} onOpen={openPerson} className={cls} style={style}>
       {timed ? <BlockText title={p.who.label} mark={maybeMark(p.who.response)} time={`${vnTime(p.start)} - ${vnTime(p.end)}`} height={Number(style?.height ?? 20)} /> : <span className="block truncate font-medium">{maybeMark(p.who.response)}{p.who.label}</span>}
     </PersonChip>
   );
@@ -249,7 +251,7 @@ export function CalendarPage() {
       {moves.dialog}
       {taskMoves.dialog}
       {openTaskId && uid && <TaskPanel key={openTaskId} id={openTaskId} me={uid} onClose={() => setOpenTaskId(null)} onOpenTask={setOpenTaskId} />}
-      {who && <PersonCard entry={who} onClose={() => setWho(null)} />}
+      {who && <PersonCard key={who.entry.key} entry={who.entry} anchorEl={who.el} onClose={() => setWho(null)} />}
     </div>
     </MineColorContext.Provider>
   );

@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useMemo, useState } from "react";
-import { Input, Modal } from "@/components/ui/form";
+import { Clock, User } from "lucide-react";
+import { Input } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -9,6 +10,7 @@ import { CAL, CALENDAR_POLL_MS, usePeopleSearch } from "./api";
 import { blockStyle, freeColor, modernColor, type Answer } from "./color-model";
 import { isEmail } from "./event-model";
 import type { Timed } from "./layout";
+import { PanelFrame, PanelRow, PanelTitle } from "./panel-parts";
 
 /** Other people's calendars laid over mine (design module10 8.3, "Xem lịch người khác"). Who is laid over is kept in the pref `calendar.overlay`; what each person shows depends on what they share with me. */
 
@@ -92,10 +94,10 @@ export const personEntry = (s: { person: Overlaid; color: string; item: PersonIt
 });
 
 /** An event of someone else: read only; a click opens a small card. "Bận" when I may see only that the time is taken. */
-export function PersonChip({ entry, onOpen, className, style, children }: { entry: PersonEntry; onOpen: (e: PersonEntry) => void; className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
+export function PersonChip({ entry, onOpen, className, style, children }: { entry: PersonEntry; onOpen: (e: PersonEntry, el: HTMLElement) => void; className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
   const w = entry.who;
   return (
-    <button type="button" onClick={() => onOpen(entry)} data-testid="cal-person-event" data-email={w.email} aria-label={`${w.name}: ${w.label}`} title={`${w.name}: ${w.label}`}
+    <button type="button" onClick={(e) => onOpen(entry, e.currentTarget)} data-testid="cal-person-event" data-person-key={entry.key} data-email={w.email} aria-label={`${w.name}: ${w.label}`} title={`${w.name}: ${w.label}`}
       style={{ ...blockStyle(w.color, w.response), ...style }}
       className={cn("flex flex-col items-stretch justify-start overflow-hidden rounded-md text-left text-[11px] leading-[15px] hover:z-[4] focus-visible:z-[4]", w.response === "declined" && "line-through", className)}>
       {children ?? <span className="block truncate">{w.label}</span>}
@@ -103,17 +105,19 @@ export function PersonChip({ entry, onOpen, className, style, children }: { entr
   );
 }
 
-export function PersonCard({ entry, onClose }: { entry: PersonEntry; onClose: () => void }) {
+export function PersonCard({ entry, anchorEl, onClose }: { entry: PersonEntry; anchorEl?: HTMLElement | null; onClose: () => void }) {
   const w = entry.who;
   const day = (iso: string) => vnDateOf(iso).split("-").reverse().join("/");
   const when = entry.all_day ? `Cả ngày ${day(entry.start)}` : `${day(entry.start)} · ${vnTime(entry.start)} - ${vnTime(entry.end)}`;
+  const anchor = () => (anchorEl?.isConnected ? anchorEl : document.querySelector<HTMLElement>(`[data-person-key="${CSS.escape(entry.key)}"]`));
   return (
-    <Modal title={w.label} open onClose={onClose} maxWidth="max-w-sm">
-      <div className="flex flex-col gap-2 text-sm" data-testid="person-card">
-        <div className="flex items-center gap-2"><span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: w.color }} /><span className="tabular-nums">{when}</span></div>
-        <p className="text-xs text-muted-foreground">{w.name}{w.name !== w.email ? ` · ${w.email}` : ""}</p>
+    <PanelFrame anchor={anchor} label={w.label} onClose={onClose} testid="person-card">
+      <PanelTitle color={w.color}>{w.label}</PanelTitle>
+      <div className="flex flex-col gap-2.5">
+        <PanelRow icon={Clock} label="Thời gian"><span className="tabular-nums">{when}</span></PanelRow>
+        <PanelRow icon={User} label="Người"><span className="block">{w.name}</span>{w.name !== w.email && <span className="block text-xs text-muted-foreground">{w.email}</span>}</PanelRow>
       </div>
-    </Modal>
+    </PanelFrame>
   );
 }
 

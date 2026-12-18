@@ -239,9 +239,29 @@ test("tìm người: gợi ý, chồng lịch ba mức access, tick bật tắt,
   expect(calls.filter((x) => x.path === "/prefs/overlay").at(-1)?.body).toEqual([{ email: "minh@congty.vn", name: "Minh Trần" }, { email: "lan@congty.vn", name: null }, { email: "khoa@congty.vn", name: null }]);
   await leadS.shot("lich-chong-nguoi");
   // Read only: a click opens a small card.
-  await page.getByTestId("cal-person-event").filter({ hasText: "Họp khách Thuận Phát" }).click();
+  const desktop = test.info().project.name === "desktop";
+  const chip = page.getByTestId("cal-person-event").filter({ hasText: "Họp khách Thuận Phát" });
+  await chip.click();
   await expect(page.getByTestId("person-card")).toContainText("Minh Trần");
+  if (desktop) {
+    // a small panel beside the block (no dark backdrop, no box in the middle of the screen), same width as the card of my own event
+    await expect(page.locator(".bg-overlay")).toHaveCount(0);
+    const c = (await page.getByTestId("person-card").boundingBox())!;
+    const b = (await chip.boundingBox())!;
+    expect(c.x >= b.x + b.width - 1 || c.x + c.width <= b.x + 1).toBe(true);
+    expect(Math.abs(c.width - 23 * 16)).toBeLessThanOrEqual(2);
+    await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/cl-person.png" });
+    // another block while open: the panel moves to it
+    await page.getByTestId("cal-person-event").filter({ hasText: "Bận" }).first().click();
+    await expect(page.getByTestId("person-card")).toHaveCount(1);
+    await expect(page.getByTestId("person-card")).toContainText("Bận");
+    // the night and the lunch break are only a light background
+    await expect(page.getByTestId("cal-night-am").first()).toHaveAttribute("aria-hidden", "true");
+    expect(await page.getByTestId("cal-night-am").first().evaluate((el) => el.getBoundingClientRect().height)).toBeCloseTo(7 * 56, 0);
+    expect(await page.getByTestId("cal-night-pm").first().evaluate((el) => el.getBoundingClientRect().height)).toBeCloseTo(3 * 56, 0);
+  }
   await page.keyboard.press("Escape");
+  await expect(page.getByTestId("person-card")).toHaveCount(0);
   await page.getByTestId("people-row").filter({ hasText: "Minh Trần" }).getByTestId("people-tick").uncheck();
   await expect(page.getByTestId("cal-person-event").filter({ hasText: "Họp khách Thuận Phát" })).toHaveCount(0);
   await expect(page.getByTestId("cal-person-event")).toHaveCount(1);
