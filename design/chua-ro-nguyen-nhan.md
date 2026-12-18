@@ -48,3 +48,6 @@ Mỗi mục ghi: tên test hoặc chỗ lỗi, lệnh, tần suất, đã thử 
 
 - **14/12/2026, Workhub (V1-U13):** ô Khách/Link họp của việc "Họp khởi động" (dev) lưu trùng chuỗi ("Anh TuấnAnh Tuấn", "meet.google.com/abcmeet.google.com/abc"; lần sửa web 13:37 trong `ws_task_history`). Server lưu nguyên giá trị nhận, `InlineText` chỉ render một chuỗi; chưa tái hiện, nghi gõ/dán hai lần hoặc bộ gõ tiếng Việt. Một dòng, đã sửa tay dữ liệu dev. Thấy lại thì ghi cách tái hiện.
 
+## workhub-workload.spec.ts ca "gợi ý dời: khe bị chiếm giữa chừng" (~dòng 376), 19/12/2026
+
+Một lần fail rồi pass lại (agent trước, buổi tối). Chạy lại cả file `--repeat-each=6` lúc 2h sáng giờ VN: ca này pass 6/6, không tái hiện. Chưa rõ nguyên nhân (nghi phụ thuộc giờ trong ngày: gợi ý dời cần còn khe trong ca hôm nay). Ghi nhận thêm: ca "ảnh biểu đồ" (~dòng 319) luôn fail khi ngày chạy là thứ Bảy hoặc Chủ nhật (`vnDay(0)` không có cột trong biểu đồ), lỗi của spec theo ngày, không phải của giao diện.
