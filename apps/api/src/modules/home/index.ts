@@ -33,6 +33,7 @@ export const PREF_SCHEMAS = {
   "workhub.keys": z.record(z.string().min(1).max(60), z.string().min(1).max(20)).refine((m) => Object.keys(m).length <= 60, "Quá nhiều phím.").refine((m) => { const v = Object.values(m).filter((x) => x !== "none"); return new Set(v).size === v.length; }, "Hai việc không dùng chung một phím.").describe("Phím tắt Workhub đã đổi: {mã lệnh: phím}; `none` = bỏ phím. Lệnh không có trong bảng dùng phím mặc định. Một phím chỉ gán cho một lệnh."),
   "workhub.pomodoro": z.object({ work_min: z.number().int().min(1).max(240), break_min: z.number().int().min(0).max(120) }).describe("Pomodoro của Workhub: số phút làm và số phút nghỉ (mặc định 25 và 5)."),
   "calendar.overlay": z.array(z.object({ email: z.email().max(320), name: z.string().max(200).nullable().optional() })).max(10).describe("Người đang chồng lịch ở menu Lịch (tối đa 10): [{email, name}], theo thứ tự."),
+  "calendar.quick": z.object({ tab: z.enum(["event", "task"]), gcal: z.boolean() }).describe("Popup tạo nhanh ở menu Lịch: tab dùng lần trước (event = Sự kiện, task = Việc) và có ghi việc vào Google Calendar không."),
   "notify.quiet": QuietPref.describe("Giờ yên lặng của Web Push: {enabled, from, to, days}. Trong giờ yên lặng thông báo vẫn vào chuông nhưng không đẩy tới thiết bị (trừ loại quan trọng và nhắc hẹn, nhắc hạn). Mặc định 21:00-07:30 và Chủ nhật (days: 0 = Chủ nhật … 6 = thứ Bảy)."),
   theme: ThemePrefSchema.describe("Giao diện cá nhân: chế độ sáng/tối, màu nhấn, nền sau app, nền trong trang. Chỉ nhận mã có sẵn, không nhận mã màu."),
 } as const;
@@ -163,7 +164,7 @@ export const homeOperations = [
     input: z.object({ key: PrefKey }),
     output: z.object({ key: z.string(), value: z.unknown() }),
     http: { method: "GET", path: "/me/prefs/:key" },
-    handler: async (ctx, i) => ({ key: i.key, value: (await readPref(ctx.db, ctx.actor.userId, i.key)) ?? (i.key === "theme" ? DEFAULT_THEME : i.key === "workhub.keys" ? {} : i.key === "workhub.pomodoro" ? { work_min: 25, break_min: 5 } : i.key === "notify.quiet" ? DEFAULT_QUIET : []) }),
+    handler: async (ctx, i) => ({ key: i.key, value: (await readPref(ctx.db, ctx.actor.userId, i.key)) ?? (i.key === "theme" ? DEFAULT_THEME : i.key === "workhub.keys" ? {} : i.key === "workhub.pomodoro" ? { work_min: 25, break_min: 5 } : i.key === "notify.quiet" ? DEFAULT_QUIET : i.key === "calendar.quick" ? { tab: "event", gcal: true } : []) }),
   }),
 
   defineCommand({
@@ -178,7 +179,7 @@ export const homeOperations = [
     handler: async (ctx, i) => {
       const parsed = PREF_SCHEMAS[i.key].safeParse(i.value);
       if (!parsed.success) throw new AppError("validation_error", "Giá trị tuỳ chọn không hợp lệ.", { reason: "pref_invalid", key: i.key });
-      if (i.key === "theme" || i.key === "workhub.keys" || i.key === "workhub.pomodoro" || i.key === "notify.quiet" || i.key === "calendar.overlay") {
+      if (i.key === "theme" || i.key === "workhub.keys" || i.key === "workhub.pomodoro" || i.key === "notify.quiet" || i.key === "calendar.overlay" || i.key === "calendar.quick") {
         await writePref(ctx.db, ctx.actor.userId, i.key, parsed.data);
         return { key: i.key, value: parsed.data };
       }

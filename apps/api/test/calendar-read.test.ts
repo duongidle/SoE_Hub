@@ -280,6 +280,13 @@ describe("other people's calendars", () => {
     expect((await a2("home.prefs.get", { key: "calendar.overlay" })).value).toEqual([]);
     expect((await fails(a1("home.prefs.set", { key: "calendar.overlay", value: [{ email: "nope" }] }))).details.reason).toBe("pref_invalid");
   });
+  it("the tab of the quick box and the Google tick are remembered per person (calendar.quick)", async () => {
+    expect((await a1("home.prefs.get", { key: "calendar.quick" })).value).toEqual({ tab: "event", gcal: true });
+    await a1("home.prefs.set", { key: "calendar.quick", value: { tab: "task", gcal: false } });
+    expect((await a1("home.prefs.get", { key: "calendar.quick" })).value).toEqual({ tab: "task", gcal: false });
+    expect((await a2("home.prefs.get", { key: "calendar.quick" })).value).toEqual({ tab: "event", gcal: true });
+    expect((await fails(a1("home.prefs.set", { key: "calendar.quick", value: { tab: "x", gcal: true } }))).details.reason).toBe("pref_invalid");
+  });
 });
 
 describe("the MCP tool calendar", () => {

@@ -148927,6 +148927,7 @@
                 "workhub.keys",
                 "workhub.pomodoro",
                 "calendar.overlay",
+                "calendar.quick",
                 "notify.quiet",
                 "theme"
               ]
@@ -149057,6 +149058,7 @@
                 "workhub.keys",
                 "workhub.pomodoro",
                 "calendar.overlay",
+                "calendar.quick",
                 "notify.quiet",
                 "theme"
               ]
