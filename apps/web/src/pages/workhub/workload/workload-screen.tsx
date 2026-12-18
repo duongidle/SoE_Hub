@@ -12,7 +12,7 @@ import { patch, taskPath, useAct } from "../api";
 import { PRIORITY_LABEL, vnTime } from "../model";
 import { vnInstant } from "../list-views/drag-rules";
 import { useWorkload, useWorkloadConfig } from "./use-workload";
-import { dayLabel, dayTone, fillText, hoursText, overText, privateText, SOURCE_LABEL, suggestedSlot, suggestionText, type DayTone, type WDay, type WorkloadData, type WSuggestion } from "./workload-model";
+import { dayLabel, dayNote, dayTone, fillText, hoursText, overText, privateText, SOURCE_LABEL, suggestedSlot, suggestionText, type DayTone, type WDay, type WorkloadData, type WSuggestion } from "./workload-model";
 
 const TONE_CELL: Record<DayTone, string> = {
   off: "border-border-soft bg-muted/50 text-faint",
@@ -23,12 +23,12 @@ const TONE_CELL: Record<DayTone, string> = {
 const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad-dot/90", busy: "bg-warn-dot", ok: "bg-calc" };
 
 /** The line over a day, from the server's numbers: "Việc 8h · Họp 1h" and, past the capacity, "Vượt 1h" in red. */
-function DaySummary({ day }: { day: WDay }) {
+function DaySummary({ day, capMin }: { day: WDay; capMin: number }) {
   const cls = "text-xs font-normal tabular-nums text-muted-foreground";
-  if (day.planned_min === 0 && day.meeting_min === 0) return <span className={cls} data-testid="workload-summary">Chưa có việc</span>;
+  const n = dayNote(day, capMin);
   return (
     <span className={cls} data-testid="workload-summary">
-      Việc {hoursText(day.planned_min)} · Họp {hoursText(day.meeting_min)}{day.overloaded && <> · <span className="font-semibold text-bad">Vượt {hoursText(day.over_min)}</span></>}
+      Việc {hoursText(day.planned_min)} · Họp {hoursText(day.meeting_min)} · <span className={n.over ? "font-semibold text-bad" : undefined}>{n.text}</span>
     </span>
   );
 }
@@ -43,7 +43,7 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
         const l = dayLabel(d.date);
         return (
           <li key={d.date}>
-            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, vượt ${hoursText(d.over_min)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
+            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? `${fillText(d)}, ${dayNote(d, d.capacity_min).text.toLowerCase()}` : "ngày nghỉ"}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
               className={cn("flex w-full min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1.5 text-left transition-colors hover:border-primary-border", TONE_CELL[tone], selected === d.date && "ring-1 ring-primary/40")}>
               <span className="flex min-w-0 flex-col overflow-hidden text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60"><span className={cn("block h-full rounded-full", TONE_BAR[tone])} style={{ width: `${d.working ? d.fill_pct : 0}%` }} /></span>
@@ -94,7 +94,8 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
           {work.map((d) => {
             const tone = dayTone(d);
             const l = dayLabel(d.date);
-            const title = `${l.weekday} ${l.dm}: việc ${hoursText(d.planned_min)}, họp ${hoursText(d.meeting_min)}${d.overloaded ? `, vượt ${hoursText(d.over_min)}` : ""}`;
+            const note = dayNote(d, cap);
+            const title = `${l.weekday} ${l.dm}: việc ${hoursText(d.planned_min)}, họp ${hoursText(d.meeting_min)}, ${note.text.toLowerCase()}`;
             return (
               <li key={d.date} className="min-w-0 flex-1">
                 <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={title} title={title} data-testid={`workload-day-${d.date}`} data-tone={tone}
@@ -115,7 +116,7 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
                     <span aria-hidden className="pointer-events-none absolute inset-x-0 z-[1] h-0.5 [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#fff)]" style={{ bottom: line - 1, background: DASH }} data-testid="workload-capacity-line" />
                     {selected === d.date && <span aria-hidden className="absolute inset-0 z-[2] rounded-xl ring-2 ring-inset ring-primary" />}
                   </span>
-                  <span className="h-4 text-xs font-semibold tabular-nums text-bad" data-testid="workload-over">{d.overloaded ? `Vượt ${hoursText(d.over_min)}` : ""}</span>
+                  <span className={cn("h-4 text-xs tabular-nums", note.over ? "font-semibold text-bad" : "text-muted-foreground")} data-testid="workload-over">{note.text}</span>
                 </button>
               </li>
             );
@@ -137,6 +138,7 @@ const BOX_HEAD = "flex shrink-0 items-baseline gap-1.5 border-b border-border-so
  * two thirds). `fill`: the Workload screen on a desktop, the frame takes the height that is left and each list scrolls inside; otherwise the lists stop at 320px.
  */
 export function DayDetail({ day, onOpen, showPrivate, fill }: { day: WDay; onOpen?: (id: string) => void; /** The one line "Việc riêng: X giờ" (reading another person: their private tasks have no names). */ showPrivate?: boolean; fill?: boolean }) {
+  const cfg = useWorkloadConfig();
   const l = dayLabel(day.date);
   const both = day.meetings.length > 0 && day.tasks.length > 0;
   const list = fill ? "lg:min-h-0 lg:flex-1 lg:overflow-y-auto" : "max-h-80 overflow-y-auto";
@@ -145,7 +147,7 @@ export function DayDetail({ day, onOpen, showPrivate, fill }: { day: WDay; onOpe
       <h3 className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
         <span>{l.weekday} {l.dm}</span>
         {day.working ? (
-          <DaySummary day={day} />
+          <DaySummary day={day} capMin={Math.round((cfg.data?.params.capacity_hours ?? 8) * 60)} />
         ) : <span className="text-xs font-normal text-muted-foreground">Ngày nghỉ</span>}
       </h3>
       {(day.meetings.length > 0 || day.tasks.length > 0) ? (

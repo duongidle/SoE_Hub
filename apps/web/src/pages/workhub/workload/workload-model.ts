@@ -50,6 +50,10 @@ export function heatTone(d: Pick<StaffDay, "planned_minutes" | "capacity_minutes
 }
 
 /** "+1h30" over the capacity (nothing when the day is not overloaded). */
+/** The small line under a day (Dương 18/12), always there: "Vượt 1h30" (red), "Đủ 8h", or "Còn 3h"; the numbers are the server's (`over_min`, `free_min`), `capMin` is the capacity of the settings. */
+export const dayNote = (d: Pick<WDay, "overloaded" | "over_min" | "free_min">, capMin: number): { text: string; over: boolean } =>
+  d.overloaded ? { text: `Vượt ${hoursText(d.over_min)}`, over: true } : d.free_min > 0 ? { text: `Còn ${hoursText(d.free_min)}`, over: false } : { text: `Đủ ${hoursText(capMin)}`, over: false };
+
 export const overText = (d: Pick<WDay, "overloaded" | "over_min">): string => (d.overloaded ? `Vượt ${hoursText(d.over_min)}` : "");
 
 /** "Th 2", "CN" and "09/12". */

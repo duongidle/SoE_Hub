@@ -3,7 +3,7 @@ import { decideResize, vnInstant } from "../src/pages/workhub/list-views/drag-ru
 import { resizedEnd } from "../src/pages/calendar/calendar-model";
 import { checkHours, checkRange, checkShifts, isWorkloadKey, moveItem } from "../src/pages/workhub/workload/settings-model";
 import { checkQuiet } from "../src/pages/notify/quiet-model";
-import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, overText, privateText, stripDates, suggestedSlot, suggestionText } from "../src/pages/workhub/workload/workload-model";
+import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, dayNote, overText, privateText, stripDates, suggestedSlot, suggestionText } from "../src/pages/workhub/workload/workload-model";
 
 const LUNCH = { start: "12:00", end: "13:30" };
 const SHIFT = { start: "08:30", end: "18:00" };
@@ -19,6 +19,9 @@ describe("workload strip", () => {
     expect(dayTone({ working: true, overloaded: false, fill_pct: 92 })).toBe("busy");
     expect(dayTone({ working: true, overloaded: false, fill_pct: 40 })).toBe("ok");
     expect(overText({ overloaded: true, over_min: 90 })).toBe("Vượt 1h30");
+    expect(dayNote({ overloaded: true, over_min: 90, free_min: 0 }, 480)).toEqual({ text: "Vượt 1h30", over: true });
+    expect(dayNote({ overloaded: false, over_min: 0, free_min: 180 }, 480)).toEqual({ text: "Còn 3h", over: false });
+    expect(dayNote({ overloaded: false, over_min: 0, free_min: 0 }, 480)).toEqual({ text: "Đủ 8h", over: false });
     expect(overText({ overloaded: false, over_min: 0 })).toBe("");
     expect(privateText(120)).toBe("Việc riêng: 2h");
     expect(privateText(0)).toBe("");

@@ -296,6 +296,10 @@ test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp 
   await page.setViewportSize({ width: 1440, height: 900 });
   let nx = 1; // the next working day (Saturday and Sunday are not in the chart)
   while ([0, 6].includes(new Date(`${vnDay(nx)}T12:00:00+07:00`).getDay())) nx++;
+  const after = (from: number) => { let n = from + 1; while ([0, 6].includes(new Date(`${vnDay(n)}T12:00:00+07:00`).getDay())) n++; return n; };
+  const nx2 = after(10), nx3 = after(nx2); // far days: no other task of this spec lands on them
+  await lead.call("POST", "/workspace/tasks", { name: T("Ảnh việc còn"), assignee_id: userId, list_id: listId, due_date: vnDay(nx2), estimate_min: 180, priority: "medium" });
+  for (const n of ["a", "b"]) await lead.call("POST", "/workspace/tasks", { name: T(`Ảnh việc đủ ${n}`), assignee_id: userId, list_id: listId, due_date: vnDay(nx3), estimate_min: 240, priority: "medium" });
   for (const n of ["1", "2"]) await lead.call("POST", "/workspace/tasks", { name: T(`Ảnh việc ${n}`), assignee_id: userId, list_id: listId, due_date: vnDay(0), estimate_min: 240, priority: "high" });
   await lead.call("POST", "/workspace/tasks", { name: T("Ảnh họp nay"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${vnDay(0)}T16:00:00+07:00`, plan_end: `${vnDay(0)}T17:00:00+07:00` });
   await lead.call("POST", "/workspace/tasks", { name: T("Ảnh họp mai"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${vnDay(nx)}T10:00:00+07:00`, plan_end: `${vnDay(nx)}T12:00:00+07:00` });
@@ -321,6 +325,10 @@ test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp 
     expect(d.free_min).toBe(Math.max(0, -diff));
     expect(d.overloaded).toBe(diff > 0);
   }
+  // the small line under every column is always there: "Vượt …" (today), "Còn 3h" and "Đủ 8h"
+  await expect(page.getByTestId("workload-day-" + vnDay(0)).getByTestId("workload-over")).toHaveText(/^Vượt /);
+  await expect(page.getByTestId("workload-day-" + vnDay(nx2)).getByTestId("workload-over")).toHaveText("Còn 5h");
+  await expect(page.getByTestId("workload-day-" + vnDay(nx3)).getByTestId("workload-over")).toHaveText("Đủ 8h");
   await page.getByTestId("workload-day-" + vnDay(0)).click();
   await expect(page.getByTestId("workload-summary")).toHaveText(/^Việc 8h · Họp 1h · Vượt /);
   await page.setViewportSize({ width: 1280, height: 720 });
