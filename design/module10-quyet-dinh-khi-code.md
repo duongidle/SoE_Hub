@@ -900,6 +900,13 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 - Họp một mình quá sức chứa (chỉ xảy ra khi `capacity_hours` nhỏ hơn giờ của ca): việc dời được vẫn được gợi ý như thường, phần còn vượt ghi `stuck` reason `meetings` ("riêng họp đã 9h").
 - Bấm "Dời": web đọc lại Workload trước; gợi ý không còn hoặc khác giờ thì không ghi, báo "Lịch vừa thay đổi, đã cập nhật gợi ý" (`stillSuggested`). E2E dùng `E2E_OUTPUT_DIR` (playwright.config) khi chạy song song hai phiên.
 
+## Ma trận Eisenhower ở Việc của tôi (Dương 18/12)
+
+- Tập việc: việc tôi nhận (đúng bộ lọc màn: status, tìm tên, ưu tiên, `adv`, view đã lưu) và việc chờ tôi duyệt (màn luôn hiện, không lọc). Hai truy vấn dùng chỉ mục (`taskQuery` mỗi nhánh), gộp ở server, trần 2000, cờ `truncated`.
+- `can_priority` trả theo từng việc: `rightsFrom` tách khỏi `rightsOf` (một luật), `canSetPriority` = `full || self || người nhận`. Người chỉ duyệt thì false; web chặn ô khác hàng Quan trọng, ô hiện lý do, không gửi lệnh. Ma trận list cũng nhận `can_priority`, `assigner_id`, `list_id`.
+- `list_name` lấy qua `listNames` (không lộ tên list người xem không được biết). Thẻ không có list thì không hiện gì.
+- Chưa làm: menu chuột phải của thẻ chỉ có khi việc nằm trong trang đầu của danh sách (TaskActions chỉ biết việc đã tải); chưa lưu lựa chọn dạng xem qua lần mở khác (như Danh sách/Kanban).
+
 ## 10V: đồng bộ Workhub vào Google Calendar, tự động (Dương 18/12)
 
 - Dữ liệu: `ws_google_links.tasks_auto` (mặc định false), `tasks_auto_calendar` (null = lịch chính), `tasks_auto_visibility` (mặc định `private`); `ws_task_gcal.auto` (cờ tự ghi/ghi tay); bảng `ws_task_gcal_skip` (dấu bỏ qua bền theo (việc, người)). Migration 0081.

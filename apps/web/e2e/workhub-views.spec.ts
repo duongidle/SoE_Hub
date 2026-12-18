@@ -151,6 +151,8 @@ test("Ma trận: kéo theo trục Quan trọng đổi ưu tiên; người nhận
   const page = mgrS.page;
   await page.goto(url("matrix"));
   await expect(page.getByTestId("matrix-q3").getByTestId("matrix-card")).toHaveCount(1); // D: gấp, ưu tiên trung bình
+  await expect(page.getByTestId("view-matrix")).toHaveText("Ma trận Eisenhower");
+  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-list.png" });
   await expect(page.getByTestId("matrix-q2").getByTestId("matrix-card")).toHaveCount(2); // A và E
   const cardB = page.locator(`[data-testid="matrix-card"][data-task-id="${task.B!.id}"]`); // visible without scrolling the page
   await drag(page, await center(cardB), await center(page.getByTestId("matrix-q2")));
@@ -165,6 +167,61 @@ test("Ma trận: kéo theo trục Quan trọng đổi ưu tiên; người nhận
   await usrS.shot("matrix");
   await upage.getByTestId("matrix-clear").click();
   await expect(upage.getByTestId("matrix-q2").locator(`[data-task-id="${task.E!.id}"]`)).toHaveCount(1);
+});
+
+test("Ma trận Eisenhower ở Việc của tôi: gom việc mọi list, thẻ hiện tên list, kéo đổi ưu tiên, ô bị chặn khi không có quyền đổi ưu tiên", async () => {
+  const page = usrS.page;
+  await page.setViewportSize({ width: 1780, height: 1030 });
+  await page.goto("/workhub?v=mine");
+  await page.getByTestId("mode-matrix").click();
+  await expect(page.getByTestId("matrix")).toBeVisible();
+  const mine = (key: string) => page.locator(`[data-testid="matrix-card"][data-task-id="${task[key]!.id}"]`);
+  await expect(mine("D")).toHaveCount(1);
+  await expect(page.getByTestId("matrix-q3").locator(`[data-task-id="${task.D!.id}"]`)).toHaveCount(1);
+  await expect(mine("A").getByTestId("matrix-list-name")).toContainText("Demo dạng xem");
+  // four cells fill the height of the screen and the page does not scroll
+  const sc = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, c: document.documentElement.clientHeight }));
+  expect(sc.h).toBeLessThanOrEqual(sc.c + 1);
+  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-many.png" });
+  // a click on a card opens the detail panel
+  await mine("A").getByRole("button", { name: /Mở việc/ }).click();
+  await expect(page.getByTestId("task-panel")).toBeVisible();
+  await page.keyboard.press("Escape");
+  // the receiver may change the priority: E (high) dragged to Không quan trọng goes to Medium
+  await drag(page, await center(mine("E")), await center(page.getByTestId("matrix-q4")));
+  await expect.poll(async () => (await get(task.E!.id)).priority).toBe("medium");
+  await mgr.call("PATCH", `/workspace/tasks/${task.E!.id}`, { priority: "high", version: (await mgr.call<{ version: number }>("GET", `/workspace/tasks/${task.E!.id}`)).version });
+  // without the right to change it (the server says so per card), the cell across the Quan trọng axis is blocked before anything is sent
+  await page.route("**/workspace/my/matrix*", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    for (const t of (body.tasks ?? body.data?.tasks ?? [])) if (t.id === task.F!.id) t.can_priority = false;
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.reload();
+  await page.getByTestId("mode-matrix").click();
+  const writes: string[] = [];
+  page.on("request", (r) => { if (r.method() !== "GET") writes.push(`${r.method()} ${r.url()}`); });
+  const f = await center(mine("F"));
+  await page.mouse.move(f.x, f.y);
+  await page.mouse.down();
+  const q2 = await center(page.getByTestId("matrix-q2"));
+  await page.mouse.move((f.x + q2.x) / 2, (f.y + q2.y) / 2, { steps: 6 });
+  await page.mouse.move(q2.x, q2.y, { steps: 6 });
+  await expect(page.getByTestId("matrix-q2")).toHaveAttribute("data-blocked", "true");
+  await expect(page.getByTestId("matrix-drop-blocked").first()).toContainText("không đổi được ưu tiên");
+  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-drag.png" });
+  await page.mouse.up();
+  await page.waitForTimeout(500);
+  expect(writes).toEqual([]);
+  expect((await get(task.F!.id)).priority).toBe("low");
+  await page.unroute("**/workspace/my/matrix*");
+  await page.setViewportSize({ width: 375, height: 812 });
+  await page.reload();
+  await page.getByTestId("mode-matrix").click();
+  await expect(page.getByTestId("matrix-q1")).toBeVisible();
+  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-375.png", fullPage: true });
+  await page.setViewportSize({ width: 1280, height: 800 });
 });
 
 test("375px: Bảng cuộn ngang trong khung, Gantt giữ cột tên, Ma trận xếp dọc, trang không tràn ngang", async () => {
