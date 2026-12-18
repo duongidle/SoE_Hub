@@ -43,6 +43,7 @@ export const NOTIFICATION_TYPES = {
   formGradePending: "form.grade.pending",
   formGraded: "form.graded",
   formNudge: "form.nudge",
+  formResponseNew: "form.response.new",
   formTaskPending: "form.task.pending",
   formTaskFailed: "form.task.failed",
   formQuestionOff: "form.question.off",
@@ -555,6 +556,8 @@ defineNotification({ type: NOTIFICATION_TYPES.formGradePending, category: "form"
 defineNotification({ type: NOTIFICATION_TYPES.formNudge, category: "form", label: "Nhắc điền form", description: "Chủ form nhắc bạn điền một form bạn chưa gửi.", priority: "important",
   action: { resolveOn: [{ event: "form.response.submitted", objects: (ev) => { const p = ev.payload as { form_id: string; user_id: string | null }; return p.user_id ? [{ type: "form_fill", id: `${p.form_id}:${p.user_id}` }] : []; } }] },
   render: () => null });
+/** A person switched on "Nhận thông báo khi có phản hồi mới" for a form (`form/watch.ts`): at most one notice per person and form in 60 minutes, the later ones counted in one. No answer in the text. */
+defineNotification({ type: NOTIFICATION_TYPES.formResponseNew, category: "form", label: "Form có phản hồi mới", description: "Form bạn bật thông báo có phản hồi mới (báo ngay phản hồi đầu, các phản hồi sau gom một thông báo mỗi 60 phút).", render: () => null });
 /** A quiz was graded and the person may see the score (design module7 7). */
 defineNotification({ type: NOTIFICATION_TYPES.formGraded, category: "form", label: "Bài của bạn đã được chấm", description: "Bài làm của bạn đã có điểm.", render: () => null });
 

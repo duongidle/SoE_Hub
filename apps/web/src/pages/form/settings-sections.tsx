@@ -16,6 +16,7 @@ import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { useMyLists } from "@/pages/workhub/api";
 import { questions, type FormConfig, type FormDetail, type Quiz } from "./model";
+import { WATCH_LABEL, WatchToggle } from "./watch-toggle";
 import { DAILY_CAP_DEFAULT, DAILY_CAP_MAX, insertToken, parseCap, questionLabels, TEMPLATE_MAX, unknownTokens, type TaskOptions } from "./task-options-model";
 
 const toIso = (t: string): string | null => parseVnDateTime(t)?.toISOString() ?? null;
@@ -212,11 +213,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
               <Unit unit="phản hồi"><Input type="number" min={1} className="w-40" defaultValue={o.max_responses ?? ""} placeholder="Không giới hạn" aria-label="Số phản hồi tối đa" onBlur={(e) => setOpt({ max_responses: e.target.value === "" ? null : Number(e.target.value) })} data-testid="max-responses" /></Unit>
             </Row>
             <Row label="Câu hiện khi form đóng" wide><Input defaultValue={o.closed_message ?? ""} maxLength={300} placeholder="Form này đã đóng." aria-label="Câu hiện khi form đóng" onBlur={(e) => setOpt({ closed_message: e.target.value.trim() || null })} /></Row>
-            {/* Design module7 14: shown, off, not yet clickable ("Sắp có"); the feature comes in a later update. */}
-            <Row label="Nhận thông báo khi có phản hồi mới" hint="Báo cho bạn mỗi khi có người gửi phiếu." disabled testid="notify-new-response">
-              <Badge tone="muted" className="!text-xs">Sắp có</Badge>
-              <Toggle checked={false} onChange={() => undefined} label="Nhận thông báo khi có phản hồi mới (sắp có)" disabled />
-            </Row>
+            <Row label={WATCH_LABEL} testid="notify-new-response"><WatchToggle formId={form.id} /></Row>
             <ErrorText error={upd.error} />
           </Pane>
         )}

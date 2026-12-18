@@ -163,3 +163,25 @@ export const formEditors = pgTable(
   },
   (t) => [primaryKey({ columns: [t.formId, t.userId] }), index("form_editors_user_idx").on(t.userId)],
 );
+
+/**
+ * "Nhận thông báo khi có phản hồi mới" (design module7, v1.2): one row per (form, person) who switched it on. `windowUntil` ends the quiet window
+ * of the last notice (60 minutes); `pending` counts the responses that came inside it and are waiting for the next notice. `seenEvents` are the
+ * outbox events already counted, so a retried event counts nothing twice.
+ */
+export const formResponseWatches = pgTable(
+  "form_response_watches",
+  {
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => forms.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id),
+    pending: integer("pending").notNull().default(0),
+    windowUntil: timestamp("window_until", { withTimezone: true, mode: "date" }),
+    seenEvents: text("seen_events").array().notNull().default(sql`'{}'::text[]`),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.formId, t.userId] }), index("form_response_watches_due_idx").on(t.windowUntil)],
+);

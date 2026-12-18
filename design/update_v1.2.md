@@ -9,7 +9,6 @@
 |---|---|---|
 | Bù cột 4.7 còn lại cho cây đang chạy (cột team thành công thức) | Module 4, 4.7 | `Mã ngoài` (13B-2), `Trần % com` và quy tắc com 13/12 (V1-L1) đã bù; phần còn lại kiểm trước khi nhập dữ liệu thật |
 | Automation mẫu "BPM → Deals": webhook vào + `deal.upsert` (ánh xạ trường bằng biến), đổi nhãn vai trò/Loại deal bằng điều kiện hoặc công thức, lập lịch đợt (node `payment.schedule` hoặc `operation.call`), tìm đợt theo mã ngoài trước `payment.confirm` | Module 4 mục 14, Module 13 | Thay bảng ánh xạ BPM và key API của cây (Dương 13/12). Làm khi có body mẫu thật từ BPM và BPM gửi được webhook |
-| Index cá nhân `Doanh thu Tổng` đọc `Doanh thu theo người` như Index team (bỏ đợt chưa xác nhận) | Module 4 Index/KPI (Index team đổi 14/12) | Chờ Dương quyết; hiện cộng Index cá nhân của team có thể lớn hơn số team |
 | Đợt nối BPM: 1 pháp nhân = 1 deal, `Ngày hoàn thành meeting` (CR theo Meeting done), đồng bộ tiền về | Module 4 mục 14 (GitHub issue #2) | Đổi mô hình Deals một lần khi nối BPM |
 | Sinh lại snapshot drizzle còn thiếu (0021–0039, 0042, 0048, 0050–0052; migration viết tay) | — | Khi `drizzle-kit` chạy được; kiểm `db:generate` không sinh diff thừa |
 
@@ -42,7 +41,6 @@
 | Việc | Thiết kế gốc | Lý do dời / khi nào cần |
 |---|---|---|
 | Nguồn dữ liệu: nguồn Datahub, API nội bộ (danh sách Admin), API bên ngoài (key mã hoá, chặn địa chỉ nội bộ, 10 s, 1 MB, cache 60 s, 30 lần/phút), khối hiển thị tự dựng (Lặp / Một kết quả), biến thể theo giá trị, ảnh qua server, chi tiết khi bấm, tự điền từ kết quả, câu "chỉ dùng cho nguồn", cột Mã kết quả đã chọn, công tắc tắt API ngoài | mục 2.5–2.8 | Bản đầu chỉ cần form nhập liệu; làm ở update v1 |
-| Thông báo có phản hồi mới: nút bật/tắt theo form (mặc định tắt, đã có nút mờ), ai bật mới nhận; nên gom theo giờ | mục 7 | Update v1 |
 | Bảng lựa chọn (mỗi tiêu chí một cột Một lựa chọn) | mục 2.3 | Khi cần phiếu dạng lưới trên form |
 | Nhảy trang theo câu trả lời; xem trước "đi thử từng nhánh" | mục 2.4 | Khi form dài nhiều nhánh |
 | Ô "Tạo link điền sẵn" trong trình soạn (điền sẵn qua link vẫn chạy) | mục 2.3b | Khi người dùng cần |

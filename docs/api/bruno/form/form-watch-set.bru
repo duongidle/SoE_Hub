@@ -1,0 +1,28 @@
+meta {
+  name: form.watch.set
+  type: http
+  seq: 61
+}
+
+put {
+  url: {{baseUrl}}/api/v1/forms/{{formId}}/watch
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "enabled": true
+  }
+}
+
+docs {
+  Bật hoặc tắt thông báo khi form có phản hồi mới, chỉ cho chính tôi. Mỗi form tối đa một thông báo trong 60 phút, các phản hồi sau gom lại.
+  Quyền: `form:form:create`.
+}

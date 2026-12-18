@@ -1,0 +1,20 @@
+meta {
+  name: form.watch.get
+  type: http
+  seq: 60
+}
+
+get {
+  url: {{baseUrl}}/api/v1/forms/{{formId}}/watch
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tôi có đang nhận thông báo khi form có phản hồi mới không (mặc định tắt, mỗi người một công tắc riêng).
+  Quyền: `form:form:create`.
+}

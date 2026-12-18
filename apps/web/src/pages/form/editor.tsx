@@ -3,7 +3,7 @@
 import { TopAction } from "@/components/ui/top-action";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReportSave } from "@/lib/save-status";
-import { useParams } from "@tanstack/react-router";
+import { useParams, useSearch } from "@tanstack/react-router";
 import { Check, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
@@ -66,7 +66,11 @@ const STEPS: { value: Step; label: string; icon: React.ComponentType<{ size?: nu
 
 function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; refetch: () => void; owner: boolean }) {
   const qc = useQueryClient();
-  const [step, setStep] = useState<Step>("design");
+  // The notice of a new response opens the Phản hồi step (`?buoc=phan-hoi`), for the owner, the only one who has that step.
+  const wanted = (useSearch({ strict: false }) as { buoc?: unknown }).buoc;
+  const [step, setStep] = useState<Step>(owner && wanted === "phan-hoi" ? "responses" : "design");
+  // Already in the editor when the notice is clicked: the page stays mounted, the link only changes the address.
+  useEffect(() => { if (owner && wanted === "phan-hoi") setStep("responses"); }, [owner, wanted]);
   const [view, setView] = useState<"desktop" | "phone">("desktop");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [cfg, setCfg] = useState<FormConfig>(d.draft);

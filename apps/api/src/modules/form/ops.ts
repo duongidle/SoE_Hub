@@ -547,7 +547,7 @@ export const formManageOperations = [
   defineCommand({
     name: "form.form.update",
     summary: "Đổi tên, cách mở (công khai / mọi tài khoản / chọn người), người được điền, tuỳ chọn (mở/đóng lúc, số phản hồi tối đa, mỗi người một phản hồi, câu khi đóng).",
-    description: "Mỗi người một phản hồi chỉ dùng cho form nội bộ. `notify_new_response` được lưu nhưng chưa có tác dụng.",
+    description: "Mỗi người một phản hồi chỉ dùng cho form nội bộ. `notify_new_response` còn lưu nhưng không còn tác dụng: công tắc thông báo phản hồi mới là của từng người (`form.watch.set`).",
     ...MANAGE,
     input: z.object({ form_id: Id, name: z.string().trim().min(1).max(200).optional(), access: z.enum(FORM_ACCESS).optional(), audience: AudienceSchema.optional(), options: OptionsSchema.optional(), notify_new_response: z.boolean().optional() }),
     output: FormOut,

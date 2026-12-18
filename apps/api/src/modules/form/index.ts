@@ -8,15 +8,17 @@ import { gradeOperations } from "./grade";
 import { formIoOperations } from "./io";
 import { formShareOperations } from "./share";
 import { formEditorOperations } from "./editors";
+import { formWatchOperations } from "./watch";
 import "./transfer";
 
 export { fillToken, resetSpamState, SPAM } from "./fill";
 export { checkPublish, columnNameFor } from "./ops";
+export { formResponseWatchSubscriber, runResponseWatchFlush } from "./watch";
 
 /** Module 7 (Stage 7A1): forms, versions, fill drafts, submissions, the public endpoints. */
 export function formOperations(cfg: Config, storage: StorageDriver) {
-  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations, ...formEditorOperations];
+  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations, ...formEditorOperations, ...formWatchOperations];
 }
 void registerSettings;
 
-for (const t of ["forms", "form_versions", "form_drafts", "form_responses", "form_uploads", "form_scores", "form_editors"]) registerOwnedTable(t);
+for (const t of ["forms", "form_versions", "form_drafts", "form_responses", "form_uploads", "form_scores", "form_editors", "form_response_watches"]) registerOwnedTable(t);

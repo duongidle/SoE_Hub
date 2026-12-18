@@ -19,6 +19,7 @@ import { useMe } from "@/lib/session";
 import { AudiencePicker } from "./audience-picker";
 import { CoEditorsPanel } from "./co-editors";
 import { useIsOwner } from "./role";
+import { WATCH_LABEL, WatchToggle } from "./watch-toggle";
 import type { FormDetail } from "./model";
 
 /** A white card with a 15px/600 title. */
@@ -199,7 +200,7 @@ function FilledCard({ form }: { form: FormDetail }) {
 export function ShareTab({ form, reload }: { form: FormDetail; reload: () => void }) {
   const owner = useIsOwner();
   const me = useMe().data;
-  if (!owner) return me ? <div className="mx-auto w-full max-w-xl"><Card title="Người sửa" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card></div> : null;
+  if (!owner) return me ? <div className="mx-auto flex w-full max-w-xl flex-col gap-4"><Card title="Người sửa" testid="editors-card"><CoEditorsPanel formId={form.id} me={me.user.id} /></Card><Card title="Thông báo" testid="watch-card"><div className="flex items-center justify-between gap-3 py-1"><span className="text-sm font-medium">{WATCH_LABEL}</span><WatchToggle formId={form.id} /></div></Card></div> : null;
   return <OwnerShareTab form={form} reload={reload} />;
 }
 

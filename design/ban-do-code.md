@@ -510,6 +510,7 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 - JSON, nhân bản: `apps/api/src/modules/form/io.ts` (`form.form.export/import/save_json/clone`, `parseFormJson` trả lỗi `issues[{path,message}]`, `matchColumns` ghép câu vào cột theo tên). `ops.ts` `createFormIn` và `createColumnsFor` là chỗ chung tạo form và tạo cột cho câu hỏi.
 - MCP: `apps/api/src/http/mcp-tools.ts` `form_get`, `form_save`, `form_responses` (menu `form`).
 - Chuyển giao: `apps/api/src/modules/form/transfer.ts` (form đổi chủ cùng datahub). Thông báo (gọi trực tiếp `notify.send`, loại ở `apps/api/src/modules/notification/catalog.ts`): `form.grade.pending`, `form.graded`, `form.question.off` (bắt buộc, theo sự kiện không gộp `datahub.column.deleted` do `datahub.column.delete` phát).
+- Thông báo có phản hồi mới (v1.2): `apps/api/src/modules/form/watch.ts` — bảng `form_response_watches` (công tắc của từng người trên từng form, cũng là trạng thái gom: `pending`, `window_until`, `seen_events`), lệnh `form.watch.get|set` (GET/PUT `/forms/:form_id/watch`), `canViewResponses` (chủ và đồng tổ chức; chỗ duy nhất quyết ai xem được phản hồi, dùng cả lúc bật và lúc gửi), subscriber `formResponseWatchSubscriber` (nghe `form.response.submitted`, đếm và gửi trong MỘT transaction) và job `runResponseWatchFlush` mỗi phút (`apps/api/src/jobs/index.ts`). Loại `form.response.new` ở `catalog.ts`. Web: `apps/web/src/pages/form/watch-toggle.tsx`. Cột cũ `forms.notify_new_response` không còn dùng. Test: `apps/api/test/form-watch.test.ts`.
 - `forms.table_id` không còn khoá ngoại (migration 0027): xoá cứng bảng khỏi thùng rác không bị form chặn, form tạm dừng "bảng bị xoá", phản hồi giữ nguyên.
 
 **Mẫu làm theo**
@@ -560,9 +561,9 @@ _Phần 4.1–4.5. Mỗi bước con sau cập nhật phần của mình trong c
 
 **R17-WH (web AI Hub theo mockup v1.1)**
 - `apps/web/src/pages/aihub/home.tsx` (khối trang chủ), `apps/web/src/pages/library/ai-band.tsx` (`AiBand`, `AiBadge`, `AiInfo`, dùng chung Knowledge và AI Hub; `Section` của `apps/web/src/pages/library/compose.tsx` nhận `ai`), `apps/web/src/pages/aihub/ask-claude.tsx` (hộp "Nhờ Claude soạn lại"), `skill-icon.tsx` (`ClientChips`, `TeamPickBadge`). `list.tsx` chỉ ghép khối và lọc; `detail.tsx` `InstallCard` theo nền tảng; `upload.tsx` 7 phần + top bar qua `PageTitle items`.
-**R17-WK (web Knowledge theo mockup 1–3)**
 **R18 (màn quản lý lộ trình đọc và bộ skill)**
 - Web: `apps/web/src/pages/library/manage.tsx` = dùng chung (`canManageLib`, `useManageGate`, `useLeaveGuard`, `ManageList` kéo đổi thứ tự bật/tắt xoá, `SearchAdd`, `ManageFrame`); `knowledge/paths.tsx` (`PathsPage`, `PathEditPage`, `StagesEditor` kéo chặng và bài giữa các chặng); `aihub/sets.tsx` (`SetsPage`, `SetEditPage`). Route `/knowledge/lo-trinh[/$id]`, `/ai-hub/bo-skill[/$id]` ở `router.tsx`; mục ở thanh trái `knowledge/home.tsx`, `aihub/list.tsx`. Luật: quyền xem màn = `canManageLib` (cùng `requireManage`); đổi thứ tự chỉ qua `*.reorder` (một câu UPDATE, không gửi N lệnh `save`); `save` nhận `version`. Test e2e `library-manage.spec.ts`.
+**R17-WK (web Knowledge theo mockup 1–3)**
 - `apps/web/src/pages/knowledge/home.tsx` (dải lộ trình `PathBanner`, `Featured`, `ArticleItem` dạng hàng, cột phải, `muc=da-luu`, `all=1`), `read.tsx` (`ArticleView`, `PathBar`, `NextInPath`, `FeedbackBox`, bookmark), `editor.tsx` (dùng `apps/web/src/pages/library/ai-band.tsx` `AiBand`, `RecomposeDialog`, `Fold`, `TagInput`, `aiOn`), `blocks.tsx`, `cover.tsx` (`catStyle`). Dùng chung: `apps/web/src/pages/library/compose.tsx` (`Section`, `Rail` `full/onFull`, trạng thái `ai`). Chi tiết: quyết định khi code R17-WK.
 
 **V1-U7 (tên hiển thị skill)**

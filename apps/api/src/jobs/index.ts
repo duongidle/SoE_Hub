@@ -15,6 +15,7 @@ import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/o
 import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
 import { purgeRuns, runDateOffsetTick, runScheduleTick } from "../modules/automation";
 import { sweepGameRooms } from "../modules/game";
+import { runResponseWatchFlush } from "../modules/form";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
 
 /** The internal system account (a row of `users`, kind `system`, created by migration 0003). */
@@ -163,6 +164,15 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = await runMorningDigest(db);
       logger.info({ job: "notification-morning-digest", sent: n }, "morning digests sent");
+    },
+  },
+  {
+    name: "form-response-watch-flush",
+    cron: "* * * * *",
+    description: "Mỗi phút gửi thông báo gom các phản hồi mới của form đã chờ hết 60 phút cho người bật công tắc (hai worker không gửi trùng; worker tắt thì lần chạy sau gửi bù).",
+    async run({ db, logger }) {
+      const n = await runResponseWatchFlush(db);
+      if (n > 0) logger.info({ job: "form-response-watch-flush", sent: n }, "form response notices sent");
     },
   },
   {
