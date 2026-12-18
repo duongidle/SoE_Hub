@@ -14,8 +14,8 @@ import { viewerOf, type Viewer } from "./visibility";
  */
 const Id = z.uuid();
 export const MAX_SAVED_VIEWS = 100;
-export const VIEW_TYPES = ["list", "board", "calendar", "table", "gantt", "matrix"] as const;
-export const ViewType = z.enum(VIEW_TYPES);
+export const VIEW_TYPES = ["list", "board", "table", "gantt", "matrix"] as const;
+export const ViewType = z.preprocess((v) => (v === "calendar" ? "gantt" : v), z.enum(VIEW_TYPES)); // an old "calendar" is written as "gantt" (Dương 18/12)
 
 export const SavedViewOut = z.object({
   id: Id,

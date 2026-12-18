@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { applyOrder, decideCalendarDrop, decideStatusDrop, durationOf, minuteOf, moveInto, vnInstant } from "../src/pages/workhub/list-views/drag-rules";
-import { dayBlocks, gridDays, monthGrid, parseDropId, rangeOf, slotId, stepAnchor, trayOf, weekStart } from "../src/pages/workhub/list-views/calendar-model";
+import { dayBlocks, gridDays, monthGrid, parseDropId, rangeOf, slotId, stepAnchor, trayOf, weekStart } from "../src/pages/calendar/calendar-model";
 import type { Task } from "../src/pages/workhub/types";
 
 const t = (o: Partial<Task>): Task => ({ id: "t", name: "T", kind: "task", status: "todo", list_id: "l", section_id: null, parent_id: null, row_table_id: null, row_id: null, is_private: false, human_only: false, assigner_id: "giver", assignee_id: "me", priority: null, due_date: null, due_at: null, plan_start: null, plan_end: null, estimate_min: null, due_change_count: 0, completed_at: null, cancel_reason: null, approval: null, current_approver_id: null, recurrence_id: null, version: 1, created_at: "", updated_at: "", ...o });

@@ -5,7 +5,7 @@ import { Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { cn } from "@/lib/utils";
 import { isoWeekday, vnTime, vnToday, weekdayName } from "../workhub/model";
-import { dayId, gridDays, MODE_LABEL, monthGrid, rangeOf, slotId, stepAnchor, type CalMode } from "../workhub/list-views/calendar-model";
+import { dayId, gridDays, MODE_LABEL, monthGrid, rangeOf, slotId, stepAnchor, type CalMode } from "./calendar-model";
 import { shiftMinutes, type Range } from "../workhub/workload/workload-model";
 
 /** The grid of the Lịch (design module10 8.3, 9.2): Ngày, N ngày, Tuần, Tháng; the hour lines, the lunch break, the line of now, the strip of whole-day items. The items themselves come from the host (Workhub tasks, Google events) as render functions. */

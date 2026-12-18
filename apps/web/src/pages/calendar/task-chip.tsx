@@ -3,7 +3,7 @@ import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import { isOpenStatus } from "../workhub/model";
 import type { Task } from "../workhub/types";
-import { resizedEnd } from "../workhub/list-views/calendar-model";
+import { resizedEnd } from "./calendar-model";
 import { SEPARATOR_SHADOW, solid } from "./color-model";
 import { HOUR_PX } from "./grid";
 import { useMineColor } from "./mine-color";

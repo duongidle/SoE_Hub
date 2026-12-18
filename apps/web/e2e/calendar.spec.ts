@@ -619,3 +619,65 @@ test("lưới mở ở 7:30: mở lần đầu, tải lại, đi từ trang khá
   await page.getByRole("button", { name: "Kỳ sau" }).click();
   expect(Math.abs((await x("Kỳ sau")) - before)).toBeLessThanOrEqual(1);
 });
+
+test("khay Chưa có ngày: ở cột trái, kéo vào một giờ đặt Lịch làm, vào giờ nghỉ trưa thì báo lỗi, ẩn khi tắt Việc Workhub (bỏ Lịch ở Workhub, 18/12)", async () => {
+  const page = leadS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const me = await new ApiClient(API).login(email("lead"), PASSWORD());
+  const A = `Khay A ${RUN}`;
+  const B = `Khay B ${RUN}`;
+  const a = await me.call<{ id: string }>("POST", "/workspace/tasks", { name: A, assignee_id: leadId, priority: "high" });
+  await me.call("POST", "/workspace/tasks", { name: B, assignee_id: leadId, priority: "low" });
+  await fakeCalendar(page, { items: [] });
+  await page.goto("/lich");
+  await page.getByRole("radio", { name: "Tuần", exact: true }).click();
+  const tray = page.getByTestId("cal-tray");
+  await expect(tray).toBeVisible();
+  await expect(tray.getByTestId("cal-tray-task").filter({ hasText: A })).toBeVisible();
+  // left column: under the small month, above "Lịch của tôi"
+  const yTray = (await tray.boundingBox())!.y;
+  expect((await page.getByTestId("mini-month").boundingBox())!.y).toBeLessThan(yTray);
+  expect((await page.getByTestId("calendar-list").boundingBox())!.y).toBeGreaterThan(yTray);
+  expect((await page.getByTestId("cal-tray-list").boundingBox())!.height).toBeLessThanOrEqual(201);
+  await leadS.shot("khay-chua-ngay");
+  // lunch: refused with the reason, the task stays in the tray
+  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56; });
+  const row = tray.getByTestId("cal-tray-task").filter({ hasText: A });
+  const col = (await page.getByTestId(`cal-day-${today}`).boundingBox())!;
+  await dragToPoint(page, row, col.x + col.width / 2, col.y + 12.5 * 56);
+  await expect(page.getByText(/Nghỉ trưa .*: không đặt việc/)).toBeVisible();
+  await expect(row).toBeVisible();
+  // a time slot: Lịch làm is set and the task leaves the tray
+  await dragToPoint(page, row, col.x + col.width / 2, col.y + 10 * 56);
+  await expect(async () => {
+    const t = await me.call<{ plan_start: string | null }>("GET", `/workspace/tasks/${a.id}`);
+    expect(t.plan_start).not.toBeNull();
+  }).toPass({ timeout: 8000 });
+  await expect(tray.getByTestId("cal-tray-task").filter({ hasText: A })).toHaveCount(0);
+  // the tray hides with the tick of Việc Workhub
+  await page.getByTestId("tasks-tick").uncheck();
+  await expect(page.getByTestId("cal-tray")).toHaveCount(0);
+  await page.getByTestId("tasks-tick").check();
+  await expect(page.getByTestId("cal-tray")).toBeVisible();
+});
+
+async function dragToPoint(page: Page, from: Locator, x: number, y: number) {
+  const a = (await from.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 3 });
+  await page.mouse.move(x, y, { steps: 12 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}
+
+async function dragTo(page: Page, from: Locator, to: Locator) {
+  const a = (await from.boundingBox())!;
+  const b = (await to.boundingBox())!;
+  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 3 });
+  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 300), { steps: 12 });
+  await page.waitForTimeout(150);
+  await page.mouse.up();
+}

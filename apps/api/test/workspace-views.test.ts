@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { as, fails } from "./dh-helpers";
@@ -256,5 +257,22 @@ describe("bulk update", () => {
     const l = await userA2("workspace.list.create", { name: `Dạng xem ${Date.now().toString(36)}`, default_view: "gantt" });
     expect(l.default_view).toBe("gantt");
     for (const v of ["table", "matrix"]) expect((await userA2("workspace.list.update", { id: l.id, version: (await userA2("workspace.list.get", { id: l.id })).version, default_view: v })).default_view).toBe(v);
+  });
+  it("the Lịch view is gone (18/12): an old \"calendar\" input is written as gantt, and the data migration turns old rows into gantt", async () => {
+    const l = await userA2("workspace.list.create", { name: `Dạng xem cũ ${Date.now().toString(36)}`, default_view: "calendar" });
+    expect(l.default_view).toBe("gantt");
+    const t2 = await userA2("workspace.list.update", { id: l.id, version: (await userA2("workspace.list.get", { id: l.id })).version, default_view: "table" });
+    const back = await userA2("workspace.list.update", { id: l.id, version: t2.version, default_view: "calendar" });
+    expect(back.default_view).toBe("gantt");
+    const v = await userA2("workspace.view.create", { name: `Xem cũ ${Date.now().toString(36)}`, scope: "list", list_id: l.id, view_type: "calendar" });
+    expect(v.view_type).toBe("gantt");
+    // old rows: the migration (UPDATE only) turns them into gantt
+    const db = t.c.db.db;
+    await db.execute(sql`UPDATE ws_lists SET default_view = 'calendar' /*scope:system*/ WHERE id = ${l.id}::uuid`);
+    await db.execute(sql`UPDATE ws_saved_views SET view_type = 'calendar' /*scope:system*/ WHERE id = ${v.id}::uuid`);
+    const file = readFileSync(new URL("../../../packages/db/drizzle/0080_workhub_calendar_view_to_gantt.sql", import.meta.url), "utf8");
+    for (const stmt of file.split("--> statement-breakpoint")) await db.execute(sql.raw(stmt.replace(/^--.*$/gm, "").trim().replace(" WHERE ", " /*scope:system*/ WHERE ")));
+    expect(((await db.execute(sql`SELECT default_view FROM ws_lists /*scope:system*/ WHERE id = ${l.id}::uuid`)).rows[0] as { default_view: string }).default_view).toBe("gantt");
+    expect(((await db.execute(sql`SELECT view_type FROM ws_saved_views /*scope:system*/ WHERE id = ${v.id}::uuid`)).rows[0] as { view_type: string }).view_type).toBe("gantt");
   });
 });

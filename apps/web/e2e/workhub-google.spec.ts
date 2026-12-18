@@ -223,7 +223,7 @@ test("Lịch: họp Google dùng nguồn chung của menu Lịch, sửa được
     return r.continue();
   });
   await page.route(/\/api\/v1\/workspace\/quick-parse/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { text: "", tokens: [], deal_query: "thuan", deal_candidates: [{ table_id: dealTable, row_id: dealRow, name: "Thuận Phát", code: "TP01" }] } }) }));
-  await page.goto(`/workhub?list=${listId}&xem=calendar`);
+  await page.goto("/lich");
   await page.getByRole("radio", { name: "Ngày", exact: true }).click();
   await expect(page.getByTestId("cal-event").first()).toBeVisible();
   await expect(page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" })).toBeVisible();

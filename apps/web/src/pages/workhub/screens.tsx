@@ -15,7 +15,6 @@ import { NameDialog, useViewActions } from "./saved-views";
 import { SelectMenuItem, TaskActions } from "./task-actions";
 import { Segmented } from "@/components/ui/segmented";
 import { Board } from "./list-views/board";
-import { Calendar } from "./list-views/calendar";
 import type { ListDetail } from "./types";
 import { PathIcon, PATHS } from "./mock-icons";
 import { quickFilter } from "./filter-model";
@@ -56,10 +55,10 @@ export interface ScreenSpec {
 }
 
 type Status = "open" | "closed" | "all";
-type Mode = "list" | "board" | "calendar";
+type Mode = "list" | "board";
 
 /**
- * The Kanban and the calendar of a screen that gathers tasks of many lists use only the system fields (status, deadline): this is the "list" they are given,
+ * The Kanban of a screen that gathers tasks of many lists use only the system fields (status, deadline): this is the "list" they are given,
  * with no groups of its own and always open for moves (what a person may move is decided by the commands, as in a list).
  */
 const SYSTEM_SOURCE = { sections: [], status: "active" } as unknown as ListDetail;
@@ -164,7 +163,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
         {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{spec.id === "today" ? `${todayLabel(now)} · ` : ""}{total}{q.hasNextPage ? "+" : ""} việc{spec.inbox ? " chưa đủ thông tin" : ""}</span>}
         <span className="flex-1" />
-        {!spec.inbox && <Segmented label="Dạng xem" role="tab" value={mode} onChange={setMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }, { value: "calendar", label: "Lịch", testid: "mode-calendar" }]} />}
+        {!spec.inbox && <Segmented label="Dạng xem" role="tab" value={mode} onChange={setMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }]} />}
         {spec.inbox && <Button onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
         {!spec.noAdv && (
           <AdvancedFilter iconOnly otherActive={!!(f.q || f.priority || (!spec.inbox && f.status !== "open"))} value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs}
@@ -214,8 +213,6 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         ) : (
           mode === "board" ? (
             <Board list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} me={me} moves={moves} onOpen={onOpen} by="status" onBy={() => undefined} />
-          ) : mode === "calendar" ? (
-            <Calendar list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} moves={moves} onOpen={onOpen} />
           ) : (
           <>
             {spec.inbox && rows.length > 0 && <InboxHeader />}

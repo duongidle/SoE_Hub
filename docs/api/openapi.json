@@ -57421,7 +57421,6 @@
                         "enum": [
                           "list",
                           "board",
-                          "calendar",
                           "table",
                           "gantt",
                           "matrix"
@@ -58041,7 +58040,6 @@
                         "enum": [
                           "list",
                           "board",
-                          "calendar",
                           "table",
                           "gantt",
                           "matrix"
@@ -69035,7 +69033,6 @@
                                       "enum": [
                                         "list",
                                         "board",
-                                        "calendar",
                                         "table",
                                         "gantt",
                                         "matrix"
@@ -73921,7 +73918,6 @@
                                     "enum": [
                                       "list",
                                       "board",
-                                      "calendar",
                                       "table",
                                       "gantt",
                                       "matrix"
@@ -74119,7 +74115,6 @@
                         "enum": [
                           "list",
                           "board",
-                          "calendar",
                           "table",
                           "gantt",
                           "matrix"
@@ -74239,7 +74234,6 @@
                               "enum": [
                                 "list",
                                 "board",
-                                "calendar",
                                 "table",
                                 "gantt",
                                 "matrix"
@@ -74448,7 +74442,6 @@
                         "enum": [
                           "list",
                           "board",
-                          "calendar",
                           "table",
                           "gantt",
                           "matrix"
@@ -74565,7 +74558,6 @@
                               "enum": [
                                 "list",
                                 "board",
-                                "calendar",
                                 "table",
                                 "gantt",
                                 "matrix"

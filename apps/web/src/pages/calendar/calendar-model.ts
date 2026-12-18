@@ -1,7 +1,7 @@
-import { addDays, daysBetween, isoWeekday, vnDateOf } from "../model";
-import { durationOf, minuteOf, RESIZE_STEP, snap } from "./drag-rules";
-import { isOpenStatus } from "../model";
-import type { Task } from "../types";
+import { addDays, daysBetween, isoWeekday, vnDateOf } from "../workhub/model";
+import { durationOf, minuteOf, RESIZE_STEP, snap } from "../workhub/list-views/drag-rules";
+import { isOpenStatus } from "../workhub/model";
+import type { Task } from "../workhub/types";
 
 /** Pure rules of the Lịch view: which days a mode shows, where a task sits in a day, how overlapping tasks share the width. */
 

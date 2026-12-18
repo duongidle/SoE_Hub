@@ -19,7 +19,7 @@ import type { ListDetail, ListRole, ListStatus } from "./types";
 type TabId = "info" | "team" | "rules" | "sections" | "fields" | "more";
 /** Colours a list can take (the person's own pick, content like a form colour). */
 export const LIST_COLORS = ["#6366f1", "#0ea5e9", "#10b981", "#f59e0b", "#ef4444", "#a855f7"];
-const VIEW_OPTIONS = [{ value: "", label: "Danh sách" }, { value: "table", label: "Bảng" }, { value: "board", label: "Kanban" }, { value: "calendar", label: "Lịch" }, { value: "gantt", label: "Gantt" }, { value: "matrix", label: "Ma trận" }];
+const VIEW_OPTIONS = [{ value: "", label: "Danh sách" }, { value: "table", label: "Bảng" }, { value: "board", label: "Kanban" }, { value: "gantt", label: "Gantt" }, { value: "matrix", label: "Ma trận" }];
 
 function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void; onClose: () => void }) {
   const act = useAct();
@@ -27,7 +27,7 @@ function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void;
   const [, setU] = useUrlState({ list: "", viec: "", tab: "", xem: "" });
   const [tplDlg, setTplDlg] = useState<"save" | "dup" | null>(null);
   const folders = useFolders();
-  const [f, setF] = useState({ name: list.name, icon: list.icon ?? "", color: list.color ?? "", goal: list.goal ?? "", start: list.start_date ?? "", due: list.due_date ?? "", status: list.status as ListStatus, priority: list.priority ?? "", view: list.default_view ?? "", folder: list.folder_id ?? "", estMin: list.default_est_min ? String(list.default_est_min) : "" });
+  const [f, setF] = useState({ name: list.name, icon: list.icon ?? "", color: list.color ?? "", goal: list.goal ?? "", start: list.start_date ?? "", due: list.due_date ?? "", status: list.status as ListStatus, priority: list.priority ?? "", view: list.default_view === "calendar" ? "gantt" : (list.default_view ?? ""), folder: list.folder_id ?? "", estMin: list.default_est_min ? String(list.default_est_min) : "" });
   const [closing, setClosing] = useState<{ open: number } | null>(null);
   const [kindAsk, setKindAsk] = useState<{ count: number } | null>(null);
   const [delAsk, setDelAsk] = useState(false);

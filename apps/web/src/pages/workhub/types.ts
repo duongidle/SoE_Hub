@@ -225,7 +225,7 @@ export interface TemplateDetail extends TemplateBrief { payload: { v: 1; list: R
 export interface TemplateMade { list: { id: string; name: string }; tasks_created: number; skipped_members: string[] }
 
 // ---- saved views, tags, bulk (10L) ----------------------------------------------------------------------------------------------------------------
-export type ViewKind = "list" | "board" | "calendar" | "table" | "gantt" | "matrix";
+export type ViewKind = "list" | "board" | "table" | "gantt" | "matrix";
 /** A saved view of one person (workspace.view.*): `view_type` null is a saved filter that works in every view (a smart list in the side bar). */
 export interface SavedView { id: string; name: string; scope: "list" | "all"; list_id: string | null; view_type: ViewKind | null; filter: unknown; group_by: string | null; sort: string | null; columns: string[] | null; position: number; version: number }
 /** A tag with its path (`a/b/c`) and parent; the server lists a parent before its children. */

@@ -2,7 +2,7 @@ import { useDraggable } from "@dnd-kit/core";
 import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { CalItem } from "./api";
-import { resizedEnd } from "../workhub/list-views/calendar-model";
+import { resizedEnd } from "./calendar-model";
 import { blockStyle, eventColor, modernColor, type Answer } from "./color-model";
 import { HOUR_PX } from "./grid";
 

@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { textOn } from "./color-model";
 import type { useOverlay } from "./people";
 import { weekdayName } from "../workhub/model";
-import { monthGrid } from "../workhub/list-views/calendar-model";
+import { monthGrid } from "./calendar-model";
 import type { CalendarInfo } from "./api";
 
 const monthOf = (d: string): string => d.slice(0, 7);
@@ -56,14 +56,14 @@ function Tick({ checked, onChange, color, label, disabled, testid }: { checked: 
 }
 
 /** A group of the left column that folds (the arrow at the right of the title); the state is remembered in this browser. */
-function Group({ id, title, testid, children }: { id: string; title: string; testid: string; children: React.ReactNode }) {
+export function Group({ id, title, testid, count, children }: { id: string; title: string; testid: string; count?: number; children: React.ReactNode }) {
   const key = `soe.calendar.fold.${id}`;
   const [open, setOpen] = useState(() => { try { return localStorage.getItem(key) !== "1"; } catch { return true; } });
   const flip = () => { setOpen(!open); try { localStorage.setItem(key, open ? "1" : "0"); } catch { /* private mode: the group just does not remember */ } };
   return (
     <section aria-label={title} className="flex flex-col gap-0.5" data-testid={testid}>
       <div className="mb-1 flex items-center justify-between px-1">
-        <h3 className="text-[13px] font-semibold">{title}</h3>
+        <h3 className="text-[13px] font-semibold">{title}{count !== undefined && <span className="ml-1.5 font-normal tabular-nums text-muted-foreground" data-testid="group-count">{count}</span>}</h3>
         <button type="button" onClick={flip} aria-expanded={open} aria-label={`${open ? "Thu gọn" : "Mở"} ${title}`} className="grid size-6 place-items-center rounded-md text-muted-foreground hover:bg-border/60" data-testid={`${testid}-fold`}>
           {open ? <ChevronUp size={16} aria-hidden /> : <ChevronDown size={16} aria-hidden />}
         </button>

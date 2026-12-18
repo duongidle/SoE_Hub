@@ -174,7 +174,7 @@ test("Nhân viên của tôi, tab Workload: dòng từng người, mở chi ti�
 
 test("Lịch: khối nghỉ trưa khoá, kéo mép đổi độ dài Lịch làm", async () => {
   const page = leadS.page;
-  await page.goto(`/workhub?list=${listId}&xem=calendar`);
+  await page.goto("/lich");
   await expect(page.getByTestId("cal-lunch").first()).toBeVisible();
   await page.getByTestId("cal-scroll").evaluate((e) => { e.scrollTop = 420; });
   // Kéo mép dưới xuống 1 giờ (52 px một giờ): 09:00 - 10:00 thành 09:00 - 11:00.
@@ -272,7 +272,7 @@ test("375px: Workload của tôi, tab Workload, giờ yên lặng, Lịch không
   await page.goto("/tai-khoan/thong-bao");
   await expect(page.getByTestId("quiet-card")).toBeVisible();
   await leadS.shot("quiet-phone");
-  await page.goto(`/workhub?list=${listId}&xem=calendar`);
+  await page.goto("/lich");
   await expect(page.getByTestId("calendar")).toBeVisible();
   await leadS.shot("workload-calendar-phone");
 });

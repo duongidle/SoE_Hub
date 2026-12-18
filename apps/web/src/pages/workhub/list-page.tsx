@@ -18,7 +18,6 @@ import { ListViewsMenu, NameDialog, useViewActions, type ViewSnapshot } from "./
 import { SelectToggle, TaskActions } from "./task-actions";
 import type { TableChoice } from "./list-views/table-model";
 import { Board, type BoardBy } from "./list-views/board";
-import { Calendar } from "./list-views/calendar";
 import { Gantt } from "./list-views/gantt";
 import { Matrix } from "./list-views/matrix";
 import { TaskTable } from "./list-views/table-view";
@@ -44,21 +43,24 @@ import { useDocked } from "./docked";
 import { useOpenTaskId } from "./actions-context";
 
 export type ListTab = "tq" | "viec" | "tl";
-export type ListViewId = "list" | "table" | "board" | "calendar" | "gantt" | "matrix";
-const VIEW_IDS: ListViewId[] = ["list", "table", "board", "calendar", "gantt", "matrix"];
-const VIEW_LABEL: Record<ListViewId, string> = { list: "Danh sách", table: "Bảng", board: "Kanban", calendar: "Lịch", gantt: "Gantt", matrix: "Ma trận" };
+export type ListViewId = "list" | "table" | "board" | "gantt" | "matrix";
+const VIEW_IDS: ListViewId[] = ["list", "table", "board", "gantt", "matrix"];
+const VIEW_LABEL: Record<ListViewId, string> = { list: "Danh sách", table: "Bảng", board: "Kanban", gantt: "Gantt", matrix: "Ma trận" };
+/** The Lịch view is gone (Dương 18/12): an old address, saved view or default that still says "calendar" opens the Gantt. */
+const oldView = (v: string): string => (v === "calendar" ? "gantt" : v);
 const STATUS_TONE: Record<ListStatus, "ok" | "info" | "warn" | "muted"> = { active: "info", paused: "warn", done: "ok", archived: "muted" };
 
 /** The view a list opens in: the one in the address, else the list's own default (a view not built yet falls back to Danh sách). */
 export function viewOf(param: string, list: Pick<ListDetail, "default_view">): ListViewId {
-  if ((VIEW_IDS as string[]).includes(param)) return param as ListViewId;
-  return (VIEW_IDS as string[]).includes(list.default_view ?? "") ? (list.default_view as ListViewId) : "list";
+  if ((VIEW_IDS as string[]).includes(oldView(param))) return oldView(param) as ListViewId;
+  const dv = oldView(list.default_view ?? "");
+  return (VIEW_IDS as string[]).includes(dv) ? (dv as ListViewId) : "list";
 }
 
 const hasEmoji = (s: string | null): s is string => !!s && /\p{Extended_Pictographic}/u.test(s);
 type StatusFilter = "open" | "closed" | "all";
 
-/** The page of one task list (design 9.1): a head with its name and state, the tab Tổng quan and the tab Việc with the views Danh sách, Bảng, Kanban, Lịch, Gantt and Ma trận. */
+/** The page of one task list (design 9.1): a head with its name and state, the tab Tổng quan and the tab Việc with the views Danh sách, Bảng, Kanban, Gantt and Ma trận. */
 export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onOpen, onGone }: { listId: string; me: string; tab: string; view: string; /** The document open in its preview (address form), and how to open or close one (a plain id, null closes). */ doc: string; onDoc: (id: string | null) => void; onTab: (t: ListTab) => void; onView: (v: ListViewId) => void; onOpen: (id: string) => void; onGone: () => void }) {
   const q = useList(listId);
   const [adv, setAdv] = useState<FilterNode | undefined>(undefined);
@@ -136,7 +138,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
   const applyView = (v: SavedView) => {
     setAdv((v.filter as FilterNode | null) ?? undefined);
     if (v.view_type === null) return;
-    onView(v.view_type);
+    onView(oldView(v.view_type) as ListViewId);
     setGroupField(v.group_by ?? "");
     if (v.view_type === "table") setApplied({ cols: v.columns, sort: v.sort, n: Date.now() });
     else setSortSpec(v.sort ?? "");
@@ -222,9 +224,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
           ) : (
             <>
               {tasks.truncated && <p className="text-xs text-warn">Chỉ hiện các việc đầu tiên của list; lọc hoặc đóng bớt việc cũ để xem phần còn lại.</p>}
-              {cur === "calendar" ? (
-                <Calendar list={list} rows={tasks.rows} moves={moves} onOpen={onOpen} />
-              ) : cur === "table" ? (
+              {cur === "table" ? (
                 <TaskTable list={list} rows={shown} me={me} moves={moves} onOpen={onOpen} fields={usable} truncated={tasks.truncated} filtered={filtered} onClear={clear} applied={applied} onChoice={setTableNow} totalsQuery={{ listId: list.id, status, text, priority, adv }} />
               ) : cur === "gantt" ? (
                 <Gantt listId={list.id} status={status} rows={tasks.rows} visible={visibleIds} moves={moves} onOpen={onOpen} canMove={open} />

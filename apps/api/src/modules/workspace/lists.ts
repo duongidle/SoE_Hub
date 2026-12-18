@@ -20,7 +20,9 @@ export type ListRow = typeof wsLists.$inferSelect;
 
 const Id = z.uuid();
 export const LIST_STATUSES = ["active", "paused", "done", "archived"] as const;
-export const LIST_VIEWS = ["list", "board", "calendar", "table", "gantt", "matrix"] as const;
+export const LIST_VIEWS = ["list", "board", "table", "gantt", "matrix"] as const;
+/** An old client or AI that still sends "calendar" (the Lịch view of Workhub is gone, 18/12): it is read as "gantt", never refused. */
+export const ViewIn = z.preprocess((v) => (v === "calendar" ? "gantt" : v), z.enum(LIST_VIEWS));
 export const LIST_PRIORITIES = ["high", "medium", "low"] as const;
 export const LIST_PERMS = ["see_others", "edit_sections", "edit_notes", "view_documents", "upload_documents"] as const;
 export type ListPerm = (typeof LIST_PERMS)[number];
@@ -155,7 +157,7 @@ const Fields = {
   start_date: DateStr.nullable().optional(),
   due_date: DateStr.nullable().optional(),
   priority: z.enum(LIST_PRIORITIES).nullable().optional(),
-  default_view: z.enum(LIST_VIEWS).nullable().optional(),
+  default_view: ViewIn.nullable().optional(),
   folder_id: Id.nullable().optional(),
   /** Does a task of this list need approval (design 3.5)? The last level of the chain task > section > list. */
   approval: z.enum(["required", "none"]).optional(),

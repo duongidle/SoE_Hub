@@ -76,7 +76,7 @@ export const TemplatePayload = z
       color: z.string().max(30).nullable().default(null),
       goal: z.string().max(5000).nullable().default(null),
       note: z.unknown().optional(),
-      default_view: z.enum(["list", "board", "calendar", "table", "gantt", "matrix"]).nullable().default(null),
+      default_view: z.preprocess((v) => (v === "calendar" ? "gantt" : v), z.enum(["list", "board", "table", "gantt", "matrix"])).nullable().default(null),
       priority: z.enum(PRIORITIES).nullable().default(null),
       approval: z.enum(["required", "none"]).default("required"),
       approver: ApproverRole.nullable().default(null),

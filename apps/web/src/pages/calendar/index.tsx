@@ -9,7 +9,7 @@ import { useMe } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { useTaskPages } from "../workhub/api";
 import { durationOf } from "../workhub/list-views/drag-rules";
-import { onDay, dueOnly, parseDropId } from "../workhub/list-views/calendar-model";
+import { onDay, dueOnly, parseDropId, trayOf } from "./calendar-model";
 import { useTaskMoves } from "../workhub/list-views/moves";
 import { TaskPanel } from "../workhub/task-panel";
 import { isOpenStatus, vnDateOf, vnTime } from "../workhub/model";
@@ -29,6 +29,7 @@ import { PeopleSearch, PersonCard, PersonChip, personEntry, useOverlay, type Per
 import { QuickCreate } from "./quick-create";
 import { CalendarList as CalendarListBox, MiniMonth } from "./side";
 import { TaskChip, TaskResizeEdge } from "./task-chip";
+import { TaskTray } from "./task-tray";
 import { useEventMoves, useEventPanels } from "./use-event-moves";
 
 const NONE_ITEMS: CalItem[] = [];
@@ -76,6 +77,7 @@ export function CalendarPage() {
   const [tasksOn, setTasksOn] = useState(true);
   const taskQ = useTaskPages("cal-page", "/workspace/tasks", { assignee_id: uid, status: "open" }, tasksOn && !!uid);
   const tasks = useMemo(() => (tasksOn ? taskQ.rows.filter((t) => !t.parent_id && isOpenStatus(t.status) && (t.plan_start || t.due_date)) : []), [taskQ.rows, tasksOn]);
+  const tray = useMemo(() => (tasksOn ? trayOf(taskQ.rows.filter((t) => !t.parent_id)) : []), [taskQ.rows, tasksOn]);
   const people = useMemo(() => overlay.shown.map(personEntry), [overlay.shown]);
   const entries = useMemo<Entry[]>(() => [
     ...people.map((p) => ({ key: p.key, start: p.start, end: p.end, all_day: p.all_day, person: p })),
@@ -201,9 +203,11 @@ export function CalendarPage() {
     <MineColorContext.Provider value={mine}>
     <div className="flex min-h-0 flex-1 gap-3 p-2 sm:gap-4 sm:p-4" data-testid="calendar-page">
       <PageTitle actions={<Button disabled={!canCreate} onClick={createButton} data-testid="calendar-create"><Plus size={16} aria-hidden />Tạo</Button>}>Lịch</PageTitle>
+      <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => { if (!moves.onDragStart(e)) setActiveTask((e.active.data.current as { task?: Task } | undefined)?.task ?? null); }} onDragEnd={dragEnd} onDragCancel={() => { moves.setDragging(null); setActiveTask(null); }}>
       <aside aria-label="Lịch" className="contain-scroll-y hidden w-[256px] shrink-0 flex-col gap-5 overflow-y-auto rounded-card bg-card px-4 py-4 shadow-surface lg:flex">
         <MiniMonth anchor={anchor} today={today} inView={range} onPick={(d) => { setAnchor(d); }} />
         <PeopleSearch o={overlay} />
+        <TaskTray tasks={tray} onOpen={openTask} />
         <CalendarListBox calendars={calendars} onToggle={toggle} tasksOn={tasksOn} onTasks={setTasksOn} busy={select.isPending} mine={mine} o={overlay} />
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-card shadow-surface" data-testid="calendar-main">
@@ -214,7 +218,6 @@ export function CalendarPage() {
           </div>
         )}
         {data?.last_error && !banner && <p role="status" className="border-b border-border-soft px-5 py-1.5 text-xs text-warn">Lần đọc Google gần nhất lỗi: {data.last_error}</p>}
-        <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => { if (!moves.onDragStart(e)) setActiveTask((e.active.data.current as { task?: Task } | undefined)?.task ?? null); }} onDragEnd={dragEnd} onDragCancel={() => { moves.setDragging(null); setActiveTask(null); }}>
           <CalendarToolbar nav={nav} after={(
             <button type="button" aria-label="Làm mới" title="Làm mới" disabled={!data?.linked || sync.isPending} onClick={() => sync.mutate(undefined, { onError: failed })} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50" data-testid="calendar-refresh">
               <RefreshCw size={15} aria-hidden className={cn((sync.isPending || data?.syncing) && "animate-spin motion-reduce:animate-none")} />
@@ -228,8 +231,8 @@ export function CalendarPage() {
             )}
           </div>
           <DragOverlay>{moves.dragging ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={chipStyle(colors.get(moves.dragging.calendar_id), true)}>{moves.dragging.title}</div> : activeTask ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={solid(mine)}>{activeTask.name}</div> : null}</DragOverlay>
-        </DndContext>
       </div>
+      </DndContext>
       {draft && (
         <QuickCreate key={draft.n} draft={draft.d} onDraft={(d) => setDraft({ d, n: draft.n })} anchor={anchorOfDraft} onClose={() => setDraft(null)}
           onMore={(d) => { setDraft(null); panels.edit(d, null); }}

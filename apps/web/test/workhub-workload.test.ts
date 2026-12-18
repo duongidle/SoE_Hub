@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { decideResize, vnInstant } from "../src/pages/workhub/list-views/drag-rules";
-import { resizedEnd } from "../src/pages/workhub/list-views/calendar-model";
+import { resizedEnd } from "../src/pages/calendar/calendar-model";
 import { checkHours, checkRange, checkShifts, isWorkloadKey, moveItem } from "../src/pages/workhub/workload/settings-model";
 import { checkQuiet } from "../src/pages/notify/quiet-model";
 import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, overText, privateText, stripDates, suggestedSlot, suggestionText } from "../src/pages/workhub/workload/workload-model";

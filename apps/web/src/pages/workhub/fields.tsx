@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { lookupPeople } from "@/lib/datahub/api";
 import type { PersonInfo } from "@/lib/people";
 import { cn } from "@/lib/utils";
-import { monthGrid } from "./list-views/calendar-model";
+import { monthGrid } from "../calendar/calendar-model";
 import { addDays, isoWeekday, PRIORITY_LABEL, vnToday, weekdayName } from "./model";
 
 /** Chooses ONE person of the tree (type to search). `trigger` is the button that opens it; `onPick(null)` clears. */

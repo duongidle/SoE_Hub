@@ -2,7 +2,7 @@ import type { DragEndEvent, DragStartEvent } from "@dnd-kit/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { notify } from "@/components/ui/toast";
-import { parseDropId } from "../workhub/list-views/calendar-model";
+import { parseDropId } from "./calendar-model";
 import { CAL, failed, fetchEvent, useEventWrites, type CalItem, type CalendarInfo, type CalendarList, type Scope, type SendUpdates } from "./api";
 import { EventCard } from "./event-card";
 import { EventForm } from "./event-form";

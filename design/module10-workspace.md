@@ -616,6 +616,8 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
 
 ### 8.3 Lịch (menu riêng, Google giữ dữ liệu gốc) · [Khó đảo]
 
+> **Dương 18/12 bỏ dạng xem Lịch ở Workhub** (thay quyết định đợt 1): Lịch ở Workhub trùng menu Lịch; xem tiến độ bằng Gantt, xem theo giờ trong ngày chỉ ở menu Lịch. Các câu dưới đây về "hai chỗ dùng chung thành phần" nay chỉ còn menu Lịch (thành phần lưới vẫn ở `pages/calendar/`). Việc chưa có ngày nằm ở khay "Chưa có ngày" của cột trái menu Lịch (kéo vào giờ đặt Lịch làm, vào ô ngày ở chế độ Tháng; không hiện khi tắt "Việc Workhub").
+
 Dương chốt 18/12/2026. Mục đích: mọi người xem, tạo, sửa lịch và xem lịch người khác ngay trong SoE Hub, không phải mở Google Calendar khi làm việc trên máy tính. Điện thoại vẫn dùng app Google (nhắc, thông báo), vì dữ liệu ở Google.
 
 **Nguyên tắc**
@@ -682,6 +684,8 @@ Menu **Workhub** (mọi người trừ Guest và Admin). Bố cục mặc địn
 **Trang task list:** tab **Tổng quan** (mục tiêu, ghi chú, đội ngũ, người duyệt mặc định, trạng thái, tiến độ %, nhóm công việc dạng dải có thời hạn), tab **Việc** (đủ các dạng xem), tab **Tài liệu** (mục 2.5), tab **Hoạt động** (mục 3.8).
 
 ### 9.2 Các dạng xem
+
+> **Dương 18/12:** dạng xem Lịch đã bỏ khỏi Workhub. Màn cá nhân (Việc của tôi, Tôi giao, 7 ngày tới…) còn Danh sách và Kanban; trang list còn Danh sách, Bảng, Kanban, Gantt, Ma trận (phím 1–5). Dữ liệu cũ `default_view`, view đã lưu, mẫu list loại calendar thành gantt (migration 0080); đầu vào cũ "calendar" từ API/AI được nhận và ghi thành gantt.
 
 Mỗi list và các trang tổng chuyển được giữa các dạng xem sau, **không có dạng nào làm riêng một nguồn dữ liệu khác**:
 

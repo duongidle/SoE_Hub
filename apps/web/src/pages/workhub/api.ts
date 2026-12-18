@@ -51,7 +51,7 @@ export const useListOrder = (listId: string) => useQuery({ queryKey: [WS, "list-
 export const LIST_TASK_CAP = 3000;
 
 /**
- * Every task of one list (any status, sub-tasks included), fetched page after page. Danh sách, Kanban, Lịch and the overview of the list page read
+ * Every task of one list (any status, sub-tasks included), fetched page after page. Danh sách, Kanban and the overview of the list page read
  * this one query, so they always show the same tasks; the server already limits it to the tasks the person may see.
  */
 export function useListTasks(listId: string, adv?: FilterNode, enabled = true) {

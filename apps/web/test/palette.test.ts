@@ -19,11 +19,12 @@ describe("tìm không dấu", () => {
 });
 
 describe("phím tắt", () => {
-  it("mặc định theo 9.7: N, T, 1-6, Delete; F chưa làm vẫn có phím sẵn", () => {
+  it("mặc định theo 9.7: N, T, 1-5, Delete; F chưa làm vẫn có phím sẵn", () => {
     const k = effectiveKeys({});
     expect(k["workhub.add"]).toBe("n");
     expect(k["workhub.today"]).toBe("t");
-    expect(k["workhub.view.matrix"]).toBe("6");
+    expect(k["workhub.view.matrix"]).toBe("5");
+    expect(k["workhub.view.calendar"]).toBeUndefined();
     expect(k["workhub.cancel"]).toBe("Delete");
     expect(k["workhub.focus"]).toBe("f");
     expect(k["workhub.inbox.process"]).toBeUndefined();

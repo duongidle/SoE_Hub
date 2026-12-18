@@ -99,19 +99,6 @@ test("Kanban: kéo thẻ sang cột nhóm và cột trạng thái", async () => 
   await expect(page.getByTestId("col-st|doing").getByText(T("Việc C"))).toBeVisible();
 });
 
-test("Lịch: kéo việc ở khay vào một giờ đặt Lịch làm; chế độ Tháng và Ngày", async () => {
-  const page = leadS.page;
-  await page.goto(`/workhub?list=${listId}&xem=calendar`);
-  await page.getByTestId("cal-scroll").evaluate((e) => { e.scrollTop = 600; });
-  const chip = page.getByTestId("cal-tray").getByTestId("cal-task").filter({ hasText: T("Việc B") });
-  await drag(page, chip, page.locator('[data-testid^="cal-day-"]').first());
-  await expect(page.getByTestId("cal-tray").getByText(T("Việc B"))).toHaveCount(0);
-  await page.getByRole("radio", { name: "Tháng" }).click();
-  await expect(page.locator('[data-testid^="cal-cell-"]').first()).toBeVisible();
-  await page.getByRole("radio", { name: "Ngày", exact: true }).click();
-  await expect(page.getByTestId("cal-title")).toBeVisible();
-});
-
 test("cài đặt: công tắc Thấy việc của người khác và Tổng quan", async () => {
   const page = leadS.page;
   await page.goto(`/workhub?list=${listId}`);
@@ -134,7 +121,7 @@ test("375px: chọn list, Kanban cuộn ngang, Lịch dạng Ngày", async () =>
   await page.getByTestId("phone-menu").click();
   await page.getByTestId("view-board").click();
   await expect(page.getByTestId("board")).toBeVisible();
-  await page.getByTestId("view-calendar").click();
-  await expect(page.getByRole("radio", { name: "Ngày", exact: true })).toBeChecked();
+  await page.getByTestId("view-gantt").click();
+  await expect(page.getByTestId("view-gantt")).toHaveAttribute("aria-selected", "true");
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
 });
