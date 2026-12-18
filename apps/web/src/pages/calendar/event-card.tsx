@@ -4,12 +4,14 @@ import { Button, Modal } from "@/components/ui/form";
 import { ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
 import { notify } from "@/components/ui/toast";
-import { failed, reasonOf, useCalendarEvent, useConnectGoogle, useEventWrites, type CalendarInfo, type SendUpdates } from "./api";
+import { failed, reasonOf, useCalendarEvent, useConnectGoogle, useEventWrites, useRespond, type CalendarInfo, type SendUpdates } from "./api";
 import { draftFromEvent, whenText, type Draft, type EventDetail } from "./event-model";
 import { describeRecurrence } from "./recurrence-model";
 import { vnDateOf } from "../workhub/model";
 import { WriteDialog } from "./write-dialog";
 
+type Response = "accepted" | "declined" | "tentative";
+const ANSWERS: { value: Response; label: string }[] = [{ value: "accepted", label: "Có" }, { value: "declined", label: "Không" }, { value: "tentative", label: "Có thể" }];
 const RESPONSE: Record<string, string> = { accepted: "Đã nhận", declined: "Từ chối", tentative: "Có thể", needsAction: "Chưa trả lời" };
 
 /** Google sends a description with a few HTML tags; the card shows plain text. */
@@ -22,12 +24,17 @@ function Row({ icon: Icon, children, label }: { icon: React.ComponentType<{ size
 }
 
 /** The card of an event: read from Google when it opens. Sửa and Xoá only when Google lets the person change it. */
-export function EventCard({ calendarId, eventId, calendars, onEdit, onClose }: { calendarId: string; eventId: string; calendars: CalendarInfo[]; onEdit: (e: EventDetail, d: Draft) => void; onClose: () => void }) {
+export function EventCard({ calendarId, eventId, calendars, footer, onEdit, onClose }: { calendarId: string; eventId: string; calendars: CalendarInfo[]; footer?: React.ReactNode; onEdit: (e: EventDetail, d: Draft) => void; onClose: () => void }) {
   const q = useCalendarEvent(calendarId, eventId);
   const { remove } = useEventWrites();
   const [asking, setAsking] = useState(false);
   const connect = useConnectGoogle();
+  const respond = useRespond();
+  const [askScope, setAskScope] = useState<Response | null>(null);
   const e = q.data;
+  const mine = e?.attendees.find((a) => a.self && !a.resource);
+  const canRespond = !!e && !!mine && !mine.organizer && !e.organizer?.self;
+  const answer = (response: Response, scope: "this" | "all") => { setAskScope(null); respond.mutate({ calendarId, eventId, response, scope }, { onSuccess: () => notify.ok("Đã trả lời lời mời"), onError: failed }); };
   const cal = calendars.find((c) => c.id === calendarId);
   const rec = e ? describeRecurrence(e.recurrence, e.start.date ?? vnDateOf(e.start.date_time!)) : "";
   const recurring = !!e && (e.recurrence.length > 0 || !!e.recurring_event_id);
@@ -64,10 +71,29 @@ export function EventCard({ calendarId, eventId, calendars, onEdit, onClose }: {
               </ul>
             </Row>
           )}
+          {canRespond && (
+            <div className="flex flex-col gap-2 rounded-lg bg-muted/50 px-3 py-2" data-testid="event-respond">
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="mr-1">Bạn có tham dự không?</span>
+                {ANSWERS.map((a) => (
+                  <Button key={a.value} variant={mine!.response_status === a.value ? "primary" : "secondary"} className="!min-h-8 text-xs" aria-pressed={mine!.response_status === a.value} loading={respond.isPending && respond.variables?.response === a.value}
+                    onClick={() => (recurring ? setAskScope(a.value) : answer(a.value, "this"))} data-testid={`respond-${a.value}`}>{a.label}</Button>
+                ))}
+              </div>
+              {askScope && (
+                <div className="flex flex-wrap items-center gap-2 text-xs" data-testid="respond-scope">
+                  <span>Áp dụng cho</span>
+                  <Button variant="secondary" className="!min-h-8 text-xs" onClick={() => answer(askScope, "this")} data-testid="respond-this">Sự kiện này</Button>
+                  <Button variant="secondary" className="!min-h-8 text-xs" onClick={() => answer(askScope, "all")} data-testid="respond-all">Cả chuỗi</Button>
+                </div>
+              )}
+            </div>
+          )}
           {e.organizer && !e.attendees.some((a) => a.organizer) && <p className="text-xs text-muted-foreground">Người tổ chức: {e.organizer.name || e.organizer.email}</p>}
           {cal && <p className="text-xs text-muted-foreground">Lịch: {cal.summary}</p>}
           {e.soe_task_id && <p className="text-xs text-muted-foreground">Sự kiện này được ghi từ một việc trong Workhub. Sửa ở việc đó.</p>}
           {!e.can_edit && !e.soe_task_id && <p className="text-xs text-muted-foreground">Bạn không có quyền sửa sự kiện này.</p>}
+          {footer}
           {e.html_link && <a href={e.html_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-xs text-primary hover:underline">Mở trong Google Calendar<ExternalLink size={12} aria-hidden /></a>}
         </div>
       )}

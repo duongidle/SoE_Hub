@@ -4,23 +4,12 @@ import { Button, ErrorText, Modal } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { api } from "@/lib/api";
 import type { GoogleEvent } from "@/lib/google";
-import { cn } from "@/lib/utils";
 import { WS } from "../api";
 import { dealText, DealChip, DealSearch } from "../row-bits";
 import { vnDateOf, vnTime } from "../model";
 import type { DealCandidate, Task } from "../types";
 
 const when = (e: GoogleEvent): string => (e.all_day ? "Cả ngày" : `${vnTime(e.start)} - ${vnTime(e.end)}`);
-
-/** A meeting of Google Calendar on the Lịch: read only (no drag, no edit); a click opens "Gắn vào deal". [M] tells it from a task. */
-export function GoogleChip({ event, onOpen, className, style, children }: { event: GoogleEvent; onOpen: (e: GoogleEvent) => void; className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
-  return (
-    <button type="button" style={style} onClick={() => onOpen(event)} data-testid="cal-google" data-event-id={event.id} aria-label={`Họp Google ${event.title}, ${when(event)}. Gắn vào deal`} title={event.title}
-      className={cn("pointer-events-auto overflow-hidden rounded-md border border-dashed border-border bg-muted/70 text-left text-xs leading-tight text-muted-foreground hover:border-primary-border hover:bg-primary-soft", className)}>
-      {children ?? <span className="block truncate"><span className="font-semibold">[M]</span> {event.title}</span>}
-    </button>
-  );
-}
 
 /** "Gắn vào deal": pick a deal the person sees; the server makes a Họp task with the time and name of the meeting and sticks it to the deal. Pressing again returns the same task. */
 export function GoogleDealDialog({ event, onClose }: { event: GoogleEvent; onClose: () => void }) {

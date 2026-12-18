@@ -36,22 +36,30 @@ const DETAIL = (id: string, over: Record<string, unknown> = {}) => ({
   organizer: { email: "lead@congty.vn", name: "Leader", self: true }, can_edit: true, html_link: "https://calendar.google.com/event?eid=1", updated: null, soe_task_id: null, ...over,
 });
 interface Call { method: string; path: string; query: string; body: unknown }
+interface PersonFake { access: "details" | "busy" | "none"; items: { id: string | null; title: string | null; start: string; end: string; all_day: boolean; busy: boolean; visibility: string | null }[] }
+interface Fake { items?: unknown[]; details?: Record<string, Record<string, unknown>>; people?: Record<string, PersonFake>; overlay?: { email: string; name?: string | null }[] }
 
-async function fakeCalendar(page: Page): Promise<Call[]> {
+async function fakeCalendar(page: Page, fake: Fake = {}): Promise<Call[]> {
   const calls: Call[] = [];
   const ok = (r: Route, data: unknown, status = 200) => r.fulfill({ status, contentType: "application/json", body: JSON.stringify({ data }) });
   await page.route(/\/api\/v1\/workspace\/google$/, (r) => ok(r, { configured: true, picker_configured: false, linked: true, email: "lead@congty.vn", calendar_on: true, drive_on: false, calendar_ids: ["primary", "team"], status: "ok", calendar_write: true, last_error: null, last_sync_at: null }));
+  // The pref of who is laid over (kept in the browser here, every write is a call).
+  await page.route(/\/api\/v1\/me\/prefs\/calendar\.overlay$/, async (r) => {
+    if (r.request().method() === "PUT") { fake.overlay = (JSON.parse(r.request().postData()!) as { value: Fake["overlay"] }).value; calls.push({ method: "PUT", path: "/prefs/overlay", query: "", body: fake.overlay }); }
+    return ok(r, { value: fake.overlay ?? [] });
+  });
   await page.route(/\/api\/v1\/calendar\//, async (r) => {
     const u = new URL(r.request().url());
     const m = r.request().method();
     const sub = u.pathname.replace("/api/v1/calendar", "");
     const body = r.request().postData() ? JSON.parse(r.request().postData()!) : undefined;
     if (!(m === "GET" && (sub === "/events" || sub.startsWith("/people")))) calls.push({ method: m, path: sub, query: u.search, body });
-    if (sub === "/events" && m === "GET") return ok(r, { linked: true, state: "ok", calendars: CALS, calendars_loaded: true, items: ITEMS, last_sync_at: null, last_error: null, syncing: false });
+    if (sub === "/events" && m === "GET") return ok(r, { linked: true, state: "ok", calendars: CALS, calendars_loaded: true, items: fake.items ?? ITEMS, last_sync_at: null, last_error: null, syncing: false });
+    if (sub === "/people/events") return ok(r, { people: (u.searchParams.get("emails") ?? "").split(",").filter(Boolean).map((e) => ({ email: e, error: null, ...(fake.people?.[e] ?? { access: "none", items: [] }) })) });
+    if (/^\/events\/[^/]+\/respond$/.test(sub)) return ok(r, DETAIL(decodeURIComponent(sub.split("/")[2]!)));
     if (sub === "/events" && m === "POST") return ok(r, DETAIL("new1", { summary: (body as { summary: string }).summary }), 201);
     if (sub === "/people") return ok(r, { source: "google", items: [{ email: "minh@congty.vn", name: "Minh Trần", photo: null, source: "google" }] });
-    if (/^\/events\/[^/]+$/.test(sub) && m === "GET") return ok(r, DETAIL(decodeURIComponent(sub.slice(8))));
-    if (/^\/events\/[^/]+$/.test(sub) && m === "PATCH") return ok(r, DETAIL(decodeURIComponent(sub.slice(8))));
+    if (/^\/events\/[^/]+$/.test(sub) && (m === "GET" || m === "PATCH")) { const id = decodeURIComponent(sub.slice(8)); return ok(r, DETAIL(id, fake.details?.[id] ?? {})); }
     if (/^\/events\/[^/]+$/.test(sub) && m === "DELETE") return ok(r, { deleted: true });
     return r.continue();
   });
@@ -181,4 +189,112 @@ test("sửa và xoá sự kiện lặp: hộp chọn phạm vi gửi scope", asy
   const del = calls.find((c) => c.method === "DELETE")!;
   expect(del.query).toContain("scope=following");
   expect(del.query).toContain("send_updates=all");
+  await expect(page.getByText("Đã xoá sự kiện")).toBeVisible();
+});
+
+const SELF = (status: string, over: Record<string, unknown> = {}) => ({
+  attendees: [{ email: "chu@congty.vn", name: "Chủ trì", response_status: "accepted", self: false, organizer: true, optional: false, resource: false }, { email: "lead@congty.vn", name: "Leader", response_status: status, self: true, organizer: false, optional: false, resource: false }],
+  organizer: { email: "chu@congty.vn", name: "Chủ trì", self: false }, can_edit: false, recurrence: [], ...over,
+});
+const PERSON = (title: string | null, h: string, e: string) => ({ id: null, title, start: at(h), end: at(e), all_day: false, busy: true, visibility: title ? null : "private" });
+
+test("tìm người: gợi ý, chồng lịch ba mức access, tick bật tắt, bỏ người, nhớ bằng pref", async () => {
+  const page = leadS.page;
+  const calls = await fakeCalendar(page, { people: {
+    "minh@congty.vn": { access: "details", items: [PERSON("Họp khách Thuận Phát", "09:30", "10:30"), PERSON(null, "13:00", "14:00")] },
+    "lan@congty.vn": { access: "busy", items: [PERSON(null, "11:00", "12:00")] },
+    "khoa@congty.vn": { access: "none", items: [] },
+  } });
+  await page.goto("/lich");
+  const search = page.getByRole("textbox", { name: "Tìm người" });
+  await search.fill("minh");
+  await expect(page.getByTestId("people-option").first()).toContainText("Minh Trần");
+  await page.getByTestId("people-option").first().click();
+  await expect(page.getByTestId("people-row")).toHaveCount(1);
+  await search.fill("lan@congty.vn");
+  await search.press("Enter");
+  await search.fill("khoa@congty.vn");
+  await search.press("Enter");
+  await expect(page.getByTestId("people-row")).toHaveCount(3);
+  // details: the name of the event; a private one shows "Bận". busy: only blocks. none: the row says so and nothing is drawn.
+  await expect(page.getByTestId("cal-person-event").filter({ hasText: "Họp khách Thuận Phát" })).toHaveAttribute("data-email", "minh@congty.vn");
+  await expect(page.getByTestId("cal-person-event").filter({ hasText: "Bận" })).toHaveCount(2);
+  await expect(page.locator("[data-testid=cal-person-event][data-email='khoa@congty.vn']")).toHaveCount(0);
+  await expect(page.getByTestId("people-row").filter({ hasText: "khoa@congty.vn" })).toContainText("Không xem được lịch");
+  await expect(page.getByTestId("people-row").filter({ hasText: "lan@congty.vn" })).toContainText("Chỉ thấy giờ bận");
+  expect(calls.filter((x) => x.path === "/prefs/overlay").at(-1)?.body).toEqual([{ email: "minh@congty.vn", name: "Minh Trần" }, { email: "lan@congty.vn", name: null }, { email: "khoa@congty.vn", name: null }]);
+  await leadS.shot("lich-chong-nguoi");
+  // Read only: a click opens a small card.
+  await page.getByTestId("cal-person-event").filter({ hasText: "Họp khách Thuận Phát" }).click();
+  await expect(page.getByTestId("person-card")).toContainText("Minh Trần");
+  await page.keyboard.press("Escape");
+  await page.getByTestId("people-row").filter({ hasText: "Minh Trần" }).getByTestId("people-tick").uncheck();
+  await expect(page.getByTestId("cal-person-event").filter({ hasText: "Họp khách Thuận Phát" })).toHaveCount(0);
+  await expect(page.getByTestId("cal-person-event")).toHaveCount(1);
+  await page.getByTestId("people-row").filter({ hasText: "lan@congty.vn" }).getByTestId("people-remove").click();
+  await expect(page.getByTestId("people-row")).toHaveCount(2);
+  await expect(page.getByTestId("cal-person-event")).toHaveCount(0);
+  expect((calls.filter((x) => x.path === "/prefs/overlay").at(-1)!.body as { email: string }[]).map((p) => p.email)).toEqual(["minh@congty.vn", "khoa@congty.vn"]);
+});
+
+test("trả lời lời mời: Có / Không / Có thể, sự kiện lặp hỏi phạm vi; chưa trả lời viền, từ chối gạch", async () => {
+  const page = leadS.page;
+  const items = [
+    { ...ITEMS[0]!, response_status: "needsAction" },
+    { ...ITEMS[1]!, response_status: "accepted" },
+    { id: null, calendar_id: "primary", event_id: "ev4", title: "Họp bị từ chối", start: at("16:00"), end: at("17:00"), all_day: false, busy: true, source: "cache", response_status: "declined" },
+  ];
+  const calls = await fakeCalendar(page, { items, details: { ev1: SELF("needsAction"), ev4: SELF("declined"), ev2_20261218T070000Z: SELF("accepted", { recurring_event_id: "ev2", summary: "Họp nhóm hằng tuần" }) } });
+  await page.goto("/lich");
+  await expect(page.getByTestId("cal-event").filter({ hasText: "Họp bị từ chối" })).toHaveClass(/line-through/);
+  await page.getByTestId("cal-event").filter({ hasText: "Giao ban đầu ngày" }).click();
+  await expect(page.getByTestId("event-respond")).toBeVisible();
+  await expect(page.getByTestId("event-edit")).toHaveCount(0);
+  await leadS.shot("lich-loi-moi");
+  await page.getByTestId("respond-declined").click();
+  await expect.poll(() => calls.find((x) => x.path.endsWith("/respond"))).toBeTruthy();
+  expect(calls.find((x) => x.path.endsWith("/respond"))!.body).toMatchObject({ calendar_id: "primary", response: "declined", scope: "this" });
+  await page.keyboard.press("Escape");
+  calls.length = 0;
+  // A series asks first: this event or all of them.
+  await page.getByTestId("cal-event").filter({ hasText: "Họp nhóm hằng tuần" }).click();
+  await page.getByTestId("respond-tentative").click();
+  await expect(page.getByTestId("respond-scope")).toBeVisible();
+  expect(calls.some((x) => x.path.endsWith("/respond"))).toBe(false);
+  await page.getByTestId("respond-all").click();
+  await expect.poll(() => calls.find((x) => x.path.endsWith("/respond"))).toBeTruthy();
+  expect(calls.find((x) => x.path.endsWith("/respond"))!.body).toMatchObject({ calendar_id: "team", response: "tentative", scope: "all" });
+});
+
+test("kéo sự kiện đổi giờ: thường ghi ngay, lặp hỏi phạm vi", async () => {
+  const page = leadS.page;
+  const calls = await fakeCalendar(page, { details: { ev1: { recurrence: [], attendees: [] } } });
+  await page.goto("/lich");
+  const drag = async (name: string, dy: number) => {
+    const chip = page.getByTestId("cal-event").filter({ hasText: name });
+    await chip.scrollIntoViewIfNeeded();
+    const b = (await chip.boundingBox())!;
+    const x = b.x + b.width / 2;
+    const y = b.y + 5;
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.mouse.move(x, y + dy / 2, { steps: 6 });
+    await page.mouse.move(x, y + dy, { steps: 6 });
+    await page.mouse.up();
+  };
+  await drag("Giao ban đầu ngày", 112);
+  await expect.poll(() => calls.find((x) => x.method === "PATCH")).toBeTruthy();
+  const one = calls.find((x) => x.method === "PATCH")!.body as { scope: string; send_updates: string; start: { date_time: string }; end: { date_time: string } };
+  expect([one.scope, one.send_updates]).toEqual(["this", "none"]);
+  expect(Date.parse(one.start.date_time)).toBe(Date.parse(at("11:00")));
+  expect(Date.parse(one.end.date_time)).toBe(Date.parse(at("12:00")));
+  calls.length = 0;
+  await drag("Họp nhóm hằng tuần", 112);
+  await expect(page.getByTestId("write-dialog")).toBeVisible();
+  await page.getByTestId("scope-all").check();
+  await page.getByTestId("send-none").click();
+  await expect.poll(() => calls.find((x) => x.method === "PATCH")).toBeTruthy();
+  const series = calls.find((x) => x.method === "PATCH")!.body as { scope: string; start: { date_time: string } };
+  expect(series.scope).toBe("all");
+  expect(Date.parse(series.start.date_time)).toBe(Date.parse(at("16:00")));
 });

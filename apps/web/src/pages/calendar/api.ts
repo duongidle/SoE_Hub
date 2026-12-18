@@ -9,7 +9,8 @@ import type { EventDetail } from "./event-model";
 /** The calls of the Lịch menu (design module10 8.3). Google holds the data; the server answers from its cache and syncs behind. */
 
 export interface CalendarInfo { id: string; summary: string; primary: boolean; color: string | null; selected: boolean }
-export interface CalItem { id: string | null; calendar_id: string; event_id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean; source: "cache" | "google" }
+export interface CalItem { id: string | null; calendar_id: string; event_id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean; source: "cache" | "google";
+  /** My answer to the invitation, when the server sends it (Google events I was invited to). */ response_status?: "needsAction" | "declined" | "tentative" | "accepted" | null }
 export interface CalendarList {
   linked: boolean; state: "ok" | "revoked" | "needs_reconsent" | null; calendars: CalendarInfo[]; calendars_loaded: boolean;
   items: CalItem[]; last_sync_at: string | null; last_error: string | null; syncing: boolean;
@@ -45,7 +46,7 @@ export type SendUpdates = "all" | "externalOnly" | "none";
 /** Every write of the menu. All of them reload the lists (the server also signals the other open screens). */
 export function useEventWrites() {
   const qc = useQueryClient();
-  const done = () => { void qc.invalidateQueries({ queryKey: [CAL] }); void qc.invalidateQueries({ queryKey: ["google", "events"] }); void qc.invalidateQueries({ queryKey: ["ws"] }); };
+  const done = () => { void qc.invalidateQueries({ queryKey: [CAL] }); void qc.invalidateQueries({ queryKey: ["ws"] }); };
   const create = useMutation({ mutationFn: (b: Record<string, unknown>) => api<EventDetail>("POST", "/calendar/events", b), onSuccess: done });
   const update = useMutation({
     mutationFn: (a: { calendarId: string; eventId: string; scope: Scope; sendUpdates?: SendUpdates; body: Record<string, unknown> }) =>
@@ -58,6 +59,16 @@ export function useEventWrites() {
     onSuccess: done,
   });
   return { create, update, remove };
+}
+
+/** Answer an invitation: Có (accepted), Không (declined), Có thể (tentative). A series asks "this" or "all". */
+export function useRespond() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (a: { calendarId: string; eventId: string; response: "accepted" | "declined" | "tentative"; scope: "this" | "all" }) =>
+      api<EventDetail>("POST", `/calendar/events/${encodeURIComponent(a.eventId)}/respond`, { calendar_id: a.calendarId, response: a.response, scope: a.scope, send_updates: "all" }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: [CAL] }); },
+  });
 }
 
 export const useCalendarSync = () => {

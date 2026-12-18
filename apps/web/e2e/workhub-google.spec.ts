@@ -192,7 +192,7 @@ test("cài đặt cá nhân: thẻ Google ẩn khi server chưa cấu hình; n�
   await expect(page).toHaveURL(/\/tai-khoan$/);
 });
 
-test("Lịch: họp Google [M] chỉ đọc, Gắn vào deal tạo việc Họp; Workload nhắc nối lịch", async () => {
+test("Lịch: họp Google dùng nguồn chung của menu Lịch, sửa được, Gắn vào deal tạo việc Họp; Workload nhắc nối lịch", async () => {
   const page = leadS.page;
   const now = new Date();
   const day = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
@@ -202,14 +202,41 @@ test("Lịch: họp Google [M] chỉ đọc, Gắn vào deal tạo việc Họp;
     { id: crypto.randomUUID(), calendar_id: "primary", title: "Nghỉ phép cả ngày", start: at("00:00"), end: new Date(new Date(at("00:00")).getTime() + 86_400_000).toISOString(), all_day: true, busy: false },
   ] };
   const calls = await fakeGoogle(page, state);
+  // The Lịch of Workhub reads the same `calendar.event.list` as the Lịch menu.
+  const cal: Call[] = [];
+  const detail = (id: string, title: string) => ({
+    calendar_id: "primary", id, summary: title, description: null, location: null, all_day: false,
+    start: { date: null, date_time: at("10:00"), time_zone: "Asia/Ho_Chi_Minh" }, end: { date: null, date_time: at("11:00"), time_zone: "Asia/Ho_Chi_Minh" },
+    attendees: [], guests_can_modify: false, guests_can_invite_others: true, guests_can_see_other_guests: true, meet_link: null, reminders: { use_default: true, overrides: [] },
+    recurrence: [], recurring_event_id: null, original_start: null, color_id: null, busy: true, visibility: null, organizer: { email: "lead@congty.vn", name: "Leader", self: true }, can_edit: true, html_link: null, updated: null, soe_task_id: null,
+  });
+  await page.route(/\/api\/v1\/calendar\//, async (r) => {
+    const u = new URL(r.request().url());
+    const m = r.request().method();
+    const sub = u.pathname.replace("/api/v1/calendar", "");
+    const body = r.request().postData() ? JSON.parse(r.request().postData()!) : undefined;
+    const ok = (data: unknown) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data }) });
+    if (!(m === "GET" && sub === "/events")) cal.push({ method: m, path: sub, body });
+    if (sub === "/events" && m === "GET") return ok({ linked: true, state: "ok", calendars: [{ id: "primary", summary: "Lịch của tôi", primary: true, color: "#4285f4", selected: true }], calendars_loaded: true, items: (state.events as { id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean }[]).map((e) => ({ ...e, calendar_id: "primary", event_id: `evt-${e.id}`, source: "cache" })), last_sync_at: null, last_error: null, syncing: false });
+    if (/^\/events\/[^/]+$/.test(sub)) return ok(detail(decodeURIComponent(sub.slice(8)), m === "PATCH" ? (body as { summary: string }).summary : "Họp giao ban"));
+    return r.continue();
+  });
   await page.route(/\/api\/v1\/workspace\/quick-parse/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { text: "", tokens: [], deal_query: "thuan", deal_candidates: [{ table_id: dealTable, row_id: dealRow, name: "Thuận Phát", code: "TP01" }] } }) }));
   await page.goto(`/workhub?list=${listId}&xem=calendar`);
   await page.getByRole("radio", { name: "Ngày", exact: true }).click();
-  await expect(page.getByTestId("cal-google").first()).toBeVisible();
-  await expect(page.getByTestId("cal-google").filter({ hasText: "[M] Họp giao ban" })).toBeVisible();
+  await expect(page.getByTestId("cal-event").first()).toBeVisible();
+  await expect(page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" })).toBeVisible();
   await leadS.shot("calendar-google");
-  // Read only: no drag handle, no task menu; a click opens "Gắn vào deal".
-  await page.getByTestId("cal-google").filter({ hasText: "Họp giao ban" }).click();
+  // A click opens the same card as the Lịch menu: edit it here, or stick it to a deal.
+  await page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" }).click();
+  await expect(page.getByRole("dialog").getByText("Họp giao ban").first()).toBeVisible();
+  await page.getByTestId("event-edit").click();
+  await page.getByTestId("event-title").fill("Họp giao ban sáng");
+  await page.getByTestId("event-save").click();
+  await expect.poll(() => cal.find((c) => c.method === "PATCH")).toBeTruthy();
+  expect((cal.find((c) => c.method === "PATCH")!.body as { summary: string; scope: string }).summary).toBe("Họp giao ban sáng");
+  await page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" }).click();
+  await page.getByTestId("event-to-deal").click();
   await expect(page.getByTestId("google-deal-dialog")).toContainText("Họp giao ban");
   await expect(page.getByTestId("google-deal-save")).toBeDisabled();
   await page.getByRole("textbox", { name: "Tìm deal" }).fill("thuan");
@@ -218,7 +245,7 @@ test("Lịch: họp Google [M] chỉ đọc, Gắn vào deal tạo việc Họp;
   await expect(page.getByText("Đã tạo việc Họp gắn vào deal")).toBeVisible();
   expect(calls.find((c) => /\/meeting$/.test(c.path))?.body).toEqual({ row_table_id: dealTable, row_id: dealRow });
   await page.setViewportSize({ width: 375, height: 800 });
-  await expect(page.getByTestId("cal-google").first()).toBeVisible();
+  await expect(page.getByTestId("cal-event").first()).toBeVisible();
   await leadS.shot("calendar-google-375");
   await page.setViewportSize({ width: 1280, height: 800 });
 

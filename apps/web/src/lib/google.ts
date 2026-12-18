@@ -24,7 +24,6 @@ export const GOOGLE_KEY = ["google", "status"] as const;
 export const useGoogle = (enabled = true) => useQuery({ queryKey: GOOGLE_KEY, enabled, staleTime: 30_000, queryFn: () => api<GoogleStatus>("GET", "/workspace/google") });
 export const useGoogleCalendars = (enabled: boolean) => useQuery({ queryKey: ["google", "calendars"], enabled, staleTime: 60_000, retry: false, queryFn: async () => (await api<{ items: GoogleCalendar[] }>("GET", "/workspace/google/calendars")).items });
 /** My Google meetings between two dates (YYYY-MM-DD, both included): read only, kept by the server. */
-export const useGoogleEvents = (from: string, to: string, enabled = true) => useQuery({ queryKey: ["google", "events", from, to], enabled, staleTime: 30_000, queryFn: () => api<{ linked: boolean; items: GoogleEvent[] }>("GET", `/workspace/google/events${qs({ from, to })}`) });
 export const resolveDriveLink = (url: string) => api<DriveResolved>("GET", `/workspace/google/drive/resolve${qs({ url })}`);
 
 export { googleReturn, isDriveLink } from "./google-model";

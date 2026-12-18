@@ -14,7 +14,6 @@ export const HOUR_PX = 56;
 export const SLOT = 30;
 export const SLOT_PX = (HOUR_PX * SLOT) / 60;
 export const SLOTS = (24 * 60) / SLOT;
-export const FIRST_VISIBLE_HOUR = 7;
 
 export const dm = (d: string): string => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
 
@@ -116,7 +115,8 @@ export function DayStripBox({ day, children }: { day: string; children?: React.R
 /** Ngày, N ngày, Tuần: the heads of the days, the strip of whole-day items and the hours. `column(day)` and `strip(day)` are the host's items. */
 export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCreate }: { days: string[]; today: string; nowMin: number; lunch?: Range; mode: CalMode; column: (day: string) => React.ReactNode; strip: (day: string) => React.ReactNode; onCreate?: (day: string, start: number, end: number) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (scroller.current) scroller.current.scrollTop = FIRST_VISIBLE_HOUR * HOUR_PX; }, [mode]);
+  // Open an hour before now (when today is in view), else at 8:00.
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX; }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="flex">
@@ -126,10 +126,10 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
         ))}
       </div>
       <div className="flex border-b border-border-soft">
-        <div className="flex w-12 shrink-0 items-start justify-end px-1 pt-1.5 text-[10px] text-faint">Cả ngày</div>
+        <div className="flex w-12 shrink-0 items-start justify-end px-1 pt-1.5 whitespace-nowrap text-[10px] text-faint">Cả ngày</div>
         {days.map((d) => <DayStripBox key={d} day={d}>{strip(d)}</DayStripBox>)}
       </div>
-      <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto" style={{ maxHeight: "60dvh" }} data-testid="cal-scroll">
+      <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto" data-testid="cal-scroll">
         <div className="flex" style={{ height: 24 * HOUR_PX }}>
           <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-1.5 -translate-y-1.5 text-[10px] tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
           {days.map((d) => <TimeColumn key={d} day={d} today={today} nowMin={nowMin} lunch={lunch} onCreate={onCreate}>{column(d)}</TimeColumn>)}

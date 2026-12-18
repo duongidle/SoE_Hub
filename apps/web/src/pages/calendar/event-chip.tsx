@@ -6,8 +6,10 @@ import { resizedEnd } from "../workhub/list-views/calendar-model";
 import { HOUR_PX } from "./grid";
 
 /** The colour of a calendar as the chip paints it: a soft fill and a solid left edge. */
-export const chipStyle = (color: string | null | undefined, busy: boolean): React.CSSProperties => {
+export const chipStyle = (color: string | null | undefined, busy: boolean, response?: CalItem["response_status"]): React.CSSProperties => {
   const c = color || "var(--primary)";
+  // Not answered yet: an outline on the card colour, like Google.
+  if (response === "needsAction") return { backgroundColor: "var(--card)", border: `1px solid ${c}`, borderLeft: `3px solid ${c}` };
   return { backgroundColor: `color-mix(in srgb, ${c} ${busy ? 22 : 8}%, var(--card))`, borderLeft: `3px solid ${c}`, ...(busy ? {} : { borderStyle: "dashed", borderLeftStyle: "solid" }) };
 };
 
@@ -17,8 +19,8 @@ export function EventChip({ item, day, color, dragId, onOpen, className, style, 
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} role="button" tabIndex={0} aria-label={`Mở sự kiện ${item.title}`} data-testid="cal-event" data-event-id={item.event_id}
       onClick={() => onOpen(item)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(item); }}
-      style={{ ...chipStyle(color, item.busy), ...style }}
-      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35] text-foreground", isDragging && "opacity-30", className)}>
+      style={{ ...chipStyle(color, item.busy, item.response_status), ...style }}
+      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35] text-foreground", isDragging && "opacity-30", item.response_status === "declined" && "line-through opacity-60", className)}>
       {children ?? <span className="block truncate">{item.title}</span>}
     </div>
   );

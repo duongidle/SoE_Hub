@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { googleReturn, isDriveLink, parsePicked } from "../src/lib/google-model";
-import { googleAllDay, googleDayBlocks } from "../src/pages/workhub/list-views/google-model";
+import { allDayOf as googleAllDay, timedBlocks as googleDayBlocks } from "../src/pages/calendar/layout";
 import { DAILY_CAP_MAX, insertToken, parseCap, questionLabels, unknownTokens } from "../src/pages/form/task-options-model";
 
 const ev = (id: string, start: string, end: string, extra = {}) => ({ id, calendar_id: "c", title: id, start, end, all_day: false, busy: true, ...extra });
@@ -34,7 +34,7 @@ describe("Google: links and the Picker", () => {
 describe("Google: meetings on the Lịch", () => {
   it("a timed meeting sits in its minutes of the Vietnam day; overlaps share the lane", () => {
     const b = googleDayBlocks([ev("a", "2026-12-14T02:00:00Z", "2026-12-14T03:00:00Z"), ev("b", "2026-12-14T02:30:00Z", "2026-12-14T04:00:00Z"), ev("c", "2026-12-14T08:00:00Z", "2026-12-14T08:30:00Z")], "2026-12-14");
-    expect(b.map((x) => [x.event.id, x.start, x.end, x.col, x.cols])).toEqual([["a", 540, 600, 0, 2], ["b", 570, 660, 1, 2], ["c", 900, 930, 0, 1]]);
+    expect(b.map((x) => [x.item.id, x.start, x.end, x.col, x.cols])).toEqual([["a", 540, 600, 0, 2], ["b", 570, 660, 1, 2], ["c", 900, 930, 0, 1]]);
   });
   it("a meeting across midnight is cut at the edges of each day", () => {
     const e = ev("n", "2026-12-14T16:00:00Z", "2026-12-14T18:00:00Z");
