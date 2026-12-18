@@ -21,6 +21,18 @@ export const NODE_GROUP_LABELS: Record<NodeGroup, string> = {
   code: "Mã JavaScript",
 };
 
+/** The app a trigger belongs to in the trigger picker (design module13 16.1): the server says it, the web only reads. A new app (Game...) is a new entry here and new nodes. */
+export const TRIGGER_APPS = [
+  { key: "datahub", label: "Datahub" },
+  { key: "google_sheet", label: "Google Sheet" },
+  { key: "deal", label: "Quản lý Deal" },
+  { key: "workhub", label: "Workhub" },
+  { key: "form", label: "Form" },
+  { key: "other", label: "Khác" },
+] as const;
+export type AppKey = (typeof TRIGGER_APPS)[number]["key"];
+export const appLabel = (key: AppKey | null): string | null => TRIGGER_APPS.find((a) => a.key === key)?.label ?? null;
+
 export type OutputType = "text" | "number" | "boolean" | "date" | "datetime" | "json" | "list" | "person";
 /** One field of what a step returns, for the variable picker. `dynamic`: the fields depend on a choice made in the config (the columns of a table, the output of an operation) and are fetched from the server. */
 export interface OutputField {
@@ -34,6 +46,8 @@ export interface OutputField {
 export interface NodeTypeDef {
   type: NodeType;
   group: NodeGroup;
+  /** Every trigger has an app (the trigger picker goes app → event); a step has none unless it belongs to one (the Google Sheet steps). */
+  app: AppKey | null;
   label: string;
   description: string;
   config: z.ZodType;
@@ -100,10 +114,10 @@ const changeFields = (c: Record<string, unknown>): OutputField[] => [
 
 // ---- the definitions ---------------------------------------------------------------------------------------------------------------
 
-type Def = Omit<NodeTypeDef, "type" | "group" | "onError" | "retryable" | "handles"> & Partial<Pick<NodeTypeDef, "handles" | "retryable">>;
+type Def = Omit<NodeTypeDef, "type" | "group" | "onError" | "retryable" | "handles" | "app"> & Partial<Pick<NodeTypeDef, "handles" | "retryable" | "app">>;
 const defs = new Map<NodeType, NodeTypeDef>();
 function def(type: NodeType, group: NodeGroup, d: Def): void {
-  defs.set(type, { type, group, handles: [], retryable: false, onError: group !== "trigger", ...d });
+  defs.set(type, { type, group, app: null, handles: [], retryable: false, onError: group !== "trigger", ...d });
 }
 
 /** `becomes`: the trigger sees the row before and after, so "do not run again for a row that already matched" makes sense (updated, changed). Old drafts that still hold the flag on created/deleted are accepted: the schema is not strict, the flag is dropped. */
@@ -113,10 +127,10 @@ const rowTrigger = (label: string, description: string, cfg: z.ZodRawShape = {},
   config: z.object({ table_id: Id, condition: RowCondition, ...(becomes ? { only_when_becomes_match: z.boolean().default(false) } : {}), ...cfg }),
   outputSchema: changeFields,
 });
-def("trigger.row.created", "trigger", { ...rowTrigger("Có dòng mới", "Chạy khi một dòng được thêm vào bảng."), outputSchema: rowFields });
-def("trigger.row.updated", "trigger", rowTrigger("Dòng thay đổi", "Chạy khi một dòng thay đổi.", { columns: ColumnCodes }, true));
-def("trigger.row.changed", "trigger", rowTrigger("Dòng mới hoặc thay đổi", "Chạy khi một dòng được thêm hoặc đổi.", { columns: ColumnCodes }, true));
-def("trigger.row.deleted", "trigger", { ...rowTrigger("Dòng bị xoá", "Chạy khi một dòng bị xoá."), outputSchema: rowFields });
+def("trigger.row.created", "trigger", { app: "datahub", ...rowTrigger("Có dòng mới", "Chạy khi một dòng được thêm vào bảng."), outputSchema: rowFields });
+def("trigger.row.updated", "trigger", { app: "datahub", ...rowTrigger("Dòng thay đổi", "Chạy khi một dòng thay đổi.", { columns: ColumnCodes }, true) });
+def("trigger.row.changed", "trigger", { app: "datahub", ...rowTrigger("Dòng mới hoặc thay đổi", "Chạy khi một dòng được thêm hoặc đổi.", { columns: ColumnCodes }, true) });
+def("trigger.row.deleted", "trigger", { app: "datahub", ...rowTrigger("Dòng bị xoá", "Chạy khi một dòng bị xoá."), outputSchema: rowFields });
 
 const dealFields = (): OutputField[] => [
   f("deal_id", "Deal", "text"),
@@ -126,24 +140,28 @@ const dealFields = (): OutputField[] => [
   f("status_name", "Tên trạng thái", "text"),
 ];
 def("trigger.deal.status_changed", "trigger", {
+  app: "deal",
   label: "Deal đổi trạng thái",
   description: "Chạy khi deal chuyển sang trạng thái đã chọn.",
   config: z.object({ to: z.array(z.enum(MEANINGS)).default([]), from: z.array(z.enum(MEANINGS)).default([]) }),
   outputSchema: () => [...dealFields(), f("previous_status", "Nhóm trạng thái trước", "text")],
 });
 def("trigger.deal.payment_confirmed", "trigger", {
+  app: "deal",
   label: "Tiền về một đợt",
   description: "Chạy khi một đợt thanh toán được xác nhận.",
   config: z.object({}),
   outputSchema: () => [...dealFields(), f("payment_id", "Đợt thanh toán", "text"), f("amount", "Số tiền", "number")],
 });
 def("trigger.deal.participants_changed", "trigger", {
+  app: "deal",
   label: "Người tham gia deal đổi",
   description: "Chạy khi người tham gia hoặc tỉ lệ của một deal đổi.",
   config: z.object({}),
   outputSchema: () => [...dealFields(), f("participants", "Người tham gia", "list")],
 });
 def("trigger.form.submitted", "trigger", {
+  app: "form",
   label: "Form được nộp",
   description: "Chạy khi có người nộp một form.",
   config: z.object({ form_id: Id }),
@@ -161,24 +179,28 @@ const taskFields = (): OutputField[] => [
   f("row_id", "Dòng gắn", "text"),
 ];
 def("trigger.task.created", "trigger", {
+  app: "workhub",
   label: "Việc được tạo",
   description: "Chạy khi có một việc mới.",
   config: z.object({ list_id: Id.optional() }),
   outputSchema: taskFields,
 });
 def("trigger.task.status_changed", "trigger", {
+  app: "workhub",
   label: "Việc đổi trạng thái",
   description: "Chạy khi một việc đổi trạng thái.",
   config: z.object({ list_id: Id.optional(), to_status: z.string().trim().min(1).optional() }),
   outputSchema: () => [...taskFields(), f("previous_status", "Trạng thái trước", "text")],
 });
 def("trigger.task.decided", "trigger", {
+  app: "workhub",
   label: "Việc được duyệt hoặc trả lại",
   description: "Chạy khi người duyệt quyết định một việc cần duyệt.",
   config: z.object({ list_id: Id.optional(), decision: z.enum(["approved", "returned", "any"]).default("any") }),
   outputSchema: () => [...taskFields(), f("decision", "Quyết định", "text"), f("decided_by", "Người quyết định", "person")],
 });
 def("trigger.date_offset", "trigger", {
+  app: "datahub",
   label: "Trước hoặc sau ngày đã chọn",
   description: "Chạy trước hoặc sau ngày ghi ở một cột của dòng.",
   config: z.object({
@@ -195,6 +217,7 @@ def("trigger.date_offset", "trigger", {
   outputSchema: (c) => [...rowFields(c), f("due_at", "Thời điểm", "datetime"), f("date_vn", "Ngày của cột", "text"), f("offset_index", "Lần nhắc thứ (từ 0)", "number"), f("deal_id", "Deal", "text"), f("deal_name", "Tên công ty của deal", "text")],
 });
 def("trigger.schedule", "trigger", {
+  app: "other",
   label: "Lịch định kỳ",
   description: "Chạy định kỳ theo giờ, ngày, tuần hoặc tháng.",
   config: z
@@ -213,12 +236,14 @@ def("trigger.schedule", "trigger", {
   outputSchema: () => [f("scheduled_at", "Giờ theo lịch", "datetime")],
 });
 def("trigger.webhook", "trigger", {
+  app: "other",
   label: "Webhook vào",
   description: "Chạy khi hệ thống ngoài gọi vào địa chỉ webhook của automation.",
   config: z.object({ sample: JsonSample, sync: z.boolean().default(false), idempotency_field: z.string().trim().min(1).optional() }),
   outputSchema: (c) => [f("body", "Nội dung gửi tới", "json", { dynamic: { kind: "json_sample", sample: c.sample ?? null } }), f("headers", "Header", "json")],
 });
 def("trigger.manual", "trigger", {
+  app: "other",
   label: "Chạy tay",
   description: "Chạy khi bấm nút, trên một hoặc nhiều dòng.",
   config: z.object({ table_id: Id.optional() }),
@@ -423,6 +448,7 @@ def("code.js", "code", {
 });
 
 for (const t of NODE_TYPES) if (!defs.has(t)) throw new Error(`Danh mục node thiếu ${t}.`);
+for (const d of defs.values()) if (isTriggerType(d.type) && !d.app) throw new Error(`Trigger ${d.type} chưa khai ứng dụng.`);
 
 /** Why a field is wrong in the plainest terms: nothing typed ("blank"), nothing chosen ("pick") or a value of the wrong kind ("type"). Sent with the issue as `reason`, so the page words it by the code, never by comparing text. */
 export type IssueReason = "blank" | "pick" | "type";
