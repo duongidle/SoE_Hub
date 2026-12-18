@@ -163,34 +163,3 @@ export function EventForm({ initial, event, calendars, ownerEmail, onClose }: { 
     </>
   );
 }
-
-/** The small box of a new event: title and time; "Thêm tuỳ chọn" opens the whole form with what was typed. */
-export function QuickCreate({ initial, calendars, onMore, onClose }: { initial: Draft; calendars: CalendarInfo[]; onMore: (d: Draft) => void; onClose: () => void }) {
-  const [d, setD] = useState<Draft>(initial);
-  const { create } = useEventWrites();
-  const set: Set = (p) => setD((x) => ({ ...x, ...p }));
-  const problem = timeProblem(d);
-  const save = () => {
-    if (problem) return;
-    create.mutate({ ...toPayload(d, false), calendar_id: d.calendarId, send_updates: "none" }, { onSuccess: () => { notify.ok("Đã tạo sự kiện"); onClose(); }, onError: failed });
-  };
-  return (
-    <Modal title="Sự kiện mới" open onClose={onClose} maxWidth="max-w-md">
-      <div className="flex flex-col gap-3" data-testid="quick-create" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && (e.target as HTMLInputElement).getAttribute("aria-label") === "Tiêu đề") { e.preventDefault(); save(); } }}>
-        <Input value={d.summary} onChange={(e) => set({ summary: e.target.value })} placeholder="Thêm tiêu đề" aria-label="Tiêu đề" autoFocus maxLength={1000} data-testid="quick-title" />
-        <WhenFields d={d} set={set} />
-        {problem && <p role="alert" className="text-xs text-bad">{problem}</p>}
-        {calendars.length > 1 && (
-          <Select value={d.calendarId} onChange={(e) => set({ calendarId: e.target.value })} aria-label="Lịch">
-            {calendars.map((c) => <option key={c.id} value={c.id}>{c.summary}{c.primary ? " (chính)" : ""}</option>)}
-          </Select>
-        )}
-        <ErrorText error={create.error} />
-        <div className="flex flex-wrap justify-between gap-2">
-          <Button variant="ghost" onClick={() => onMore(d)} data-testid="quick-more">Thêm tuỳ chọn</Button>
-          <Button onClick={save} disabled={!!problem} loading={create.isPending} data-testid="quick-save">Lưu</Button>
-        </div>
-      </div>
-    </Modal>
-  );
-}

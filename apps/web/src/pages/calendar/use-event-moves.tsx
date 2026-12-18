@@ -62,15 +62,15 @@ export function useEventMoves() {
   return { commit, dragging, setDragging, grow, setGrow, onDragStart, onDragEnd, dialog };
 }
 
-/** The card of an event and the form to edit or create one. `footer` adds the host's own action to the card (Workhub: "Gắn vào deal"). */
-export function useEventPanels({ calendars, ownerEmail, footer }: { calendars: CalendarInfo[]; ownerEmail: string | null; footer?: (item: CalItem, close: () => void) => React.ReactNode }) {
-  const [open, setOpen] = useState<CalItem | null>(null);
+/** The card of an event (beside its block) and the form to edit or create one. */
+export function useEventPanels({ calendars, ownerEmail }: { calendars: CalendarInfo[]; ownerEmail: string | null }) {
+  const [open, setOpen] = useState<{ item: CalItem; el: HTMLElement | null } | null>(null);
   const [form, setForm] = useState<{ draft: Draft; event: EventDetail | null } | null>(null);
   const node = (
     <>
       {form && <EventForm initial={form.draft} event={form.event} calendars={calendars} ownerEmail={ownerEmail} onClose={() => setForm(null)} />}
-      {open && <EventCard calendarId={open.calendar_id} eventId={open.event_id} calendars={calendars} footer={footer?.(open, () => setOpen(null))} onClose={() => setOpen(null)} onEdit={(e, d) => { setOpen(null); setForm({ draft: d, event: e }); }} />}
+      {open && <EventCard key={`${open.item.calendar_id}|${open.item.event_id}`} calendarId={open.item.calendar_id} eventId={open.item.event_id} calendars={calendars} anchorEl={open.el} onClose={() => setOpen(null)} onEdit={(e, d) => { setOpen(null); setForm({ draft: d, event: e }); }} />}
     </>
   );
-  return { open: setOpen, edit: (draft: Draft, event: EventDetail | null) => setForm({ draft, event }), node };
+  return { close: () => setOpen(null), open: (item: CalItem, el?: HTMLElement | null) => setOpen({ item, el: el ?? null }), edit: (draft: Draft, event: EventDetail | null) => setForm({ draft, event }), node };
 }

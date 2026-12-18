@@ -14,6 +14,8 @@ export interface EventDetail {
   attendees: Attendee[]; guests_can_modify: boolean; guests_can_invite_others: boolean; guests_can_see_other_guests: boolean; meet_link: string | null;
   reminders: Reminders; recurrence: string[]; recurring_event_id: string | null; original_start: When | null; color_id: string | null; busy: boolean; visibility: string | null;
   organizer: { email: string | null; name: string | null; self: boolean } | null; can_edit: boolean; html_link: string | null; updated: string | null; soe_task_id: string | null;
+  /** The task I made from this event with "Tạo việc" (only `calendar.event.get` sends it). */
+  task_id?: string | null;
 }
 
 export type Visibility = "default" | "public" | "private";

@@ -4,10 +4,8 @@ import { notify } from "@/components/ui/toast";
 import { cn } from "@/lib/utils";
 import { useTaskActions, withMenu } from "../actions-context";
 import { isOpenStatus, vnTime } from "../model";
-import { Button } from "@/components/ui/form";
 import { useGoogle } from "@/lib/google";
 import { useWorkloadConfig } from "../workload/use-workload";
-import { GoogleDealDialog } from "./google-events";
 import { inLunch } from "../workload/workload-model";
 import type { ListDetail, Task } from "../types";
 import { useCalendarList, type CalItem, type CalendarList } from "../../calendar/api";
@@ -23,7 +21,7 @@ import { PriorityRing } from "./chips";
 const NONE: CalItem[] = [];
 const NONE_CALS: CalendarList["calendars"] = [];
 type Colors = Map<string, string | null>;
-interface EventHooks { colors: Colors; onEvent: (e: CalItem) => void; moves: ReturnType<typeof useEventMoves> }
+interface EventHooks { colors: Colors; onEvent: (e: CalItem, el: HTMLElement) => void; moves: ReturnType<typeof useEventMoves> }
 const canDrag = (t: Task): boolean => isOpenStatus(t.status);
 
 /** A task you can drag onto the calendar. `className` shapes it where it sits. */
@@ -131,7 +129,6 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }), useSensor(KeyboardSensor));
   const move = list.status === "active" || list.status === "paused";
   const lunch = useWorkloadConfig().data?.lunch;
-  const [gDeal, setGDeal] = useState<CalItem | null>(null);
 
   const google = useGoogle();
   const gOn = !!google.data?.linked && google.data.calendar_on && google.data.status !== "revoked";
@@ -141,7 +138,7 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
   const calendars = gcal.data?.calendars ?? NONE_CALS;
   const colors = useMemo<Colors>(() => new Map(calendars.map((c) => [c.id, c.color])), [calendars]);
   const moves_ = useEventMoves();
-  const panels = useEventPanels({ calendars, ownerEmail: google.data?.email ?? null, footer: (item, close) => (item.id ? <Button variant="secondary" className="self-start !min-h-8 text-xs" onClick={() => { close(); setGDeal(item); }} data-testid="event-to-deal">Gắn vào deal</Button> : null) });
+  const panels = useEventPanels({ calendars, ownerEmail: google.data?.email ?? null });
   const ev: EventHooks = { colors, onEvent: panels.open, moves: moves_ };
   const end = (e: DragEndEvent) => {
     if (moves_.onDragEnd(e)) return;
@@ -182,7 +179,6 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
             </div>
           </div>
         </div>
-        {gDeal && gDeal.id && <GoogleDealDialog event={{ id: gDeal.id, calendar_id: gDeal.calendar_id, title: gDeal.title, start: gDeal.start, end: gDeal.end, all_day: gDeal.all_day, busy: gDeal.busy }} onClose={() => setGDeal(null)} />}
         {panels.node}
         {moves_.dialog}
       <DragOverlay>{moves_.dragging ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={chipStyle(colors.get(moves_.dragging.calendar_id), true)}>{moves_.dragging.title}</div> : active ? <div className="w-44 truncate rounded-md border border-primary-border bg-primary-soft px-2 py-1 text-xs shadow-lg">{active.name}</div> : null}</DragOverlay>

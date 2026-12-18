@@ -37,7 +37,7 @@ const DETAIL = (id: string, over: Record<string, unknown> = {}) => ({
 });
 interface Call { method: string; path: string; query: string; body: unknown }
 interface PersonFake { access: "details" | "busy" | "none"; items: { id: string | null; title: string | null; start: string; end: string; all_day: boolean; busy: boolean; visibility: string | null }[] }
-interface Fake { items?: unknown[]; details?: Record<string, Record<string, unknown>>; people?: Record<string, PersonFake>; overlay?: { email: string; name?: string | null }[] }
+interface Fake { quick?: { tab: string; gcal: boolean }; items?: unknown[]; details?: Record<string, Record<string, unknown>>; people?: Record<string, PersonFake>; overlay?: { email: string; name?: string | null }[] }
 
 async function fakeCalendar(page: Page, fake: Fake = {}): Promise<Call[]> {
   const calls: Call[] = [];
@@ -48,6 +48,11 @@ async function fakeCalendar(page: Page, fake: Fake = {}): Promise<Call[]> {
     if (r.request().method() === "PUT") { fake.overlay = (JSON.parse(r.request().postData()!) as { value: Fake["overlay"] }).value; calls.push({ method: "PUT", path: "/prefs/overlay", query: "", body: fake.overlay }); }
     return ok(r, { value: fake.overlay ?? [] });
   });
+  // What the quick box remembers (tab and the Google tick), also kept here.
+  await page.route(/\/api\/v1\/me\/prefs\/calendar\.quick$/, async (r) => {
+    if (r.request().method() === "PUT") { fake.quick = (JSON.parse(r.request().postData()!) as { value: Fake["quick"] }).value; calls.push({ method: "PUT", path: "/prefs/quick", query: "", body: fake.quick }); }
+    return ok(r, { value: fake.quick ?? { tab: "event", gcal: true } });
+  });
   await page.route(/\/api\/v1\/calendar\//, async (r) => {
     const u = new URL(r.request().url());
     const m = r.request().method();
@@ -57,6 +62,7 @@ async function fakeCalendar(page: Page, fake: Fake = {}): Promise<Call[]> {
     if (sub === "/events" && m === "GET") return ok(r, { linked: true, state: "ok", calendars: CALS, calendars_loaded: true, items: fake.items ?? ITEMS, last_sync_at: null, last_error: null, syncing: false });
     if (sub === "/people/events") return ok(r, { people: (u.searchParams.get("emails") ?? "").split(",").filter(Boolean).map((e) => ({ email: e, error: null, ...(fake.people?.[e] ?? { access: "none", items: [] }) })) });
     if (/^\/events\/[^/]+\/respond$/.test(sub)) return ok(r, DETAIL(decodeURIComponent(sub.split("/")[2]!)));
+    if (/^\/events\/[^/]+\/task$/.test(sub) && m === "POST") return ok(r, { id: "00000000-0000-4000-8000-000000000001", name: (body as { name: string }).name }, 201);
     if (sub === "/events" && m === "POST") return ok(r, DETAIL("new1", { summary: (body as { summary: string }).summary }), 201);
     if (sub === "/people") return ok(r, { source: "google", items: [{ email: "minh@congty.vn", name: "Minh Trần", photo: null, source: "google" }] });
     if (/^\/events\/[^/]+$/.test(sub) && (m === "GET" || m === "PATCH")) { const id = decodeURIComponent(sub.slice(8)); return ok(r, DETAIL(id, fake.details?.[id] ?? {})); }
@@ -299,4 +305,68 @@ test("kéo sự kiện đổi giờ: thường ghi ngay, lặp hỏi phạm vi",
   const series = calls.find((x) => x.method === "PATCH")!.body as { scope: string; start: { date_time: string } };
   expect(series.scope).toBe("all");
   expect(Date.parse(series.start.date_time)).toBe(Date.parse(at("16:00")));
+});
+
+test("kéo 9:00-10:00 trên lưới, tab Việc, gõ Setup, Enter: việc có Lịch làm đúng giờ, hiện trên lưới; popup nhớ tab", async () => {
+  const page = leadS.page;
+  const calls = await fakeCalendar(page, { items: [] });
+  await page.route(/\/api\/v1\/workspace\/tasks\/[^/]+\/gcal$/, (r) => { calls.push({ method: r.request().method(), path: "/task-gcal", query: "", body: JSON.parse(r.request().postData() ?? "{}") }); return r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { linked: true } }) }); });
+  await page.goto("/lich");
+  await page.getByRole("radio", { name: "Tuần", exact: true }).click();
+  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56; });
+  const box = (await page.getByTestId(`cal-day-${today}`).boundingBox())!;
+  const y = (m: number) => box.y + (m / 60) * 56;
+  const x = box.x + box.width / 2;
+  await page.mouse.move(x, y(540));
+  await page.mouse.down();
+  await page.mouse.move(x, y(570), { steps: 5 });
+  await page.mouse.move(x, y(600), { steps: 5 });
+  await page.mouse.up();
+  await expect(page.getByTestId("quick-create")).toBeVisible();
+  await expect(page.getByTestId("cal-temp")).toBeVisible();
+  await expect(page.getByTestId("quick-when")).toContainText("09:00 - 10:00");
+  await expect(page.getByTestId("quick-title")).toBeFocused();
+  await leadS.shot("lich-tao-nhanh-su-kien");
+  await page.getByTestId("quick-tab-task").click();
+  await expect(page.getByTestId("quick-gcal")).toBeChecked();
+  await page.getByTestId("quick-title").fill("Setup");
+  await leadS.shot("lich-tao-nhanh-viec");
+  const made = page.waitForResponse((r) => r.url().endsWith("/api/v1/workspace/tasks") && r.request().method() === "POST");
+  await page.getByTestId("quick-title").press("Enter");
+  const task = ((await (await made).json()) as { data: { id: string; name: string; plan_start: string; plan_end: string } }).data;
+  expect(task.name).toBe("Setup");
+  expect(Date.parse(task.plan_start)).toBe(Date.parse(at("09:00")));
+  expect(Date.parse(task.plan_end)).toBe(Date.parse(at("10:00")));
+  await expect(page.getByTestId("cal-task").filter({ hasText: "Setup" })).toBeVisible();
+  await expect(page.getByTestId("quick-create")).toHaveCount(0);
+  expect(calls.find((c) => c.path === "/task-gcal")?.body).toEqual({ visibility: "private" });
+  expect(calls.filter((c) => c.path === "/prefs/quick").at(-1)?.body).toEqual({ tab: "task", gcal: true });
+  await leadS.shot("lich-viec-tren-luoi");
+  // The next time the box opens on the tab of the last time; Esc drops the temporary block.
+  await page.getByTestId("calendar-create").click();
+  await expect(page.getByTestId("quick-tab-task")).toHaveAttribute("aria-checked", "true");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("quick-create")).toHaveCount(0);
+  await expect(page.getByTestId("cal-temp")).toHaveCount(0);
+});
+
+test("thẻ sự kiện: Tạo việc chép tên, chọn list, ưu tiên; làm xong thì nút thành Mở việc", async () => {
+  const page = leadS.page;
+  const calls = await fakeCalendar(page, { details: { ev1: { recurrence: [], attendees: [] } } });
+  await page.goto("/lich");
+  await page.getByTestId("cal-event").filter({ hasText: "Giao ban đầu ngày" }).click();
+  await expect(page.getByTestId("event-actions")).toBeVisible();
+  await expect(page.getByTestId("event-open-task")).toHaveCount(0);
+  await page.getByTestId("event-to-task").click();
+  await expect(page.getByTestId("to-task-name")).toHaveValue("Giao ban đầu ngày");
+  await page.getByRole("combobox", { name: "Ưu tiên" }).click();
+  await page.getByRole("option", { name: "Cao" }).click();
+  await leadS.shot("lich-tao-viec-tu-su-kien");
+  await page.getByTestId("to-task-name").fill("Chuẩn bị giao ban");
+  await page.route(/\/api\/v1\/calendar\/events\/ev1\?/, (r) => r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { ...DETAIL("ev1"), recurrence: [], attendees: [], task_id: "00000000-0000-4000-8000-000000000001" } }) }));
+  await page.getByTestId("to-task-save").click();
+  await expect.poll(() => calls.find((c) => /\/task$/.test(c.path))).toBeTruthy();
+  expect(calls.find((c) => /\/task$/.test(c.path))!.body).toEqual({ calendar_id: "primary", name: "Chuẩn bị giao ban", priority: "high" });
+  await expect(page.getByTestId("event-open-task")).toBeVisible();
+  await expect(page.getByTestId("event-to-task")).toHaveCount(0);
 });

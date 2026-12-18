@@ -102,8 +102,7 @@ export function PeopleSearch({ o }: { o: ReturnType<typeof useOverlay> }) {
   const suggestions = (found.data?.items ?? []).filter((p) => !have.has(p.email.toLowerCase())).slice(0, 6);
   const pick = (email: string, name?: string | null) => { o.add({ email, name }); setText(""); };
   return (
-    <section aria-label="Lịch của người khác" className="flex flex-col gap-1" data-testid="people-search">
-      <h3 className="px-1 text-[13px] font-semibold">Lịch của người khác</h3>
+    <section aria-label="Tìm người" className="flex flex-col gap-1" data-testid="people-search">
       <div className="relative">
         <Input value={text} placeholder="Tìm người" aria-label="Tìm người" autoComplete="off" data-testid="people-input"
           onChange={(e) => setText(e.target.value)}
@@ -124,6 +123,15 @@ export function PeopleSearch({ o }: { o: ReturnType<typeof useOverlay> }) {
           </ul>
         )}
       </div>
+    </section>
+  );
+}
+
+/** The people whose calendars are laid over mine: a tick shows or hides one, a cross drops it. */
+export function PeopleList({ o }: { o: ReturnType<typeof useOverlay> }) {
+  return (
+    <section aria-label="Lịch của người khác" className="flex flex-col gap-0.5" data-testid="people-list">
+      <h3 className="mb-1 px-1 text-[13px] font-semibold">Lịch của người khác</h3>
       {o.people.length > 0 && (
         <ul className="flex flex-col" aria-label="Người đang xem">
           {o.people.map((p) => {

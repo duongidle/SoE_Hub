@@ -218,6 +218,7 @@ test("Lịch: họp Google dùng nguồn chung của menu Lịch, sửa được
     const ok = (data: unknown) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data }) });
     if (!(m === "GET" && sub === "/events")) cal.push({ method: m, path: sub, body });
     if (sub === "/events" && m === "GET") return ok({ linked: true, state: "ok", calendars: [{ id: "primary", summary: "Lịch của tôi", primary: true, color: "#4285f4", selected: true }], calendars_loaded: true, items: (state.events as { id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean }[]).map((e) => ({ ...e, calendar_id: "primary", event_id: `evt-${e.id}`, source: "cache" })), last_sync_at: null, last_error: null, syncing: false });
+    if (/^\/events\/[^/]+\/task$/.test(sub) && m === "POST") return ok({ id: crypto.randomUUID(), name: (body as { name: string }).name });
     if (/^\/events\/[^/]+$/.test(sub)) return ok(detail(decodeURIComponent(sub.slice(8)), m === "PATCH" ? (body as { summary: string }).summary : "Họp giao ban"));
     return r.continue();
   });
@@ -236,21 +237,21 @@ test("Lịch: họp Google dùng nguồn chung của menu Lịch, sửa được
   await leadS.shot("calendar-google");
   // A click opens the same card as the Lịch menu: edit it here, or stick it to a deal.
   await page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" }).click();
-  await expect(page.getByRole("dialog").getByText("Họp giao ban").first()).toBeVisible();
+  await expect(page.getByTestId("event-panel").getByText("Họp giao ban").first()).toBeVisible();
   await page.getByTestId("event-edit").click();
   await page.getByTestId("event-title").fill("Họp giao ban sáng");
   await page.getByTestId("event-save").click();
   await expect.poll(() => cal.find((c) => c.method === "PATCH")).toBeTruthy();
   expect((cal.find((c) => c.method === "PATCH")!.body as { summary: string; scope: string }).summary).toBe("Họp giao ban sáng");
   await page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" }).click();
-  await page.getByTestId("event-to-deal").click();
-  await expect(page.getByTestId("google-deal-dialog")).toContainText("Họp giao ban");
-  await expect(page.getByTestId("google-deal-save")).toBeDisabled();
+  await page.getByTestId("event-to-task").click();
+  await expect(page.getByTestId("to-task-dialog")).toBeVisible();
+  await expect(page.getByTestId("to-task-name")).toHaveValue("Họp giao ban");
   await page.getByRole("textbox", { name: "Tìm deal" }).fill("thuan");
   await page.getByTestId("ws-deal-option").first().click();
-  await page.getByTestId("google-deal-save").click();
-  await expect(page.getByText("Đã tạo việc Họp gắn vào deal")).toBeVisible();
-  expect(calls.find((c) => /\/meeting$/.test(c.path))?.body).toEqual({ row_table_id: dealTable, row_id: dealRow });
+  await page.getByTestId("to-task-save").click();
+  await expect(page.getByText("Đã tạo việc", { exact: true })).toBeVisible();
+  expect(cal.find((c) => /\/task$/.test(c.path))?.body).toMatchObject({ calendar_id: "primary", name: "Họp giao ban", row_table_id: dealTable, row_id: dealRow });
   await page.setViewportSize({ width: 375, height: 800 });
   await expect(page.getByTestId("cal-event").first()).toBeVisible();
   await leadS.shot("calendar-google-375");

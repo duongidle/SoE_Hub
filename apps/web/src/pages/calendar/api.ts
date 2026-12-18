@@ -101,6 +101,16 @@ export function useConnectGoogle() {
   });
 }
 
+export interface QuickPref { tab: "event" | "task"; gcal: boolean }
+const QUICK_KEY = [CAL, "quick"] as const;
+/** What the quick box remembers per person: the tab used last (Sự kiện or Việc) and whether a task is written to Google Calendar (pref `calendar.quick`). */
+export function useQuickPref() {
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: QUICK_KEY, staleTime: 5 * 60_000, queryFn: async () => (await api<{ value: QuickPref }>("GET", "/me/prefs/calendar.quick")).value });
+  const save = useMutation({ mutationFn: (v: QuickPref) => api("PUT", "/me/prefs/calendar.quick", { value: v }), onMutate: (v) => { qc.setQueryData(QUICK_KEY, v); }, onError: () => { void qc.invalidateQueries({ queryKey: QUICK_KEY }); } });
+  return { pref: q.data, save: save.mutate };
+}
+
 export const reasonOf = (e: unknown): string | undefined => (e instanceof ApiError ? (e.details?.reason as string | undefined) : undefined);
 /** An error of a write shown as a toast; "needs_reconsent" and "revoked" say what to do. */
 export const failed = (e: unknown): void => { notify.error(errorMessage(e)); };

@@ -50,12 +50,12 @@ export type CalendarNav = ReturnType<typeof useCalendarNav>;
 export function CalendarToolbar({ nav, before, after, className }: { nav: CalendarNav; before?: React.ReactNode; after?: React.ReactNode; className?: string }) {
   const { mode, setMode, n, setN, setAnchor, today, title, step } = nav;
   return (
-    <div className={cn("flex flex-wrap items-center gap-2.5 px-5 pb-2.5 pt-4", className)}>
+    <div className={cn("flex flex-wrap items-center gap-1.5 px-4 pb-2.5 pt-3", className)}>
       {before}
-      <h2 className="text-lg font-semibold tabular-nums" data-testid="cal-title">{title}</h2>
-      <button type="button" aria-label="Kỳ trước" onClick={() => step(-1)} className="grid size-7 place-items-center rounded-lg bg-muted text-muted-foreground hover:text-foreground"><ChevronLeft size={16} aria-hidden /></button>
-      <button type="button" onClick={() => setAnchor(today)} className="h-7 rounded-lg bg-muted px-2.5 text-xs hover:bg-selected">Hôm nay</button>
-      <button type="button" aria-label="Kỳ sau" onClick={() => step(1)} className="grid size-7 place-items-center rounded-lg bg-muted text-muted-foreground hover:text-foreground"><ChevronRight size={16} aria-hidden /></button>
+      <button type="button" onClick={() => setAnchor(today)} className="mr-1 h-8 rounded-full border border-border bg-card px-4 text-[13px] font-medium hover:bg-muted">Hôm nay</button>
+      <button type="button" aria-label="Kỳ trước" onClick={() => step(-1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronLeft size={18} aria-hidden /></button>
+      <button type="button" aria-label="Kỳ sau" onClick={() => step(1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronRight size={18} aria-hidden /></button>
+      <h2 className="ml-1.5 text-lg font-medium tabular-nums" data-testid="cal-title">{title}</h2>
       <span className="flex-1" />
       {after}
       {mode === "days" && <Select value={String(n)} onChange={(e) => setN(Number(e.target.value))} aria-label="Số ngày hiển thị" className="!w-auto">{Array.from({ length: 14 }, (_, i) => <option key={i} value={i + 1}>{i + 1} ngày</option>)}</Select>}
@@ -66,7 +66,7 @@ export function CalendarToolbar({ nav, before, after, className }: { nav: Calend
 
 function Slot({ day, minute }: { day: string; minute: number }) {
   const { setNodeRef, isOver } = useDroppable({ id: slotId(day, minute) });
-  return <div ref={setNodeRef} data-slot style={{ height: SLOT_PX }} className={cn(minute % 60 === 0 && "border-t border-lane", isOver && "bg-primary-soft")} />;
+  return <div ref={setNodeRef} data-slot style={{ height: SLOT_PX }} className={cn(minute % 60 === 0 && "border-t border-border-soft", isOver && "bg-primary-soft")} />;
 }
 
 const snap15 = (m: number): number => Math.round(m / 15) * 15;
@@ -98,7 +98,7 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
       }}
       onPointerCancel={() => setDrag(null)}>
       {Array.from({ length: SLOTS }, (_, i) => <Slot key={i} day={day} minute={i * SLOT} />)}
-      {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className="pointer-events-none absolute inset-x-0 z-[1] overflow-hidden [background-image:repeating-linear-gradient(135deg,var(--workspace)_0_6px,var(--lane)_6px_12px)]" style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }} />}
+      {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className="pointer-events-none absolute inset-x-0 z-[1] overflow-hidden opacity-50 [background-image:repeating-linear-gradient(135deg,var(--workspace)_0_6px,var(--lane)_6px_12px)]" style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }} />}
       {children}
       {drag?.moved && <div aria-hidden data-testid="cal-ghost" className="pointer-events-none absolute inset-x-1 z-[3] rounded-md bg-primary/25 ring-1 ring-primary" style={{ top: (Math.min(drag.from, drag.to) / 60) * HOUR_PX, height: Math.max(8, (Math.abs(drag.to - drag.from) / 60) * HOUR_PX) }} />}
       {day === today && <div aria-hidden className="pointer-events-none absolute -left-1 right-0 z-10 h-0.5 bg-bad-dot" style={{ top: (nowMin / 60) * HOUR_PX }}><span className="absolute left-0 -top-[3px] size-2 rounded-full bg-bad-dot" /></div>}
@@ -113,7 +113,7 @@ export function DayStripBox({ day, children }: { day: string; children?: React.R
 }
 
 /** Ngày, N ngày, Tuần: the heads of the days, the strip of whole-day items and the hours. `column(day)` and `strip(day)` are the host's items. */
-export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCreate }: { days: string[]; today: string; nowMin: number; lunch?: Range; mode: CalMode; column: (day: string) => React.ReactNode; strip: (day: string) => React.ReactNode; onCreate?: (day: string, start: number, end: number) => void }) {
+export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCreate, onDayHead }: { days: string[]; today: string; nowMin: number; lunch?: Range; mode: CalMode; column: (day: string) => React.ReactNode; strip: (day: string) => React.ReactNode; onCreate?: (day: string, start: number, end: number) => void; /** A click on the head of a day opens that day (Ngày), like Google. */ onDayHead?: (day: string) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
   // Open an hour before now (when today is in view), else at 8:00.
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX; }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -122,7 +122,11 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
       <div className="flex">
         <div className="w-12 shrink-0" />
         {days.map((d) => (
-          <div key={d} className="min-w-0 flex-1 border-l border-border-soft px-2 pb-1.5 pt-2 text-xs text-muted-foreground">{weekdayName(isoWeekday(d))} <span className={d === today ? "inline-grid size-[22px] place-items-center rounded-full bg-primary font-semibold text-primary-foreground" : "font-semibold text-foreground"}>{Number(d.slice(8, 10))}</span></div>
+          <div key={d} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 border-l border-border-soft pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
+            {weekdayName(isoWeekday(d))}
+            <button type="button" disabled={!onDayHead || days.length === 1} onClick={() => onDayHead?.(d)} aria-label={`Xem ngày ${dm(d)}`} data-testid={`cal-head-${d}`}
+              className={cn("grid size-9 place-items-center rounded-full text-lg font-normal normal-case tracking-normal enabled:hover:bg-muted", d === today ? "bg-primary text-primary-foreground enabled:hover:bg-primary" : "text-foreground")}>{Number(d.slice(8, 10))}</button>
+          </div>
         ))}
       </div>
       <div className="flex border-b border-border-soft">
@@ -131,7 +135,7 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
       </div>
       <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto" data-testid="cal-scroll">
         <div className="flex" style={{ height: 24 * HOUR_PX }}>
-          <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-1.5 -translate-y-1.5 text-[10px] tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
+          <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] leading-none tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
           {days.map((d) => <TimeColumn key={d} day={d} today={today} nowMin={nowMin} lunch={lunch} onCreate={onCreate}>{column(d)}</TimeColumn>)}
         </div>
       </div>
