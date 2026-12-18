@@ -1,5 +1,6 @@
 // The screens of the host (design module14 3, 6, 7; mockup soe-play-mockup-v4.html). All text and sizes follow the mockup; the state comes from host-model.
-import { ArrowRight, ChartColumn, Check, CircleCheck, CircleDot, Cloud, Database, Eye, Flame, Flower, Hexagon, Keyboard, List, ListChecks, Loader, Lock, LockOpen, Maximize, Medal, Moon, Play, SkipForward, Sparkles, Square, Star, ToggleLeft, Trophy, Type, Users, Volume2, VolumeX, X, Zap } from "lucide-react";
+import { ArrowRight, ChartColumn, Check, CircleCheck, CircleDot, Cloud, Database, Eye, Flame, Flower, Hexagon, Keyboard, List, ListChecks, Loader, Lock, LockOpen, Maximize, Medal, Moon, Play, SkipForward, Sparkles, Square, Star, ToggleLeft, Trophy, Type, Users, Volume2, VolumeX, X, Zap, Ellipsis, Trash2 } from "lucide-react";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import qrcode from "qrcode-generator";
 import { type CSSProperties, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
 import { SoundContext } from "./host-audio";
@@ -32,7 +33,7 @@ function SoundPills() {
   );
 }
 
-function Top({ s, brand, extra }: { s: PublicState; brand?: boolean; extra?: ReactNode }) {
+function Top({ s, brand, extra, onCancel, busy }: { s: PublicState; brand?: boolean; extra?: ReactNode; onCancel?: () => void; busy?: boolean }) {
   const full = () => {
     if (document.fullscreenElement) void document.exitFullscreen();
     else void document.documentElement.requestFullscreen?.().catch(() => undefined);
@@ -46,6 +47,11 @@ function Top({ s, brand, extra }: { s: PublicState; brand?: boolean; extra?: Rea
       {!brand && <span className="gh-pill" data-testid="host-pin-pill">PIN {pinText(s.pin)}</span>}
       <SoundPills />
       <button type="button" className="gh-pill icon" aria-label="Toàn màn hình" onClick={full}><Maximize aria-hidden /></button>
+      {onCancel && (
+        <Menu trigger={<button type="button" className="gh-pill icon" aria-label="Thêm tuỳ chọn phòng" data-testid="host-menu"><Ellipsis aria-hidden /></button>}>
+          <MenuItem danger className="text-[15px] font-semibold" disabled={busy} onSelect={onCancel} data-testid="host-cancel"><Trash2 size={16} aria-hidden />Huỷ phòng</MenuItem>
+        </Menu>
+      )}
     </div>
   );
 }
@@ -83,12 +89,12 @@ export function LobbyScreen({ s, players, busy, onLock, onStart, onCancel, onKic
   const shown = here.slice(0, CHIPS_MAX);
   return (
     <>
-      <Top s={s} brand extra={<span className="gh-pill" data-testid="host-lock-state">{s.lock_join ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{s.lock_join ? "Đã khoá" : "Đang mở cửa"}</span>} />
+      <Top s={s} brand onCancel={onCancel} busy={busy} extra={<span className="gh-pill" data-testid="host-lock-state">{s.lock_join ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{s.lock_join ? "Đã khoá" : "Đang mở cửa"}</span>} />
       <div className="gh-pinc">
         <JoinQr pin={s.pin} />
-        <p>Vào <b>{location.host}/play</b><br />và nhập mã</p>
         <div className="big" data-testid="host-pin">{pinText(s.pin)}</div>
       </div>
+      <p className="gh-url" data-testid="host-url">{location.host}/play</p>
       <div className="gh-count"><Users aria-hidden /><span data-testid="host-joined">{s.player_count}</span> người đã vào</div>
       <div className="gh-chips" data-testid="host-chips">
         {shown.map((p) => (
@@ -97,7 +103,6 @@ export function LobbyScreen({ s, players, busy, onLock, onStart, onCancel, onKic
         {here.length > shown.length && <span className="gh-chip">+{here.length - shown.length}</span>}
       </div>
       <div className="gh-bar">
-        <Btn onClick={onCancel} disabled={busy} data-testid="host-cancel">Huỷ phòng</Btn>
         <Btn onClick={onLock} disabled={busy} data-testid="host-lock">{s.lock_join ? <LockOpen aria-hidden /> : <Lock aria-hidden />}{s.lock_join ? "Mở cửa" : "Khoá phòng"}</Btn>
         <Btn primary onClick={onStart} disabled={busy || s.player_count === 0} data-testid="host-start"><Play aria-hidden />Bắt đầu</Btn>
       </div>

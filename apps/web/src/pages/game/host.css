@@ -45,7 +45,8 @@
 .gh-pill { display: inline-flex; align-items: center; gap: 0.5cqw; background: rgba(255, 255, 255, 0.16); border-radius: 99px; padding: 0.35cqw 1.3cqw; font-weight: 900; color: #fff; border: 0; font-size: inherit; }
 .gh-pill svg { width: 1.6cqw; height: 1.6cqw; }
 .gh-pill.warn { background: #fbbf24; color: #1e1b3a; }
-.gh-pill.icon { padding: 0.35cqw 0.7cqw; }
+.gh-pill.icon { padding: 0.35cqw 0.7cqw; cursor: pointer; }
+.gh-pill.icon:focus-visible { outline: 0.25cqw solid #fff; outline-offset: 0.2cqw; }
 .gh-qbox { background: #fff; color: #1e1b3a; border-radius: 1cqw; padding: 1.6cqw 2.4cqw; font-size: 3.2cqw; font-weight: 900; line-height: 1.18; text-align: center; box-shadow: 0 0.5cqw 0 rgba(20, 8, 60, 0.35); overflow-wrap: anywhere; flex: none; }
 .gh-grid { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: 1fr; gap: 1.3cqw 1.2cqw; flex: 1; min-height: 0; padding-bottom: 0.7cqw; }
 .gh-grid > .gh-tile:last-child:nth-child(odd) { grid-column: 1 / -1; }
@@ -82,9 +83,10 @@
 .gh-btn.p { background: #fff; color: var(--gt-ink2, #4c1d95); box-shadow: 0 0.45cqw 0 rgba(20, 8, 60, 0.4); }
 .gh-btn:active:not(:disabled) { transform: translateY(0.3cqw); }
 .gh-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+.gh-bar .gh-btn.p { min-width: 18cqw; font-size: 2cqw; min-height: 5cqw; }
 .gh-pinc { background: #fff; color: #1e1b3a; border-radius: 1.2cqw; padding: 1.4cqw 3cqw; display: flex; align-items: center; gap: 3cqw; align-self: center; box-shadow: 0 0.6cqw 0 rgba(20, 8, 60, 0.35); flex: none; }
 .gh-qr { width: 14cqw; height: 14cqw; border-radius: 0.8cqw; flex: none; }
-.gh-pinc p { font-size: 1.8cqw; }
+.gh-url { align-self: center; margin: -0.6cqw 0 0; font-size: 2.2cqw; font-weight: 800; color: rgba(255, 255, 255, 0.85); letter-spacing: 0.05cqw; flex: none; }
 .gh-pinc .big { font-size: 7cqw; font-weight: 900; letter-spacing: 0.4cqw; line-height: 1; font-variant-numeric: tabular-nums; }
 .gh-count { display: flex; justify-content: center; align-items: center; gap: 0.8cqw; font-size: 2.2cqw; font-weight: 800; flex: none; }
 .gh-count svg { width: 2.4cqw; height: 2.4cqw; }
