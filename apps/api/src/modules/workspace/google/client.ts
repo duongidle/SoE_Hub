@@ -49,7 +49,7 @@ export interface GoogleEvent {
   colorId?: string | null;
 }
 /** What Workhub writes into an event: name, hours, the link back, the display choice, and the mark (`soeTaskId`). No guests, no emails. */
-export interface EventInput { summary: string; start: Date; end: Date; description: string; visibility: "private" | "default"; soeTaskId: string; soeUserId: string }
+export interface EventInput { /** A fixed id (base32hex): a second create with the same id is refused by Google (409), so two workers never make two events. */ id?: string; summary: string; start: Date; end: Date; description: string; visibility: "private" | "default"; soeTaskId: string; soeUserId: string }
 export interface EventPatch { summary?: string; start?: Date; end?: Date; visibility?: "private" | "default" }
 export interface WrittenEvent { id: string; etag: string | null; updated: string | null; visibility: string | null }
 /** One side of an event time as Google keeps it: a date (all day) or an instant with the time zone it was set in. */
@@ -201,7 +201,8 @@ function realApi(cfg: Config): GoogleApi {
     if (res.status === 403 || res.status === 404) throw new AppError("conflict", "Không ghi được vào lịch Google này (không có quyền ghi hoặc lịch không còn).", { reason: "google_calendar_not_writable", status: res.status });
     throw new AppError("internal_error", `Google trả lỗi ${res.status} khi ${what}.`, { reason: "google_error", status: res.status });
   };
-  const body = (o: EventPatch & { description?: string; soeTaskId?: string; soeUserId?: string }) => ({
+  const body = (o: EventPatch & { id?: string; description?: string; soeTaskId?: string; soeUserId?: string }) => ({
+    ...(o.id ? { id: o.id } : {}),
     ...(o.summary !== undefined ? { summary: o.summary } : {}),
     ...(o.start ? { start: { dateTime: o.start.toISOString() } } : {}),
     ...(o.end ? { end: { dateTime: o.end.toISOString() } } : {}),
@@ -316,6 +317,7 @@ function realApi(cfg: Config): GoogleApi {
     },
     async createEvent(t, calendarId, input) {
       const res = await fetch(`${evUrl(calendarId)}?sendUpdates=none&fields=id,etag,updated,visibility`, send(t, "POST", body(input)));
+      if (res.status === 409 && input.id) throw new AppError("conflict", "Sự kiện này đã có trên Google.", { reason: "google_event_exists" });
       if (!res.ok) return writeFail(res, "tạo sự kiện");
       return written((await res.json()) as Raw);
     },

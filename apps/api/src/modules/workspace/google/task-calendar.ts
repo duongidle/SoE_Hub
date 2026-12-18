@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { and, eq, sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError, type Actor } from "@soe/shared";
@@ -7,9 +8,10 @@ import type { Config } from "../../../config";
 import type { Subscriber } from "../../../core/outbox-dispatcher";
 import { notify, NOTIFICATION_TYPES, stableId } from "../../notification";
 import { taskLink } from "../notify";
-import { isOpen, loadTask, MEETING_DEFAULT_MIN, requireMember, updateTask, UpdateInput, vnDate, type Ctx, type TaskRow } from "../tasks";
+import { emitGcalAutoOff, emitGcalAutoRequested } from "../events";
+import { isOpen, loadTask, MEETING_DEFAULT_MIN, OPEN_STATUSES, requireMember, updateTask, UpdateInput, vnDate, type Ctx, type TaskRow } from "../tasks";
 import { viewerOf } from "../visibility";
-import { googleApi, googleConfigured, type GoogleEvent } from "./client";
+import { googleApi, googleConfigured, type GoogleEvent, type WrittenEvent } from "./client";
 import { accessTokenFor, getLink, hasCalendarWrite, writeState } from "./link";
 
 /**
@@ -39,8 +41,10 @@ export interface GcalRow {
   ends_at: Date;
   last_sync_at: Date | null;
   last_error: string | null;
+  /** Written by the automatic sync (10V), not by hand. */
+  auto: boolean;
 }
-const COLS = sql`id, task_id, user_id, calendar_id, event_id, etag, remote_updated, visibility, summary, starts_at, ends_at, last_sync_at, last_error`;
+const COLS = sql`id, task_id, user_id, calendar_id, event_id, etag, remote_updated, visibility, summary, starts_at, ends_at, last_sync_at, last_error, auto`;
 const toRow = (r: Record<string, unknown>): GcalRow => ({ ...(r as unknown as GcalRow), remote_updated: r.remote_updated ? new Date(r.remote_updated as string) : null, starts_at: new Date(r.starts_at as string), ends_at: new Date(r.ends_at as string), last_sync_at: r.last_sync_at ? new Date(r.last_sync_at as string) : null });
 
 export async function getGcal(db: Executor, taskId: string, userId: string): Promise<GcalRow | null> {
@@ -50,6 +54,14 @@ export async function getGcal(db: Executor, taskId: string, userId: string): Pro
 const gcalOfUser = async (db: Executor, userId: string): Promise<GcalRow[]> => (await db.execute(sql`SELECT ${COLS} FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${userId}::uuid`)).rows.map(toRow);
 const gcalOfTask = async (db: Executor, taskId: string): Promise<GcalRow[]> => (await db.execute(sql`SELECT ${COLS} FROM ws_task_gcal /*scope:system*/ WHERE task_id = ${taskId}::uuid`)).rows.map(toRow);
 const dropRow = (db: Executor, id: string) => db.execute(sql`DELETE FROM ws_task_gcal /*scope:system*/ WHERE id = ${id}::uuid`);
+/** The mark "do not write this task again by itself" (10V, Dương 18/12): the person took it off by hand, or deleted its event in Google. A manual write removes it. */
+const markSkipped = (db: Executor, taskId: string, userId: string) => db.execute(sql`INSERT INTO ws_task_gcal_skip (task_id, user_id) /*scope:system*/ VALUES (${taskId}::uuid, ${userId}::uuid) ON CONFLICT DO NOTHING`);
+const isSkipped = async (db: Executor, taskId: string, userId: string): Promise<boolean> => (await db.execute(sql`SELECT 1 FROM ws_task_gcal_skip /*scope:system*/ WHERE task_id = ${taskId}::uuid AND user_id = ${userId}::uuid`)).rows.length > 0;
+/** The event is gone from Google (deleted there): the tie ends and the task is not written again by itself. */
+const dropGone = async (db: Executor, link: GcalRow) => {
+  await dropRow(db, link.id);
+  await markSkipped(db, link.task_id, link.user_id);
+};
 
 /** The hours an event of this task has, and which fields they come from (`plan`: Lịch làm or the meeting hours; `due`: the deadline time). Null: the task has no hours to show. */
 export interface TaskTimes { start: Date; end: Date; basis: "plan" | "due" }
@@ -125,6 +137,7 @@ export async function writeTaskGcal(ctx: Ctx, cfg: Config, i: { id: string; visi
   const times = timesOf(t);
   if (!times) throw new AppError("validation_error", "Việc chưa có giờ (Lịch làm hoặc giờ hạn) nên chưa ghi vào lịch được.", { reason: "gcal_task_no_time" });
   await requireWrite(ctx.db, me);
+  await ctx.db.execute(sql`DELETE FROM ws_task_gcal_skip /*scope:system*/ WHERE task_id = ${t.id}::uuid AND user_id = ${me}::uuid`);
   const api = googleApi(cfg);
   const token = await accessTokenFor(ctx.db, cfg, me);
   const old = await getGcal(ctx.db, t.id, me);
@@ -137,6 +150,7 @@ export async function writeTaskGcal(ctx: Ctx, cfg: Config, i: { id: string; visi
       else await ctx.db.execute(sql`UPDATE ws_task_gcal SET visibility = ${i.visibility}, etag = ${w.etag}, remote_updated = ${w.updated}::timestamptz, last_sync_at = now(), last_error = NULL, updated_at = now() /*scope:system*/ WHERE id = ${old.id}::uuid`);
       if (!w) return writeNew(ctx, cfg, t, times, cal, i.visibility, token);
     }
+    await ctx.db.execute(sql`UPDATE ws_task_gcal SET auto = false /*scope:system*/ WHERE id = ${old.id}::uuid AND auto`);
     ctx.audit({ type: "ws_task", id: t.id, details: { action: "gcal_write", visibility: i.visibility } });
     return stateOf(ctx.db, t, me);
   }
@@ -153,7 +167,7 @@ async function writeNew(ctx: Ctx, cfg: Config, t: TaskRow, times: TaskTimes, cal
   await ctx.db.execute(sql`INSERT INTO ws_task_gcal (id, task_id, user_id, calendar_id, event_id, etag, remote_updated, visibility, summary, starts_at, ends_at, last_sync_at) /*scope:system*/
     VALUES (${newId()}::uuid, ${t.id}::uuid, ${me}::uuid, ${cal}, ${w.id}, ${w.etag}, ${w.updated}::timestamptz, ${visibility}, ${t.name.slice(0, 300)}, ${times.start.toISOString()}::timestamptz, ${times.end.toISOString()}::timestamptz, now())
     ON CONFLICT (task_id, user_id) DO UPDATE SET calendar_id = EXCLUDED.calendar_id, event_id = EXCLUDED.event_id, etag = EXCLUDED.etag, remote_updated = EXCLUDED.remote_updated, visibility = EXCLUDED.visibility,
-      summary = EXCLUDED.summary, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, last_sync_at = now(), last_error = NULL, updated_at = now()`);
+      summary = EXCLUDED.summary, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, auto = false, last_sync_at = now(), last_error = NULL, updated_at = now()`);
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "gcal_write", visibility } });
   return stateOf(ctx.db, t, me);
 }
@@ -166,7 +180,7 @@ export async function setGcalVisibility(ctx: Ctx, cfg: Config, i: { id: string; 
   if (g.visibility !== i.visibility) {
     const w = await googleApi(cfg).patchEvent(await accessTokenFor(ctx.db, cfg, me), g.calendar_id, g.event_id, { visibility: i.visibility });
     if (!w) {
-      await dropRow(ctx.db, g.id);
+      await dropGone(ctx.db, g);
       throw new AppError("conflict", "Sự kiện đã bị xoá trên Google nên việc không còn nối với lịch.", { reason: "gcal_event_gone" });
     }
     await ctx.db.execute(sql`UPDATE ws_task_gcal SET visibility = ${i.visibility}, etag = ${w.etag}, remote_updated = ${w.updated}::timestamptz, last_sync_at = now(), last_error = NULL, updated_at = now() /*scope:system*/ WHERE id = ${g.id}::uuid`);
@@ -182,6 +196,7 @@ export async function removeTaskGcal(ctx: Ctx, cfg: Config, i: { id: string }): 
   if (g) {
     await googleApi(cfg).deleteEvent(await accessTokenFor(ctx.db, cfg, me), g.calendar_id, g.event_id);
     await dropRow(ctx.db, g.id);
+    await markSkipped(ctx.db, i.id, me); // the automatic sync does not write it back
     ctx.audit({ type: "ws_task", id: i.id, details: { action: "gcal_remove" } });
   }
   return stateOfById(ctx, i.id);
@@ -230,6 +245,13 @@ async function loadTaskRow(db: Executor, id: string): Promise<TaskRow | null> {
 async function dropReason(db: Executor, link: GcalRow, t: TaskRow | null): Promise<string | null> {
   if (!t || t.deletedAt) return "deleted";
   if (t.status === "cancelled" || t.status === "wont_do") return "closed";
+  if (link.auto) {
+    // An automatic event follows the rules of the automatic write: still mine, still with a Lịch làm, and the switch still on.
+    const l = await getLink(db, link.user_id);
+    if (!l || !l.tasks_auto) return "auto_off";
+    if (t.assigneeId !== link.user_id) return "not_mine";
+    if (!t.planStart) return "no_plan";
+  }
   if (!timesOf(t)) return "no_time";
   const gctx = actAs(db, link.user_id);
   try {
@@ -256,7 +278,7 @@ export async function pushLink(db: Executor, cfg: Config, link: GcalRow, opts: {
   if (summary === link.summary && times.start.getTime() === link.starts_at.getTime() && times.end.getTime() === link.ends_at.getTime()) return;
   const w = await api.patchEvent(await accessTokenFor(db, cfg, link.user_id), link.calendar_id, link.event_id, { summary, start: times.start, end: times.end });
   if (!w) {
-    await dropRow(db, link.id); // somebody deleted the event in Google: the tie ends
+    await dropGone(db, link); // somebody deleted the event in Google: the tie ends
     return;
   }
   await db.execute(sql`UPDATE ws_task_gcal SET summary = ${summary}, starts_at = ${times.start.toISOString()}::timestamptz, ends_at = ${times.end.toISOString()}::timestamptz, etag = ${w.etag},
@@ -288,13 +310,193 @@ export async function pushTask(db: Executor, cfg: Config, taskId: string): Promi
   if (first) throw first;
 }
 
+// ---- the automatic write (10V, Dương 18/12) ---------------------------------------------------------------------------------------------------
+
+/** One batch of the first write after the switch is turned on, and the pause between two events (Google limits the rate). */
+export const AUTO_BATCH = 20;
+const AUTO_PACE_MS = 120;
+const pause = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+const B32 = "0123456789abcdefghijklmnopqrstuv";
+/** The id Google gets for the automatic event of (task, person): the same every time, so two workers that run together cannot make two events (the second create gets a 409). */
+export function stableEventId(taskId: string, userId: string): string {
+  const bytes = createHash("sha256").update(`soe-gcal:${taskId}:${userId}`).digest();
+  let bits = 0;
+  let acc = 0;
+  let out = "";
+  for (const b of bytes) {
+    acc = (acc << 8) | b;
+    bits += 8;
+    while (bits >= 5 && out.length < 26) {
+      out += B32[(acc >> (bits - 5)) & 31];
+      bits -= 5;
+    }
+    acc &= 0xff;
+  }
+  return out;
+}
+const workerCtx = (db: Executor, userId: string) => ({ db, actor: { ...WORKER, userId }, requestId: null });
+/** Transient: Google or the network failed (429, 5xx, no answer); the outbox tries the event again. The rest is the person's to fix and is not retried. */
+const isTransient = (e: unknown): boolean => {
+  if (!(e instanceof AppError)) return true;
+  const d = e.details as { reason?: string; status?: number } | undefined;
+  return d?.reason === "google_error" && (d.status === 429 || (d.status ?? 0) >= 500);
+};
+
+/** The link when the switch is on and Workhub may write to the calendar; else null (nothing to do). */
+async function autoLink(db: Executor, userId: string) {
+  const l = await getLink(db, userId);
+  return l && l.status === "ok" && l.tasks_auto && hasCalendarWrite(l.scopes) ? l : null;
+}
+const autoCalendar = async (cfg: Config, l: { tasks_auto_calendar: string | null }, token: string): Promise<string | null> =>
+  l.tasks_auto_calendar ?? (await googleApi(cfg).listCalendars(token)).find((c) => c.primary)?.id ?? null;
+
+/** The tasks the automatic write takes: open, mine, with a Lịch làm, not from a Google event. Hours-only deadlines are never written by themselves. */
+const autoEligible = (t: TaskRow | null, userId: string): t is TaskRow => !!t && !t.deletedAt && t.assigneeId === userId && isOpen(t.status) && !!t.planStart && t.sourceModule !== "google_calendar";
+
+/**
+ * Writes the task into the person's calendar when the switch is on and it qualifies; does nothing when it is already tied, was taken off by hand (skip mark), or does not qualify.
+ * Idempotent and safe to run twice together (advisory lock, fixed event id, unique tie). Returns whether an event was made.
+ */
+export async function ensureAuto(db: Db, cfg: Config, userId: string, taskId: string, pre?: { token: string; cal: string | null }): Promise<boolean> {
+  const link = await autoLink(db, userId);
+  if (!link) return false;
+  const t = await loadTaskRow(db, taskId);
+  if (!autoEligible(t, userId)) return false;
+  if ((await getGcal(db, taskId, userId)) || (await isSkipped(db, taskId, userId))) return false;
+  const gctx = actAs(db, userId);
+  try {
+    await loadTask(gctx, await viewerOf(gctx), taskId);
+  } catch (e) {
+    if (e instanceof AppError && (e.code === "not_found" || e.code === "forbidden")) return false;
+    throw e;
+  }
+  const times = timesOf(t)!;
+  const token = pre?.token ?? (await accessTokenFor(db, cfg, userId));
+  const cal = pre ? pre.cal : await autoCalendar(cfg, link, token);
+  if (!cal) throw new AppError("conflict", "Không tìm thấy lịch chính của bạn trên Google.", { reason: "google_calendar_not_found" });
+  const api = googleApi(cfg);
+  return db.transaction(async (tx) => {
+    const x = tx as unknown as Executor;
+    await x.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${"gcal:" + taskId + ":" + userId}, 0))`);
+    if ((await getGcal(x, taskId, userId)) || (await isSkipped(x, taskId, userId))) return false;
+    const body = bodyOf(cfg, t, userId, times, link.tasks_auto_visibility);
+    const id = stableEventId(taskId, userId);
+    let w: WrittenEvent | null;
+    try {
+      w = await api.createEvent(token, cal, { ...body, id });
+    } catch (e) {
+      if (!(e instanceof AppError && (e.details as { reason?: string } | undefined)?.reason === "google_event_exists")) throw e;
+      // The id is taken: an event of ours left by a crash (take it over and put the task's hours on it), or a deleted one Google still remembers (make a new one with a free id).
+      const cur = await api.getEvent(token, cal, id);
+      w = cur && cur.soeTaskId === taskId ? await api.patchEvent(token, cal, id, { summary: body.summary, start: times.start, end: times.end, visibility: body.visibility }) : null;
+      if (w) w = { ...w, id };
+      else w = await api.createEvent(token, cal, body);
+    }
+    await x.execute(sql`INSERT INTO ws_task_gcal (id, task_id, user_id, calendar_id, event_id, etag, remote_updated, visibility, summary, starts_at, ends_at, last_sync_at, auto) /*scope:system*/
+      VALUES (${newId()}::uuid, ${taskId}::uuid, ${userId}::uuid, ${cal}, ${w.id}, ${w.etag}, ${w.updated}::timestamptz, ${body.visibility}, ${body.summary}, ${times.start.toISOString()}::timestamptz, ${times.end.toISOString()}::timestamptz, now(), true)
+      ON CONFLICT (task_id, user_id) DO NOTHING`);
+    return true;
+  });
+}
+
+/** `ensureAuto` for one task event: a revoked grant is told once and ends here; a refusal of the calendar is kept on the link; only a Google or network failure is rethrown (the outbox retries). */
+async function ensureQuiet(db: Db, cfg: Config, userId: string, taskId: string, pre?: { token: string; cal: string | null }): Promise<"ok" | "revoked"> {
+  try {
+    await ensureAuto(db, cfg, userId, taskId, pre);
+    return "ok";
+  } catch (e) {
+    if (isRevoked(e)) {
+      await reportRevoked(db, userId);
+      return "revoked";
+    }
+    if (isTransient(e)) throw e;
+    await db.execute(sql`UPDATE ws_google_links SET last_error = ${errText(e)}, updated_at = now() /*scope:system*/ WHERE user_id = ${userId}::uuid`);
+    return "ok";
+  }
+}
+
+/** A batch of the first write after the switch went on: the next qualifying tasks after `after`, ended today or later. The next batch is its own event. */
+export async function autoBatch(db: Db, cfg: Config, userId: string, after: string | null, now = new Date()): Promise<number> {
+  const link = await autoLink(db, userId);
+  if (!link) return 0;
+  const open = `{${OPEN_STATUSES.join(",")}}`;
+  const today = new Date(`${vnDate(now)}T00:00:00+07:00`).toISOString();
+  const rows = (await db.execute(sql`SELECT t.id FROM ws_tasks t /*scope:system*/
+    WHERE t.assignee_id = ${userId}::uuid AND t.deleted_at IS NULL AND t.status = ANY(${open}::text[]) AND t.plan_start IS NOT NULL AND COALESCE(t.plan_end, t.plan_start) >= ${today}::timestamptz
+      AND COALESCE(t.source_module, '') <> 'google_calendar'
+      AND NOT EXISTS (SELECT 1 FROM ws_task_gcal g WHERE g.task_id = t.id AND g.user_id = ${userId}::uuid)
+      AND NOT EXISTS (SELECT 1 FROM ws_task_gcal_skip s WHERE s.task_id = t.id AND s.user_id = ${userId}::uuid)
+      AND (${after}::uuid IS NULL OR t.id > ${after}::uuid)
+    ORDER BY t.id LIMIT ${AUTO_BATCH}`)).rows as { id: string }[];
+  if (rows.length === 0) return 0;
+  let pre: { token: string; cal: string | null };
+  try {
+    const token = await accessTokenFor(db, cfg, userId);
+    pre = { token, cal: await autoCalendar(cfg, link, token) };
+  } catch (e) {
+    if (isRevoked(e)) {
+      await reportRevoked(db, userId);
+      return 0;
+    }
+    throw e;
+  }
+  for (const r of rows) {
+    if ((await ensureQuiet(db, cfg, userId, r.id, pre)) === "revoked") return 0;
+    await pause(AUTO_PACE_MS);
+  }
+  if (rows.length === AUTO_BATCH) await emitGcalAutoRequested(workerCtx(db, userId), userId, rows[rows.length - 1]!.id);
+  return rows.length;
+}
+
+/** "Gỡ các việc đã tự ghi": deletes a batch of the events the automatic write made (never the ones written by hand), then asks for the next batch. */
+export async function autoOff(db: Db, cfg: Config, userId: string): Promise<number> {
+  const l = await getLink(db, userId);
+  if (!l || l.tasks_auto) return 0; // gone, or switched on again meanwhile: nothing to remove
+  const rows = (await db.execute(sql`SELECT ${COLS} FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${userId}::uuid AND auto ORDER BY id LIMIT ${AUTO_BATCH}`)).rows.map(toRow);
+  if (rows.length === 0) return 0;
+  let token: string;
+  try {
+    token = await accessTokenFor(db, cfg, userId);
+  } catch (e) {
+    if (isRevoked(e)) {
+      await reportRevoked(db, userId);
+      return 0;
+    }
+    throw e;
+  }
+  for (const r of rows) {
+    await googleApi(cfg).deleteEvent(token, r.calendar_id, r.event_id);
+    await dropRow(db, r.id);
+    await pause(AUTO_PACE_MS);
+  }
+  if (rows.length === AUTO_BATCH) await emitGcalAutoOff(workerCtx(db, userId), userId);
+  return rows.length;
+}
+
 export function createGcalSubscriber(cfg: Config): Subscriber {
   return {
     name: "workspace.gcal",
-    match: (e) => e === "ws.task.updated" || e === "ws.task.status_changed",
+    match: (e) => e === "ws.task.created" || e === "ws.task.updated" || e === "ws.task.status_changed" || e === "ws.gcal.auto_requested" || e === "ws.gcal.auto_off",
     async handle(ev, db) {
       if (!googleConfigured(cfg)) return;
-      await pushTask(db, cfg, (ev.payload as { task_id: string }).task_id);
+      const p = ev.payload as { task_id?: string; user_id?: string; after?: string | null };
+      if (ev.event === "ws.gcal.auto_requested") return void (await autoBatch(db, cfg, p.user_id!, p.after ?? null));
+      if (ev.event === "ws.gcal.auto_off") return void (await autoOff(db, cfg, p.user_id!));
+      let first: unknown = null;
+      if (ev.event !== "ws.task.created") {
+        try {
+          await pushTask(db, cfg, p.task_id!);
+        } catch (e) {
+          first = e;
+        }
+      }
+      try {
+        const t = await loadTaskRow(db, p.task_id!);
+        if (t?.assigneeId) await ensureQuiet(db, cfg, t.assigneeId, t.id);
+      } catch (e) {
+        first ??= e;
+      }
+      if (first) throw first;
     },
   };
 }
@@ -362,7 +564,7 @@ export async function reconcileUser(db: Executor, cfg: Config, userId: string, l
       let remote: GoogleEvent | null | undefined = listed.get(link.calendar_id)?.find((e) => e.id === link.event_id);
       if (!remote) remote = await api.getEvent(token, link.calendar_id, link.event_id);
       if (!remote || remote.status === "cancelled") {
-        await dropRow(db, link.id); // deleted in Google: the tie ends, the task stays as it is
+        await dropGone(db, link); // deleted in Google: the tie ends, the task stays as it is and is not written again by itself
         continue;
       }
       await reconcileOne(db, cfg, link, remote, now);

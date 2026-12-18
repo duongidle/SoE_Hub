@@ -12,6 +12,11 @@ export interface LinkRow {
   scopes: string[];
   calendar_on: boolean;
   drive_on: boolean;
+  /** "Đồng bộ Workhub vào Google Calendar" (10V). */
+  tasks_auto: boolean;
+  /** The calendar of the automatic events; null = the primary calendar. */
+  tasks_auto_calendar: string | null;
+  tasks_auto_visibility: "private" | "default";
   calendar_ids: string[];
   status: "ok" | "revoked";
   last_error: string | null;
@@ -19,7 +24,7 @@ export interface LinkRow {
 }
 
 export async function getLink(db: Executor, userId: string): Promise<LinkRow | null> {
-  const r = await db.execute(sql`SELECT user_id, email, scopes, calendar_on, drive_on, calendar_ids, status, last_error, last_sync_at FROM ws_google_links /*scope:system*/ WHERE user_id = ${userId}::uuid`);
+  const r = await db.execute(sql`SELECT user_id, email, scopes, calendar_on, drive_on, tasks_auto, tasks_auto_calendar, tasks_auto_visibility, calendar_ids, status, last_error, last_sync_at FROM ws_google_links /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   return (r.rows[0] as LinkRow | undefined) ?? null;
 }
 
@@ -94,6 +99,7 @@ export async function disconnect(db: Executor, cfg: Config, userId: string): Pro
   await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   // The events SoE wrote stay in the person's Google (the token is going away, so they cannot be removed); only the ties are dropped.
   await db.execute(sql`DELETE FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${userId}::uuid`);
+  await db.execute(sql`DELETE FROM ws_task_gcal_skip /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   await db.execute(sql`DELETE FROM ws_google_links /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   try {
     await googleApi(cfg).revoke(decrypt(cfg.AUTH_SECRET, r.refresh_token_enc));

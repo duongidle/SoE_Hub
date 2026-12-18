@@ -80063,7 +80063,10 @@
                                       ]
                                     },
                                     "due_date": {
-                                      "type": "string"
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
                                     },
                                     "private": {
                                       "type": "boolean"
@@ -80200,15 +80203,18 @@
                                 "type": "string"
                               },
                               "to_date": {
-                                "type": [
-                                  "string",
-                                  "null"
-                                ]
+                                "type": "string"
                               },
                               "minutes": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
+                              },
+                              "plan_start": {
+                                "type": "string"
+                              },
+                              "plan_end": {
+                                "type": "string"
                               }
                             },
                             "required": [
@@ -80216,7 +80222,45 @@
                               "name",
                               "from_date",
                               "to_date",
-                              "minutes"
+                              "minutes",
+                              "plan_start",
+                              "plan_end"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "stuck": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "date": {
+                                "type": "string"
+                              },
+                              "over_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "meetings",
+                                  "partial",
+                                  "none"
+                                ]
+                              },
+                              "meeting_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              }
+                            },
+                            "required": [
+                              "date",
+                              "over_min",
+                              "reason",
+                              "meeting_min"
                             ],
                             "additionalProperties": false
                           }
@@ -80236,7 +80280,8 @@
                         "total_planned_min",
                         "total_capacity_min",
                         "truncated",
-                        "suggestions"
+                        "suggestions",
+                        "stuck"
                       ],
                       "additionalProperties": false
                     }
@@ -80613,9 +80658,6 @@
                             "capacity_hours": {
                               "type": "number"
                             },
-                            "overload_margin_min": {
-                              "type": "number"
-                            },
                             "overrun_min": {
                               "type": "number"
                             },
@@ -80628,7 +80670,6 @@
                           },
                           "required": [
                             "capacity_hours",
-                            "overload_margin_min",
                             "overrun_min",
                             "per_task_day_min",
                             "name_similarity_pct"
@@ -98811,6 +98852,22 @@
                         "drive_on": {
                           "type": "boolean"
                         },
+                        "tasks_auto": {
+                          "type": "boolean"
+                        },
+                        "tasks_auto_calendar_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tasks_auto_visibility": {
+                          "type": "string",
+                          "enum": [
+                            "private",
+                            "default"
+                          ]
+                        },
                         "calendar_ids": {
                           "type": "array",
                           "items": {
@@ -98855,6 +98912,9 @@
                         "email",
                         "calendar_on",
                         "drive_on",
+                        "tasks_auto",
+                        "tasks_auto_calendar_id",
+                        "tasks_auto_visibility",
                         "calendar_ids",
                         "status",
                         "calendar_write",
@@ -98932,7 +98992,7 @@
       "patch": {
         "operationId": "workspace.google.update",
         "summary": "Chọn lịch Google dùng để trừ giờ họp (mã lịch), hoặc bật/tắt Calendar, Drive đã được cấp quyền.",
-        "description": "Bật Calendar hay Drive khi chưa cấp quyền tương ứng: lỗi `google_scope_missing` (gọi workspace.google.connect để cấp). Đổi lịch hoặc bật Calendar thì đồng bộ ngay.",
+        "description": "Bật Calendar hay Drive khi chưa cấp quyền tương ứng: lỗi `google_scope_missing` (gọi workspace.google.connect để cấp). Đổi lịch hoặc bật Calendar thì đồng bộ ngay. `tasks_auto`: bật/tắt \"Đồng bộ Workhub vào Google Calendar\" (cần quyền ghi lịch, thiếu thì `google_scope_missing` với scope `calendar_write`); bật thì các việc đủ điều kiện ghi vào lịch ở nền (lịch `tasks_auto_calendar_id`, mặc định lịch chính; hiển thị `tasks_auto_visibility`, mặc định private); tắt thì `auto_off`: `keep` (mặc định, giữ các việc đã ghi) hoặc `remove` (gỡ các việc đã tự ghi, không đụng việc ghi tay).",
         "tags": [
           "workspace"
         ],
@@ -98972,6 +99032,35 @@
                       "type": "string",
                       "maxLength": 300
                     }
+                  },
+                  "tasks_auto": {
+                    "type": "boolean"
+                  },
+                  "tasks_auto_calendar_id": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "tasks_auto_visibility": {
+                    "type": "string",
+                    "enum": [
+                      "private",
+                      "default"
+                    ]
+                  },
+                  "auto_off": {
+                    "type": "string",
+                    "enum": [
+                      "keep",
+                      "remove"
+                    ]
                   }
                 }
               }
@@ -99012,6 +99101,22 @@
                         },
                         "drive_on": {
                           "type": "boolean"
+                        },
+                        "tasks_auto": {
+                          "type": "boolean"
+                        },
+                        "tasks_auto_calendar_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tasks_auto_visibility": {
+                          "type": "string",
+                          "enum": [
+                            "private",
+                            "default"
+                          ]
                         },
                         "calendar_ids": {
                           "type": "array",
@@ -99057,6 +99162,9 @@
                         "email",
                         "calendar_on",
                         "drive_on",
+                        "tasks_auto",
+                        "tasks_auto_calendar_id",
+                        "tasks_auto_visibility",
                         "calendar_ids",
                         "status",
                         "calendar_write",
@@ -99488,6 +99596,22 @@
                         "drive_on": {
                           "type": "boolean"
                         },
+                        "tasks_auto": {
+                          "type": "boolean"
+                        },
+                        "tasks_auto_calendar_id": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "tasks_auto_visibility": {
+                          "type": "string",
+                          "enum": [
+                            "private",
+                            "default"
+                          ]
+                        },
                         "calendar_ids": {
                           "type": "array",
                           "items": {
@@ -99532,6 +99656,9 @@
                         "email",
                         "calendar_on",
                         "drive_on",
+                        "tasks_auto",
+                        "tasks_auto_calendar_id",
+                        "tasks_auto_visibility",
                         "calendar_ids",
                         "status",
                         "calendar_write",

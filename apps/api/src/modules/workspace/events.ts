@@ -219,6 +219,18 @@ export const workspaceEvents: EventDef[] = [
     schema: z.object({ user_id: Id }),
     coalesce: true,
   },
+  {
+    name: "ws.gcal.auto_requested",
+    version: 1,
+    description: "Một người bật \"Đồng bộ Workhub vào Google Calendar\" (10V): worker ghi các việc đủ điều kiện của họ vào Google Calendar theo lô; `after` là mã việc cuối của lô trước (lô kế tiếp do chính worker xếp). Không có người nhận tín hiệu.",
+    schema: z.object({ user_id: Id, after: Id.nullable() }),
+  },
+  {
+    name: "ws.gcal.auto_off",
+    version: 1,
+    description: "Một người tắt \"Đồng bộ Workhub vào Google Calendar\" và chọn \"Gỡ các việc đã tự ghi\" (10V): worker xoá các sự kiện tự ghi của họ trên Google theo lô (không đụng việc ghi tay). Không có người nhận tín hiệu.",
+    schema: z.object({ user_id: Id }),
+  },
 ];
 
 const defOf = (name: string): EventDef => workspaceEvents.find((e) => e.name === name)!;
@@ -307,6 +319,15 @@ export async function emitCalendarChanged(ctx: EmitCtx, userId: string): Promise
 /** Asks the worker to read this person's Google calendars again, off the request (the screen does not wait). Several asks while one waits make one. */
 export async function emitCalendarSyncRequested(ctx: EmitCtx, userId: string): Promise<void> {
   await write(ctx, "ws.calendar.sync_requested", "ws_calendar", userId, { user_id: userId });
+}
+
+/** The automatic Google write (10V) of one person, a batch at a time: `after` is the last task id of the batch before (null for the first). Not coalesced: every batch is its own event. */
+export async function emitGcalAutoRequested(ctx: EmitCtx, userId: string, after: string | null): Promise<void> {
+  await write(ctx, "ws.gcal.auto_requested", "ws_calendar", userId, { user_id: userId, after });
+}
+/** Asks the worker to delete the events the automatic write made for this person. */
+export async function emitGcalAutoOff(ctx: EmitCtx, userId: string): Promise<void> {
+  await write(ctx, "ws.gcal.auto_off", "ws_calendar", userId, { user_id: userId });
 }
 
 export async function emitFolder(ctx: EmitCtx, f: { scope: "shared" | "personal"; treeId: string | null; ownerId: string | null; id: string | null }, change: string): Promise<void> {

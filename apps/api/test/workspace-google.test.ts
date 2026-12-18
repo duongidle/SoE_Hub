@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { sql } from "drizzle-orm";
+import { AppError } from "@soe/shared";
 import { decrypt } from "../src/auth/crypto";
 import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
@@ -9,6 +10,7 @@ import { ensureTreeTemplates } from "../src/modules/deal";
 import { workerEmit } from "../src/modules/datahub/template-sync";
 import { GoogleRevokedError, setGoogleApi, SCOPES, type DriveMeta, type GoogleApi, type GoogleEvent } from "../src/modules/workspace/google/client";
 import { syncAllCalendars } from "../src/modules/workspace/google/calendar";
+import { ensureAuto, stableEventId } from "../src/modules/workspace/google/task-calendar";
 import { driveIdOf, driveKindOf } from "../src/modules/workspace/google/drive";
 import { linkState, scopesFor } from "../src/modules/workspace/google/link";
 import { addDays, isoDow } from "../src/modules/workspace/workload-calc";
@@ -44,7 +46,8 @@ const fake: GoogleApi = {
   listEvents: async (_t, cal) => state.events.filter((e) => !(e as Fev).cal || (e as Fev).cal === cal),
   getEvent: async (_t, cal, id) => (state.events.find((e) => e.id === id && (e as Fev).cal === cal && e.status !== "cancelled") as GoogleEvent | undefined) ?? null,
   createEvent: async (_t, cal, i) => {
-    const e: Fev = { id: `soe-${++seqId}`, status: "confirmed", summary: i.summary, start: i.start.toISOString(), end: i.end.toISOString(), allDay: false, busy: true, etag: "e1", updated: stamp(), visibility: i.visibility, soeTaskId: i.soeTaskId, cal };
+    if (i.id && state.events.some((x) => x.id === i.id && (x as Fev).cal === cal)) throw new AppError("conflict", "exists", { reason: "google_event_exists" });
+    const e: Fev = { id: i.id ?? `soe-${++seqId}`, status: "confirmed", summary: i.summary, start: i.start.toISOString(), end: i.end.toISOString(), allDay: false, busy: true, etag: "e1", updated: stamp(), visibility: i.visibility, soeTaskId: i.soeTaskId, cal };
     state.events.push(e);
     state.writes.push(`create ${e.id} ${i.visibility}`);
     return { id: e.id, etag: e.etag!, updated: e.updated!, visibility: e.visibility! };
@@ -538,6 +541,220 @@ describe("10T: ghi việc vào Google Calendar", () => {
     await drainOutbox(t);
     expect(evOf(m.id)).toMatchObject({ summary: "Họp Theta (lại)" });
     await userA1("workspace.task.gcal.remove", { id: m.id });
+  });
+});
+
+describe("10V: đồng bộ Workhub vào Google Calendar", () => {
+  const evOf = (taskId: string) => state.events.find((e) => e.soeTaskId === taskId) as Fev | undefined;
+  const evCount = (taskId: string) => state.events.filter((e) => e.soeTaskId === taskId).length;
+  const tie = async (taskId: string, userId = org.userA1.id) => ((await db().execute(sql`SELECT * FROM ws_task_gcal /*scope:system*/ WHERE task_id = ${taskId}::uuid AND user_id = ${userId}::uuid`)).rows[0] as Record<string, unknown> | undefined);
+  const skipped = async (taskId: string) => (await db().execute(sql`SELECT 1 FROM ws_task_gcal_skip /*scope:system*/ WHERE task_id = ${taskId}::uuid AND user_id = ${org.userA1.id}::uuid`)).rows.length > 0;
+  const mk = (name: string, o: Record<string, unknown> = {}) => userA1("workspace.task.create", { name, assignee_id: org.userA1.id, plan_start: at(monday, "09:00"), plan_end: at(monday, "10:00"), ...o });
+  const drain = async () => { await drainOutbox(t); await drainOutbox(t); };
+  const reset = () => { state.events = []; state.writes = []; };
+  const fresh = async (id: string) => userA1("workspace.task.get", { id });
+
+  it("only with the write grant; off by default; the calendar must be the person's own", async () => {
+    expect(await userA1("workspace.google.status")).toMatchObject({ tasks_auto: false, tasks_auto_calendar_id: null, tasks_auto_visibility: "private" });
+    const scopes = (await db().execute(sql`SELECT scopes FROM ws_google_links /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`)).rows[0] as { scopes: string[] };
+    await db().execute(sql`UPDATE ws_google_links SET scopes = ${`{${SCOPES.calendarReadonly}}`}::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    const e = await fails(userA1("workspace.google.update", { tasks_auto: true }));
+    expect(e.details).toMatchObject({ reason: "google_scope_missing", scope: "calendar_write" });
+    await db().execute(sql`UPDATE ws_google_links SET scopes = ${`{${scopes.scopes.join(",")}}`}::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    expect((await fails(userA1("workspace.google.update", { tasks_auto: true, tasks_auto_calendar_id: "someone-else" }))).details.reason).toBe("google_calendar_not_owned");
+    expect(await userA1("workspace.google.status")).toMatchObject({ tasks_auto: false });
+    expect((await fails(userA2("workspace.google.update", { tasks_auto: true }))).details.reason).toBe("google_not_linked");
+  });
+
+  it("turning it on writes the qualifying tasks in the background, once, and leaves the rest alone", async () => {
+    reset();
+    const planned = await mk("Việc có Lịch làm");
+    const meet = await mk("Họp có giờ", { kind: "meeting", plan_start: at(monday, "11:00"), plan_end: at(monday, "12:00") });
+    const dueOnly = await userA1("workspace.task.create", { name: "Chỉ hạn có giờ", assignee_id: org.userA1.id, due_date: addDays(monday, 1), due_time: "15:00" });
+    const others = await userA1("workspace.task.create", { name: "Giao cho người khác", assignee_id: org.userA2.id, plan_start: at(monday, "13:00"), plan_end: at(monday, "14:00") });
+    const fromGoogle = await mk("Từ sự kiện Google", { plan_start: at(monday, "15:00"), plan_end: at(monday, "16:00") });
+    await db().execute(sql`UPDATE ws_tasks SET source_module = 'google_calendar' /*scope:system*/ WHERE id = ${fromGoogle.id}::uuid`);
+    const past = await mk("Đã qua", { plan_start: at(addDays(monday, -40), "09:00"), plan_end: at(addDays(monday, -40), "10:00") });
+    const manual = await mk("Đã ghi tay", { plan_start: at(monday, "16:30"), plan_end: at(monday, "17:00") });
+    await userA1("workspace.task.gcal.write", { id: manual.id, visibility: "default" });
+    const manualEvent = evOf(manual.id)!.id;
+    await drain();
+    expect(state.writes).toHaveLength(1); // only the manual one, so far
+    const st = await userA1("workspace.google.update", { tasks_auto: true });
+    expect(st).toMatchObject({ tasks_auto: true, tasks_auto_visibility: "private" });
+    expect(state.writes).toHaveLength(1); // not inside the request
+    await drain();
+    expect(evOf(planned.id)).toMatchObject({ summary: "Việc có Lịch làm", visibility: "private", start: at(monday, "09:00"), end: at(monday, "10:00"), cal: "primary-a1" });
+    expect(evOf(meet.id)).toMatchObject({ start: at(monday, "11:00") });
+    expect((await tie(planned.id))!.auto).toBe(true);
+    for (const x of [dueOnly, others, fromGoogle, past]) expect(evOf(x.id)).toBeUndefined();
+    expect(evCount(manual.id)).toBe(1);
+    expect(evOf(manual.id)!.id).toBe(manualEvent);
+    expect((await tie(manual.id))!.auto).toBe(false);
+    // the same again writes nothing more
+    const n = state.writes.length;
+    await userA1("workspace.google.update", { tasks_auto: true });
+    await drain();
+    expect(state.writes).toHaveLength(n);
+  });
+
+  it("after it is on: a new task, a new name, new hours and a hand-over are followed; closing keeps the event", async () => {
+    const m = await mk("Việc mới sau khi bật", { plan_start: at(monday, "08:00"), plan_end: at(monday, "08:30") });
+    await drain();
+    expect(evOf(m.id)).toMatchObject({ summary: "Việc mới sau khi bật" });
+    expect((await tie(m.id))!.auto).toBe(true);
+    let cur = await fresh(m.id);
+    await userA1("workspace.task.update", { id: m.id, version: cur.version, name: "Đổi tên", plan_start: at(monday, "08:15"), plan_end: at(monday, "09:00") });
+    await drain();
+    expect(evOf(m.id)).toMatchObject({ summary: "Đổi tên", start: at(monday, "08:15"), end: at(monday, "09:00") });
+    expect(evCount(m.id)).toBe(1);
+    // the Lịch làm is taken off: the automatic event goes (a deadline alone is not written)
+    cur = await fresh(m.id);
+    await userA1("workspace.task.update", { id: m.id, version: cur.version, plan_start: null, plan_end: null, due_date: addDays(monday, 2), due_time: "10:00" });
+    await drain();
+    expect(evOf(m.id)).toBeUndefined();
+    expect(await tie(m.id)).toBeUndefined();
+    cur = await fresh(m.id);
+    await userA1("workspace.task.update", { id: m.id, version: cur.version, plan_start: at(monday, "08:00"), plan_end: at(monday, "08:30") });
+    await drain();
+    expect(evCount(m.id)).toBe(1);
+    // handed to somebody else: no longer mine, the event goes
+    cur = await fresh(m.id);
+    await userA1("workspace.task.update", { id: m.id, version: cur.version, assignee_id: org.userA2.id });
+    await drain();
+    expect(evOf(m.id)).toBeUndefined();
+    // done keeps it; cancelled drops it
+    const d = await mk("Sẽ xong", { plan_start: at(monday, "07:30"), plan_end: at(monday, "07:45") });
+    await drain();
+    await userA1("workspace.task.complete", { id: d.id });
+    await drain();
+    expect(evCount(d.id)).toBe(1);
+    const c = await mk("Sẽ huỷ", { plan_start: at(monday, "07:00"), plan_end: at(monday, "07:15") });
+    await drain();
+    expect(evCount(c.id)).toBe(1);
+    await userA1("workspace.task.cancel", { id: c.id, version: (await fresh(c.id)).version, reason: "bỏ" });
+    await drain();
+    expect(evOf(c.id)).toBeUndefined();
+  });
+
+  it("what the person took off, or deleted in Google, is not written again; a manual write lifts the mark", async () => {
+    const m = await mk("Gỡ tay", { plan_start: at(monday, "06:00"), plan_end: at(monday, "06:30") });
+    await drain();
+    expect(evCount(m.id)).toBe(1);
+    await userA1("workspace.task.gcal.remove", { id: m.id });
+    expect(await skipped(m.id)).toBe(true);
+    await userA1("workspace.task.update", { id: m.id, version: (await fresh(m.id)).version, name: "Gỡ tay (đổi tên)" });
+    await drain();
+    expect(evOf(m.id)).toBeUndefined();
+    await userA1("workspace.task.gcal.write", { id: m.id, visibility: "default" });
+    expect(await skipped(m.id)).toBe(false);
+    expect(evCount(m.id)).toBe(1);
+    expect((await tie(m.id))!.auto).toBe(false);
+    // deleted in Google: the tie ends, the task and its Lịch làm stay, and it is not written back
+    const g = await mk("Xoá bên Google", { plan_start: at(monday, "05:00"), plan_end: at(monday, "05:30") });
+    await drain();
+    state.events = state.events.filter((e) => e.soeTaskId !== g.id);
+    await userA1("workspace.google.sync");
+    expect(await tie(g.id)).toBeUndefined();
+    expect(await skipped(g.id)).toBe(true);
+    const after = await fresh(g.id);
+    expect(after.plan_start).toBe(at(monday, "05:00"));
+    await userA1("workspace.task.update", { id: g.id, version: after.version, name: "Xoá bên Google (đổi tên)" });
+    await drain();
+    await userA1("workspace.google.sync");
+    expect(evOf(g.id)).toBeUndefined();
+    expect((await fresh(g.id)).plan_start).toBe(at(monday, "05:00"));
+  });
+
+  it("two workers at once make one event; an event left by a crash is taken over; a remembered deleted id gets a fresh event", async () => {
+    const m = await mk("Hai worker", { plan_start: at(monday, "04:00"), plan_end: at(monday, "04:30") });
+    await db().execute(sql`DELETE FROM outbox /*scope:system*/ WHERE status = 'pending'`);
+    const r = await Promise.all([ensureAuto(db(), t.c.config, org.userA1.id, m.id), ensureAuto(db(), t.c.config, org.userA1.id, m.id)]);
+    expect(r.filter(Boolean)).toHaveLength(1);
+    expect(evCount(m.id)).toBe(1);
+    expect(evOf(m.id)!.id).toBe(stableEventId(m.id, org.userA1.id));
+    // a crash after Google made the event and before the tie was saved
+    const o = await mk("Mồ côi", { plan_start: at(monday, "03:00"), plan_end: at(monday, "03:30") });
+    await db().execute(sql`DELETE FROM outbox /*scope:system*/ WHERE status = 'pending'`);
+    state.events.push({ id: stableEventId(o.id, org.userA1.id), status: "confirmed", summary: "cũ", start: at(monday, "01:00"), end: at(monday, "01:30"), allDay: false, busy: true, soeTaskId: o.id, cal: "primary-a1" } as Fev);
+    expect(await ensureAuto(db(), t.c.config, org.userA1.id, o.id)).toBe(true);
+    expect(evCount(o.id)).toBe(1);
+    expect(evOf(o.id)).toMatchObject({ summary: "Mồ côi", start: at(monday, "03:00") });
+    // the id is taken by something that is not ours
+    const z = await mk("Id đã dùng", { plan_start: at(monday, "02:00"), plan_end: at(monday, "02:30") });
+    await db().execute(sql`DELETE FROM outbox /*scope:system*/ WHERE status = 'pending'`);
+    state.events.push({ id: stableEventId(z.id, org.userA1.id), status: "confirmed", summary: "của người khác", start: at(monday, "01:00"), end: at(monday, "01:30"), allDay: false, busy: true, cal: "primary-a1" } as Fev);
+    expect(await ensureAuto(db(), t.c.config, org.userA1.id, z.id)).toBe(true);
+    expect(evCount(z.id)).toBe(1);
+  });
+
+  it("the automatic events are tasks already: not in the cache, not a [M] block; and a drag in Google changes the Lịch làm once", async () => {
+    const m = await mk("Kéo bên Google", { plan_start: at(monday, "18:00"), plan_end: at(monday, "19:00") });
+    await drain();
+    await userA1("workspace.google.sync");
+    expect((await db().execute(sql`SELECT 1 FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid AND title = 'Kéo bên Google'`)).rows).toHaveLength(0);
+    const e = evOf(m.id)!;
+    e.start = at(monday, "18:30");
+    e.end = at(monday, "19:30");
+    e.updated = stamp();
+    await userA1("workspace.google.sync");
+    const cur = await fresh(m.id);
+    expect(cur.plan_start).toBe(at(monday, "18:30"));
+    const patches = state.writes.filter((x) => x.startsWith("patch")).length;
+    await userA1("workspace.google.sync");
+    await drain();
+    expect(state.writes.filter((x) => x.startsWith("patch"))).toHaveLength(patches);
+    expect(evCount(m.id)).toBe(1);
+  });
+
+  it("turning it off: keep leaves the events (two-way as by hand); remove deletes only the automatic ones, in the background", async () => {
+    // keep
+    const k = await mk("Giữ lại", { plan_start: at(monday, "20:00"), plan_end: at(monday, "20:30") });
+    await drain();
+    expect((await tie(k.id))!.auto).toBe(true);
+    const manual = await mk("Ghi tay còn mãi", { plan_start: at(monday, "21:00"), plan_end: at(monday, "21:30") });
+    await userA1("workspace.task.gcal.write", { id: manual.id, visibility: "default" });
+    expect(await userA1("workspace.google.update", { tasks_auto: false })).toMatchObject({ tasks_auto: false });
+    await drain();
+    expect(evCount(k.id)).toBe(1);
+    expect((await tie(k.id))!.auto).toBe(false);
+    await userA1("workspace.task.update", { id: k.id, version: (await fresh(k.id)).version, name: "Giữ lại (đổi tên)" });
+    await drain();
+    expect(evOf(k.id)).toMatchObject({ summary: "Giữ lại (đổi tên)" });
+    // nothing new is written while it is off
+    const off = await mk("Khi tắt", { plan_start: at(monday, "22:00"), plan_end: at(monday, "22:30") });
+    await drain();
+    expect(evOf(off.id)).toBeUndefined();
+    // remove: on again, then off with removal
+    await userA1("workspace.google.update", { tasks_auto: true, tasks_auto_visibility: "default" });
+    await drain();
+    expect(evOf(off.id)).toMatchObject({ visibility: "default" });
+    const autoIds = (await db().execute(sql`SELECT task_id FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid AND auto`)).rows.map((x) => (x as { task_id: string }).task_id);
+    const extra = await mk("Thêm khi đang bật", { plan_start: at(monday, "22:40"), plan_end: at(monday, "22:50") });
+    await drain();
+    autoIds.push(extra.id);
+    expect(autoIds.length).toBeGreaterThan(1);
+    await userA1("workspace.google.update", { tasks_auto: false, auto_off: "remove" });
+    await drain();
+    for (const id of autoIds) expect(evOf(id)).toBeUndefined();
+    expect((await db().execute(sql`SELECT 1 FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid AND auto`)).rows).toHaveLength(0);
+    expect(evOf(manual.id)).toBeDefined();
+    expect(evOf(k.id)).toBeDefined(); // kept earlier: it is a hand-written tie now
+  });
+
+  it("a revoked link writes nothing and leaves no event retrying; disconnecting turns the switch off", async () => {
+    await userA1("workspace.google.update", { tasks_auto: true });
+    await drain();
+    await db().execute(sql`UPDATE ws_google_links SET status = 'revoked' /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    const m = await mk("Khi bị thu hồi", { plan_start: at(monday, "23:00"), plan_end: at(monday, "23:30") });
+    await drain();
+    expect(evOf(m.id)).toBeUndefined();
+    expect((await db().execute(sql`SELECT 1 FROM outbox /*scope:system*/ WHERE status IN ('pending', 'dead') AND event LIKE 'ws.task.%'`)).rows).toHaveLength(0);
+    await db().execute(sql`UPDATE ws_google_links SET status = 'ok' /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    await userA1("workspace.google.disconnect");
+    expect(await userA1("workspace.google.status")).toMatchObject({ linked: false, tasks_auto: false });
+    expect((await db().execute(sql`SELECT 1 FROM ws_task_gcal_skip /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`)).rows).toHaveLength(0);
+    await connect(userA1, org.userA1.id, { calendar: true, drive: true });
   });
 });
 

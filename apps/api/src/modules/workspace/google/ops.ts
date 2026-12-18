@@ -15,6 +15,7 @@ import { AddDriveInput, addTaskDrive, DriveAttachOut, RemoveDriveInput, removeTa
 import { accessTokenFor, disconnect, getLink, hasCalendarScope, hasCalendarWrite, hasDriveScope, linkState, saveLink, scopesFor } from "./link";
 import { calendarEventOperations, meetLinkOf } from "./events";
 import { cachedItems, calendarReadOperations } from "./calendar-read";
+import { emitGcalAutoOff, emitGcalAutoRequested } from "../events";
 import { GcalOut, getTaskGcal, removeTaskGcal, setGcalVisibility, VISIBILITIES, writeTaskGcal } from "./task-calendar";
 
 /**
@@ -35,6 +36,11 @@ export const GoogleStatus = z.object({
   email: z.string().nullable(),
   calendar_on: z.boolean(),
   drive_on: z.boolean(),
+  /** "Đồng bộ Workhub vào Google Calendar" (10V): my open tasks with a Lịch làm are written to my calendar by themselves. */
+  tasks_auto: z.boolean(),
+  /** The calendar of the automatic events; null = the primary calendar. */
+  tasks_auto_calendar_id: z.string().nullable(),
+  tasks_auto_visibility: z.enum(VISIBILITIES),
   calendar_ids: z.array(z.string()),
   /** `revoked`: Google refused the token, connect again. `needs_reconsent`: linked with the old read-only calendar grant, connect once more to write tasks into the calendar. */
   status: z.enum(["ok", "revoked", "needs_reconsent"]).nullable(),
@@ -48,7 +54,7 @@ async function statusOf(ctx: Ctx, cfg: Config): Promise<z.infer<typeof GoogleSta
   const l = await getLink(ctx.db, ctx.actor.userId);
   return {
     configured: googleConfigured(cfg), picker_configured: googleConfigured(cfg) && !!cfg.GOOGLE_API_KEY && !!cfg.GOOGLE_APP_ID, linked: !!l, email: l?.email ?? null,
-    calendar_on: l?.calendar_on ?? false, drive_on: l?.drive_on ?? false, calendar_ids: l?.calendar_ids ?? [], status: l ? linkState(l) : null, calendar_write: l ? hasCalendarWrite(l.scopes) : false, last_error: l?.last_error ?? null,
+    calendar_on: l?.calendar_on ?? false, drive_on: l?.drive_on ?? false, tasks_auto: l?.tasks_auto ?? false, tasks_auto_calendar_id: l?.tasks_auto_calendar ?? null, tasks_auto_visibility: l?.tasks_auto_visibility ?? "private", calendar_ids: l?.calendar_ids ?? [], status: l ? linkState(l) : null, calendar_write: l ? hasCalendarWrite(l.scopes) : false, last_error: l?.last_error ?? null,
     last_sync_at: l?.last_sync_at ? new Date(l.last_sync_at).toISOString() : null,
   };
 }
@@ -105,9 +111,13 @@ export function workspaceGoogleOperations(cfg: Config) {
     defineCommand({
       name: "workspace.google.update",
       summary: "Chọn lịch Google dùng để trừ giờ họp (mã lịch), hoặc bật/tắt Calendar, Drive đã được cấp quyền.",
-      description: "Bật Calendar hay Drive khi chưa cấp quyền tương ứng: lỗi `google_scope_missing` (gọi workspace.google.connect để cấp). Đổi lịch hoặc bật Calendar thì đồng bộ ngay.",
+      description: "Bật Calendar hay Drive khi chưa cấp quyền tương ứng: lỗi `google_scope_missing` (gọi workspace.google.connect để cấp). Đổi lịch hoặc bật Calendar thì đồng bộ ngay. `tasks_auto`: bật/tắt \"Đồng bộ Workhub vào Google Calendar\" (cần quyền ghi lịch, thiếu thì `google_scope_missing` với scope `calendar_write`); bật thì các việc đủ điều kiện ghi vào lịch ở nền (lịch `tasks_auto_calendar_id`, mặc định lịch chính; hiển thị `tasks_auto_visibility`, mặc định private); tắt thì `auto_off`: `keep` (mặc định, giữ các việc đã ghi) hoặc `remove` (gỡ các việc đã tự ghi, không đụng việc ghi tay).",
       ...NO_AI,
-      input: z.object({ calendar_on: z.boolean().optional(), drive_on: z.boolean().optional(), calendar_ids: z.array(z.string().max(300)).max(30).optional() }),
+      input: z.object({
+        calendar_on: z.boolean().optional(), drive_on: z.boolean().optional(), calendar_ids: z.array(z.string().max(300)).max(30).optional(),
+        tasks_auto: z.boolean().optional(), tasks_auto_calendar_id: z.string().trim().min(1).max(300).nullable().optional(), tasks_auto_visibility: z.enum(VISIBILITIES).optional(),
+        auto_off: z.enum(["keep", "remove"]).optional(),
+      }),
       output: GoogleStatus,
       http: { method: "PATCH", path: "/workspace/google" },
       handler: async (ctx, i) => {
@@ -115,6 +125,16 @@ export function workspaceGoogleOperations(cfg: Config) {
         if (!l) throw new AppError("conflict", "Bạn chưa nối tài khoản Google.", { reason: "google_not_linked" });
         if (i.calendar_on && !hasCalendarScope(l.scopes)) throw new AppError("conflict", "Chưa cấp quyền Google Calendar. Nối lại và chọn Calendar.", { reason: "google_scope_missing", scope: "calendar" });
         if (i.drive_on && !hasDriveScope(l.scopes)) throw new AppError("conflict", "Chưa cấp quyền Google Drive. Nối lại và chọn Drive.", { reason: "google_scope_missing", scope: "drive" });
+        const autoOn = i.tasks_auto === true && !l.tasks_auto;
+        const autoOffNow = i.tasks_auto === false && l.tasks_auto;
+        if (autoOn) {
+          if (l.status !== "ok") throw new AppError("conflict", "Quyền Google đã bị thu hồi. Nối lại tài khoản Google trong Cài đặt.", { reason: "google_revoked" });
+          if (!hasCalendarWrite(l.scopes)) throw new AppError("conflict", "Chưa cấp quyền ghi vào Google Calendar. Nối lại để cấp.", { reason: "google_scope_missing", scope: "calendar_write" });
+        }
+        if (i.tasks_auto_calendar_id) {
+          const mine = (await googleApi(cfg).listCalendars(await accessTokenFor(ctx.db, cfg, ctx.actor.userId))).filter((c) => c.owned).map((c) => c.id);
+          if (!mine.includes(i.tasks_auto_calendar_id)) throw new AppError("validation_error", "Chỉ chọn được lịch của chính bạn.", { reason: "google_calendar_not_owned", calendar_ids: [i.tasks_auto_calendar_id] });
+        }
         const calOn = i.calendar_on ?? l.calendar_on;
         // Only calendars the person owns may be chosen: a calendar subscribed to is read live, never cached (design module10 8.3).
         if (i.calendar_ids && i.calendar_ids.length > 0) {
@@ -124,6 +144,14 @@ export function workspaceGoogleOperations(cfg: Config) {
         }
         const ids = `{${(i.calendar_ids ?? l.calendar_ids).map((c) => `"${c.replace(/["\\]/g, "")}"`).join(",")}}`;
         await ctx.db.execute(sql`UPDATE ws_google_links SET calendar_on = ${calOn}, drive_on = ${i.drive_on ?? l.drive_on}, calendar_ids = ${ids}::text[], updated_at = now() /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid`);
+        const autoCal = i.tasks_auto_calendar_id === undefined ? l.tasks_auto_calendar : i.tasks_auto_calendar_id;
+        await ctx.db.execute(sql`UPDATE ws_google_links SET tasks_auto = ${i.tasks_auto ?? l.tasks_auto}, tasks_auto_calendar = ${autoCal}, tasks_auto_visibility = ${i.tasks_auto_visibility ?? l.tasks_auto_visibility} /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid`);
+        if (autoOn) await emitGcalAutoRequested(ctx, ctx.actor.userId, null);
+        if (autoOffNow) {
+          // "Giữ": the events written so far become ordinary ties (two-way as the ones written by hand). "Gỡ": the worker deletes the automatic ones in batches.
+          if ((i.auto_off ?? "keep") === "keep") await ctx.db.execute(sql`UPDATE ws_task_gcal SET auto = false /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid AND auto`);
+          else await emitGcalAutoOff(ctx, ctx.actor.userId);
+        }
         if (!calOn) await ctx.db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid`);
         else if (i.calendar_ids || (i.calendar_on && !l.calendar_on)) await syncUser(ctx.db, cfg, ctx.actor.userId);
         return statusOf(ctx, cfg);
