@@ -94,7 +94,7 @@ function decodeCursor(c: string): { t: string; id: string } {
 
 const KIND_OF: Record<string, TriggerKind> = { "trigger.row.created": "row.created", "trigger.row.updated": "row.updated", "trigger.row.changed": "row.changed", "trigger.row.deleted": "row.deleted", "trigger.schedule": "schedule", "trigger.manual": "manual", "trigger.date_offset": "date_offset",
   // The trial run must start as the real run does, or a deal trigger would hand on no deal (the step "Mã dòng: trống" of the sample "Deal đóng").
-  "trigger.deal.status_changed": "deal.status_changed", "trigger.deal.payment_confirmed": "deal.payment_confirmed", "trigger.deal.participants_changed": "deal.participants_changed", "trigger.form.submitted": "form.submitted" };
+  "trigger.deal.status_changed": "deal.status_changed", "trigger.deal.payment_confirmed": "deal.payment_confirmed", "trigger.deal.participants_changed": "deal.participants_changed", "trigger.form.submitted": "form.submitted", "trigger.sheet.row_added": "sheet.row_added" };
 const MANUAL_MAX = 1000;
 /** Runs one "many" command or one attention list takes up. */
 const MANY_MAX = 1000;

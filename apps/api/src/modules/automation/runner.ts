@@ -15,6 +15,7 @@ import { isOperationAllowedForAutomation } from "./policy";
 import { markIndexDirty } from "./matcher";
 import { setJsPoolSize } from "./js-pool";
 import { nodeDef, NO_VARIABLE_KEYS, stepName } from "./node-catalog";
+import { lastRowSample, usableSource } from "./sheet-steps";
 import { MAX_ITERATION, STEP_FUNCTIONS, StepError, stepConfig, type StepEnv, type StepOutcome } from "./steps";
 import { evaluateCondition, resolveDeep, type ConditionSpec } from "./expressions";
 import { MAX_STEPS_PER_RUN, STALE_RUN_MS, setRunnerWaker, wakeRunner, STATE_OUT_MAX_CHARS, STEP_IO_MAX_CHARS, automationActor, buildTree, canRunAs, parseFlow, runAsUser, runOf, settingsOf, type FlowTree, type Run, type RunTrigger } from "./run-model";
@@ -82,7 +83,10 @@ function toStepError(e: unknown, logger?: Logger): StepError {
   return new StepError("internal_error", "Lỗi hệ thống khi chạy bước.", undefined, true);
 }
 /** Codes a second try cannot change. */
-const NO_RETRY = new Set(["js_error", "js_timeout", "js_memory", "js_output_too_large", "http_blocked", "http_disabled", "http_too_large", "http_redirects", "invalid_url", "invalid_list", "too_many_items", "delay_too_long", "invalid_date", "not_configured", "forbidden", "not_found", "validation_error", "period_locked", "conflict", "invalid_config", "missing_value", "formula_error", "not_supported", "automation_forbidden", "ai_not_allowed", "quota_exceeded"]);
+const NO_RETRY = new Set(["js_error", "js_timeout", "js_memory", "js_output_too_large", "http_blocked", "http_disabled", "http_too_large", "http_redirects", "invalid_url", "invalid_list", "too_many_items", "delay_too_long", "invalid_date", "not_configured", "forbidden", "not_found", "validation_error", "period_locked", "conflict", "invalid_config", "missing_value", "formula_error", "not_supported", "automation_forbidden", "ai_not_allowed", "quota_exceeded",
+  // Google Sheet (13K-S1): a missing file, tab, column or right, a made-up value, and above all a write that may or may not have reached Google (never done twice by itself)
+  "sheet_gone", "sheet_range", "sheet_write_unknown", "sheet_column_missing", "sheet_column_duplicate", "sheet_not_found", "sheet_ambiguous", "sheet_too_big", "sheet_source_forbidden", "sheet_source_gone", "sheet_owner_inactive", "sheet_not_bound",
+  "google_not_linked", "google_revoked", "google_drive_off", "google_not_configured", "outbound_blocked", "invalid_value"]);
 
 // ---- the walk -----------------------------------------------------------------------------------------------------------------------------
 
@@ -331,6 +335,13 @@ export function triggerStart(f: Pick<FlowRun, "tree" | "auto" | "run" | "mode">,
     const cfg = stepConfig(node) as { table_id?: string; condition?: ConditionSpec; only_when_becomes_match?: boolean };
     if (t.kind === "schedule") return { scheduled_at: t.scheduled_at ?? new Date().toISOString() };
     if (node.type === "trigger.webhook") return f.mode === "test" ? { body: sample?.payload ?? null, headers: {} } : { body: t.body ?? null, headers: t.headers ?? {} };
+    // A new row of a Google Sheet (design module13 16.4): the poll put the row in the run; a trial run takes the last row there is. The file is checked again here: the run may have waited in the queue.
+    if (node.type === "trigger.sheet.row_added") {
+      const sc = cfg as unknown as { source_id: string; sheet_id: number };
+      if (f.mode === "test") return lastRowSample(env, sc);
+      await usableSource(env, sc.source_id);
+      return t.data ?? {};
+    }
     const D: Record<string, unknown> = t.data ?? (sample?.payload && typeof sample.payload === "object" ? (sample.payload as Record<string, unknown>) : {});
     // A Workhub task event carries the whole picture of the task: nothing to read (design module13 5).
     if (t.kind.startsWith("task.")) return D;

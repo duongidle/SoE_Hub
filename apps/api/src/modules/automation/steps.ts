@@ -22,6 +22,8 @@ import { jsPool } from "./js-pool";
 import { isOperationOfferedToAutomation } from "./policy";
 import { AUTOMATION_SETTINGS } from "./settings";
 import { signBody } from "./signature";
+import { StepError } from "./step-error";
+import { SHEET_STEP_FUNCTIONS } from "./sheet-steps";
 
 /**
  * What each step type does when the runner reaches it (design module13 6). A step gets the environment of the run (`StepEnv`), its validated configuration and
@@ -29,12 +31,7 @@ import { signBody } from "./signature";
  * data, notify, Workhub and "Gọi thao tác" steps; 13B adds the others by adding to `STEP_FUNCTIONS` (a type without a function fails with `not_supported`).
  */
 
-/** A failure of a step: a code (the one of an `AppError` when an operation refused), a message for people, and whether trying again can help. */
-export class StepError extends Error {
-  constructor(readonly code: string, message: string, readonly details?: unknown, readonly retryable = false) {
-    super(message);
-  }
-}
+export { StepError };
 
 export interface StepOutcome {
   output: unknown;
@@ -632,6 +629,7 @@ export const STEP_FUNCTIONS: Partial<Record<string, StepFn>> = {
   "http.request": httpRequest,
   "webhook.respond": webhookRespond,
   "code.js": codeJs,
+  ...SHEET_STEP_FUNCTIONS,
 };
 
 /** Validates the configuration of a step with the schema of the catalog; a failure is a step error, not a crash. */

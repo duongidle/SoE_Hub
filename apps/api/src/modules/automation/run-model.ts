@@ -30,7 +30,7 @@ export const STATE_OUT_MAX_CHARS = 200 * 1024;
 
 export type TriggerKind =
   | "row.created" | "row.updated" | "row.changed" | "row.deleted" | "schedule" | "manual" | "webhook"
-  | "deal.status_changed" | "deal.payment_confirmed" | "deal.participants_changed" | "form.submitted" | "task.created" | "task.status_changed" | "task.decided" | "date_offset";
+  | "deal.status_changed" | "deal.payment_confirmed" | "deal.participants_changed" | "form.submitted" | "task.created" | "task.status_changed" | "task.decided" | "date_offset" | "sheet.row_added";
 
 /** The trigger of one run, as stored in `automation_runs.trigger`. */
 export interface RunTrigger {

@@ -1,9 +1,12 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { processQueuedRuns, type RunnerDeps } from "../src/modules/automation";
+import { sourceToken } from "../src/modules/automation/sheet";
 import { allNodeDefs } from "../src/modules/automation/node-catalog";
 import { googleApi, setGoogleApi } from "../src/modules/workspace/google/client";
 import { saveLink, scopesFor } from "../src/modules/workspace/google/link";
-import { as, fails } from "./dh-helpers";
+import { as, drainOutbox, fails } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
 import { makeFakeSheets } from "./sheet-fake";
@@ -36,6 +39,8 @@ beforeAll(async () => {
   leaderA = as(t, org.leaderA.id);
   admin = as(t, org.admin.id);
   for (const p of [org.userA1, org.userA2, org.mgrA, org.mgrB, org.leaderA, org.admin]) await link(p.id);
+  const cur = ((await admin("system.setting.list", { limit: 200 })).items as { key: string; version: number }[]).find((x) => x.key === "automation.max_personal");
+  await admin("system.setting.set", { key: "automation.max_personal", value: 200, ...(cur ? { version: cur.version } : {}) });
 });
 afterAll(async () => {
   setGoogleApi(null);
@@ -188,5 +193,175 @@ describe("13K-S1 (b) a source only works in the scope it belongs to", () => {
     await userA1("automation.automation.publish", { id: a.id, etag: fresh.draft_etag });
     await userA1("automation.sheet_source.delete", { id: src.id, version: src.version });
     expect((await fails(userA1("automation.automation.publish", { id: a.id, etag: fresh.draft_etag }))).details.issues.map((i: { code: string }) => i.code)).toEqual(["sheet_source_gone"]);
+  });
+});
+
+// ---- (c) the three steps ---------------------------------------------------------------------------------------------------------------------
+
+describe("13K-S1 (c) steps", () => {
+  let deps: RunnerDeps;
+  let src = "";
+  let fileId = "";
+  const tab = () => fake.tab(fileId, 5);
+  const sheet = (n: number, step: Record<string, unknown>) => ({ nodes: [node("t1", "trigger.manual", {}), node("s1", `sheet.row.${n === 0 ? "find_one" : n === 1 ? "create" : "update"}`, { source_id: src, sheet_id: 5, ...step })], edges: [edge("t1", "s1")] });
+  async function runOnce(flow: unknown, who: Who = userA1, opts: { retry?: boolean } = {}) {
+    const a = await who("automation.automation.create", { kind: "personal", name: "S " + randomUUID().slice(0, 6), flow });
+    await who("automation.automation.publish", { id: a.id, etag: a.draft_etag });
+    await who("automation.automation.run_manual", { id: a.id });
+    for (let i = 0; i < 6; i++) {
+      await drainOutbox(t);
+      if ((await processQueuedRuns(deps)) === 0) break;
+    }
+    const runs = (await who("automation.run.list", { automation_id: a.id, limit: 20 })).items as { id: string; status: string }[];
+    const run = await who("automation.run.get", { id: runs[0]!.id });
+    void opts;
+    return { id: a.id as string, run, step: run.steps.find((s: { node_id: string }) => s.node_id === "s1") as { status: string; output: Record<string, unknown>; error: { code: string; message: string } | null; input: Record<string, unknown> } };
+  }
+  /** A trial run of the flow (nothing is published, nothing queued): the result of step s1. */
+  async function trial(flow: unknown, who: Who = userA1, force = false) {
+    const a = await who("automation.automation.create", { kind: "personal", name: "Thử " + randomUUID().slice(0, 6), flow: force ? undefined : flow });
+    if (force) await t.c.db.db.execute(sql`UPDATE automations SET draft = ${JSON.stringify(flow)}::jsonb WHERE /*scope:system*/ id = ${a.id}::uuid`);
+    const r = await who("automation.draft.test", { id: a.id });
+    return r.steps.find((s: { node_id: string }) => s.node_id === "s1") as { status: string; output: Record<string, unknown>; error: { code: string; message: string } | null };
+  }
+  beforeAll(async () => {
+    deps = { db: t.c.db.db, executor: t.c.executor, registry: t.c.registry, logger: t.c.logger, retryBaseMs: 1 };
+    fileId = fid();
+    fake.add(fileId, "Bán hàng", [{ sheetId: 5, title: "Đơn hàng", rows: [HEAD, ["an@x.vn", "An", 1500000, "18/12/2026"], ["binh@x.vn", "Bình", "0901234567", "19/12/2026"], ["an@x.vn", "An (2)", 20, "20/12/2026"]] }], [rt(org.userA1.id)]);
+    src = (await userA1("automation.sheet_source.create", { kind: "personal", file_id: fileId })).id;
+  });
+
+  it("finds the first matching row with its typed cells; a miss is not an error; a phone number keeps its zero", async () => {
+    const hit = await runOnce(sheet(0, { column: "Email", value: "binh@x.vn" }));
+    expect(hit.step.status).toBe("succeeded");
+    expect(hit.step.output).toMatchObject({ found: true, count: 1, row_number: 3, row: { Email: "binh@x.vn", Tên: "Bình", "Số tiền": "0901234567", Ngày: "19/12/2026" } });
+    const two = await runOnce(sheet(0, { column: "Email", value: "AN@x.vn" }));
+    expect(two.step.output).toMatchObject({ found: true, count: 2, row_number: 2, row: { "Số tiền": 1500000 } });
+    expect(typeof (two.step.output.row as Record<string, unknown>)["Số tiền"]).toBe("number");
+    const miss = await runOnce(sheet(0, { column: "Email", value: "khong@x.vn" }));
+    expect(miss.run.status).toBe("succeeded");
+    expect(miss.step.output).toMatchObject({ found: false, count: 0, row_number: null, row: null });
+    const num = await runOnce(sheet(0, { column: "Số tiền", value: "1,500,000" }));
+    expect(num.step.output).toMatchObject({ found: true, row_number: 2 });
+    const phone = await runOnce(sheet(0, { column: "Số tiền", value: "901234567" }));
+    expect(phone.step.output).toMatchObject({ found: false });
+  });
+  it("reads one column to find, then one row: never the whole sheet", async () => {
+    fake.calls.length = 0;
+    await runOnce(sheet(0, { column: "Tên", value: "An (2)" }));
+    expect(fake.calls.filter((c) => c.startsWith("read")).slice(-3)).toEqual(["read 'Đơn hàng'!1:1", "read 'Đơn hàng'!B2:B20002", "read 'Đơn hàng'!A4:D4"]);
+  });
+  it("a missing column and an empty value are step errors with a clear code", async () => {
+    expect((await trial(sheet(0, { column: "Không có", value: "x" }))).error?.code).toBe("sheet_column_missing");
+    expect((await trial(sheet(0, { column: "Email", value: "{t1.row_id}" }))).error?.code).toBe("missing_value");
+    expect((await trial(sheet(1, { values: { "Không có": fixed("x") } }))).error?.code).toBe("sheet_column_missing");
+    expect((await trial(sheet(2, { column: "Email", value: "x@y.vn", values: { "Cột lạ": fixed("x") } }))).error?.code).toBe("sheet_column_missing");
+  });
+  it("adds a row at the end by column name; text stays text (zero, equals sign, date-like), numbers and dates keep their kind; the date is Vietnam time", async () => {
+    const r = await runOnce(sheet(1, { values: { Email: fixed("=cmd|calc"), Tên: fixed("0901234567"), "Số tiền": fixed("2,500,000", "number"), Ngày: fixed("2026-12-31T20:30:00Z", "date") } }));
+    expect(r.step.status).toBe("succeeded");
+    expect(r.step.output).toMatchObject({ row_number: 5, row: { Email: "=cmd|calc", Tên: "0901234567", "Số tiền": 2500000, Ngày: "2026-12-31" } });
+    expect(tab().rows[4]).toEqual(["=cmd|calc", "0901234567", 2500000, "31/12/2026"]);
+    const dt = await runOnce(sheet(1, { values: { Ngày: fixed("2026-12-31T20:30:00Z", "datetime"), Email: fixed("true"), Tên: fixed(12) } }));
+    expect(dt.step.output.row_number).toBe(6);
+    expect(tab().rows[5]).toEqual(["true", 12, "", "01/01/2027 03:30:00"]);
+    const bad = await runOnce(sheet(1, { values: { "Số tiền": fixed("abc", "number") } }));
+    expect(bad.step.error?.code).toBe("invalid_value");
+  });
+  it("updates only the chosen columns of the one matching row; no match and several matches are errors and change nothing", async () => {
+    const before = JSON.stringify(tab().rows);
+    const ok = await runOnce(sheet(2, { column: "Email", value: "binh@x.vn", values: { Tên: fixed("Bình (sửa)"), "Số tiền": fixed("300", "number") } }));
+    expect(ok.step.output).toMatchObject({ row_number: 3, row: { Email: "binh@x.vn", Tên: "Bình (sửa)", "Số tiền": 300 } });
+    expect(tab().rows[2]).toEqual(["binh@x.vn", "Bình (sửa)", 300, "19/12/2026"]);
+    const afterOk = JSON.stringify(tab().rows);
+    expect(afterOk).not.toBe(before);
+    const none = await runOnce(sheet(2, { column: "Email", value: "khong@x.vn", values: { Tên: fixed("x") } }));
+    expect(none.step.error?.code).toBe("sheet_not_found");
+    const many = await runOnce(sheet(2, { column: "Email", value: "an@x.vn", values: { Tên: fixed("x") } }));
+    expect(many.step.error).toMatchObject({ code: "sheet_ambiguous" });
+    expect(JSON.stringify(tab().rows)).toBe(afterOk);
+  });
+  it("adds in a loop and from two runs at once: no row is overwritten", async () => {
+    const start = tab().rows.length;
+    const loop = { nodes: [node("t1", "trigger.manual", {}), node("l1", "logic.loop", { source: "count", count: 5 }), node("s1", "sheet.row.create", { source_id: src, sheet_id: 5, values: { Tên: { mode: "formula", formula: "[l1.index]", as: "number" } } })], edges: [edge("t1", "l1"), edge("l1", "s1", "body")] };
+    const a = await userA1("automation.automation.create", { kind: "personal", name: "Lặp", flow: loop });
+    await userA1("automation.automation.publish", { id: a.id, etag: a.draft_etag });
+    await Promise.all([userA1("automation.automation.run_manual", { id: a.id }), userA1("automation.automation.run_manual", { id: a.id })]);
+    for (let i = 0; i < 6; i++) {
+      await drainOutbox(t);
+      if ((await processQueuedRuns(deps)) === 0) break;
+    }
+    const added = tab().rows.slice(start).map((r) => r[1]);
+    expect(added.length).toBe(10);
+    expect(added.filter((x) => x === 0).length).toBe(2);
+  });
+  it("the log of a run hides what looks like a secret in a cell, as for the HTTP step", async () => {
+    const f = fid();
+    fake.add(f, "Mật", [{ sheetId: 5, title: "T", rows: [["Email", "Password"]] }], [rt(org.userA1.id)]);
+    const s = (await userA1("automation.sheet_source.create", { kind: "personal", file_id: f })).id;
+    const r = await runOnce({ nodes: [node("t1", "trigger.manual", {}), node("s1", "sheet.row.create", { source_id: s, sheet_id: 5, values: { Email: fixed("a@x.vn"), Password: fixed("hunter2") } })], edges: [edge("t1", "s1")] });
+    expect(JSON.stringify(r.step)).not.toContain("hunter2");
+    expect((r.step.output.row as Record<string, unknown>).Password).toBe("***");
+    expect(fake.files.get(f)!.tabs[0]!.rows[1]).toEqual(["a@x.vn", "hunter2"]);
+  });
+  it("a trial run reads for real and writes nothing", async () => {
+    const a = await userA1("automation.automation.create", { kind: "personal", name: "Thử", flow: sheet(1, { values: { Email: fixed("thu@x.vn") } }) });
+    const rows = tab().rows.length;
+    const r = await userA1("automation.draft.test", { id: a.id });
+    expect(r.status).toBe("succeeded");
+    expect(r.steps.find((s: { node_id: string }) => s.node_id === "s1").output).toMatchObject({ sample: true, row_number: null, row: { Email: "thu@x.vn" } });
+    expect(tab().rows.length).toBe(rows);
+    const u = await userA1("automation.automation.create", { kind: "personal", name: "Thử sửa", flow: sheet(2, { column: "Email", value: "binh@x.vn", values: { Tên: fixed("không ghi") } }) });
+    const before = JSON.stringify(tab().rows);
+    const ru = await userA1("automation.draft.test", { id: u.id });
+    expect(ru.steps.find((s: { node_id: string }) => s.node_id === "s1").output).toMatchObject({ sample: true, row_number: 3, row: { Tên: "không ghi" } });
+    expect(JSON.stringify(tab().rows)).toBe(before);
+  });
+  it("a write that may have reached Google is not tried again even when the step says retry; a clear refusal of Google is", async () => {
+    const flow = (retry: boolean) => ({ nodes: [{ ...node("t1", "trigger.manual", {}) }, { ...node("s1", "sheet.row.create", { source_id: src, sheet_id: 5, values: { Email: fixed("lap@x.vn") } }), ...(retry ? { on_error: { mode: "retry", retries: 3 } } : {}) }], edges: [edge("t1", "s1")] });
+    const writes = () => fake.calls.filter((c) => c.startsWith("append")).length;
+    let n = writes();
+    fake.hooks.failNext.push({ method: "sheetAppend", error: new (await import("@soe/shared")).AppError("internal_error", "không rõ", { reason: "sheet_write_unknown", status: 502 }) });
+    const lost = await runOnce(flow(true));
+    expect(lost.step.error?.code).toBe("sheet_write_unknown");
+    expect(writes() - n).toBe(1);
+    n = writes();
+    fake.hooks.failNext.push({ method: "sheetAppend", error: new (await import("@soe/shared")).AppError("internal_error", "quá nhịp", { reason: "sheet_busy", status: 429 }) });
+    const busy = await runOnce(flow(true));
+    expect(busy.step.status).toBe("succeeded");
+    expect(writes() - n).toBe(2);
+  });
+  it("a source that is not the automation's, a deleted tab and a person whose Google was revoked each fail with their own code", async () => {
+    // another person's source in the draft of A2 (put there by hand in the database, what a transfer of owner would leave)
+    expect((await trial(sheet(0, { column: "Email", value: "x" }), userA2, true)).error?.code).toBe("sheet_source_forbidden");
+    // a deleted source
+    const gone = await userA1("automation.sheet_source.create", { kind: "personal", file_id: fid().padEnd(12, "x") }).catch(() => null);
+    expect(gone).toBeNull();
+    const f2 = fid();
+    const file = fake.add(f2, "Mất tab", [{ sheetId: 5, title: "T", rows: rowsOf(["a@x.vn"]) }], [rt(org.userA1.id)]);
+    const s2 = await userA1("automation.sheet_source.create", { kind: "personal", file_id: f2 });
+    const flow = { nodes: [node("t1", "trigger.manual", {}), node("s1", "sheet.row.find_one", { source_id: s2.id, sheet_id: 5, column: "Email", value: "a@x.vn" })], edges: [edge("t1", "s1")] };
+    expect((await trial(flow)).status).toBe("succeeded");
+    file.tabs.length = 0;
+    expect((await trial(flow)).error?.code).toBe("sheet_range");
+    file.tabs.push({ sheetId: 5, title: "T", rows: rowsOf(["a@x.vn"]) });
+    await userA1("automation.sheet_source.delete", { id: s2.id, version: s2.version });
+    expect((await trial(flow)).error?.code).toBe("sheet_source_gone");
+  });
+  it("the Google of the person who picked the file is revoked or turned off: the step says which", async () => {
+    const f3 = fid();
+    fake.add(f3, "Quyền", [{ sheetId: 5, title: "T", rows: rowsOf(["a@x.vn"]) }], [rt(org.userA1.id)]);
+    const s3 = await userA1("automation.sheet_source.create", { kind: "personal", file_id: f3 });
+    const flow = { nodes: [node("t1", "trigger.manual", {}), node("s1", "sheet.row.find_one", { source_id: s3.id, sheet_id: 5, column: "Email", value: "a@x.vn" })], edges: [edge("t1", "s1")] };
+    const set = (sqlText: string) => t.c.db.db.execute(sql.raw(`UPDATE ws_google_links SET ${sqlText} /*scope:system*/ WHERE user_id = '${org.userA1.id}'::uuid`));
+    await set("status = 'revoked'");
+    expect((await trial(flow)).error?.code).toBe("google_revoked");
+    await set("status = 'ok', drive_on = false");
+    expect((await trial(flow)).error?.code).toBe("google_drive_off");
+    await set("drive_on = true");
+    expect((await trial(flow)).status).toBe("succeeded");
+    // the person who picked the file was locked out: nothing runs with their Google any more
+    await t.c.db.db.execute(sql`UPDATE users SET status = 'locked' WHERE /*scope:system*/ id = ${org.userB1.id}::uuid`);
+    await expect(sourceToken(t.c.db.db, t.c.config, { pickedBy: org.userB1.id })).rejects.toMatchObject({ details: { reason: "sheet_owner_inactive" } });
   });
 });
