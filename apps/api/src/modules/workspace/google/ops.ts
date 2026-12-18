@@ -13,7 +13,7 @@ import { assertGoogleConfigured, googleApi, googleConfigured, linkRedirectUri, S
 import { resolveDriveLink } from "./drive";
 import { AddDriveInput, addTaskDrive, DriveAttachOut, RemoveDriveInput, removeTaskDrive } from "./task-drive";
 import { accessTokenFor, disconnect, getLink, hasCalendarScope, hasCalendarWrite, hasDriveScope, linkState, saveLink, scopesFor } from "./link";
-import { calendarEventOperations } from "./events";
+import { calendarEventOperations, meetLinkOf } from "./events";
 import { cachedItems, calendarReadOperations } from "./calendar-read";
 import { GcalOut, getTaskGcal, removeTaskGcal, setGcalVisibility, VISIBILITIES, writeTaskGcal } from "./task-calendar";
 
@@ -188,12 +188,14 @@ export function workspaceGoogleOperations(cfg: Config) {
       handler: async (ctx, i) => {
         const v = await viewerOf(ctx);
         requireMember(v);
-        const e = (await ctx.db.execute(sql`SELECT id, title, starts_at, ends_at FROM ws_calendar_events /*scope:system*/ WHERE id = ${i.event_id}::uuid AND user_id = ${v.userId}::uuid`)).rows[0] as { id: string; title: string; starts_at: Date; ends_at: Date } | undefined;
+        const e = (await ctx.db.execute(sql`SELECT id, calendar_id, event_id, title, starts_at, ends_at FROM ws_calendar_events /*scope:system*/ WHERE id = ${i.event_id}::uuid AND user_id = ${v.userId}::uuid`)).rows[0] as { id: string; calendar_id: string; event_id: string; title: string; starts_at: Date; ends_at: Date } | undefined;
         if (!e) throw new AppError("not_found", "Không tìm thấy họp này trong lịch của bạn.");
         const had = (await ctx.db.execute(sql`SELECT id FROM ws_tasks /*scope:system*/ WHERE source_module = 'google_calendar' AND source_ref = ${e.id} AND created_by = ${v.userId}::uuid AND deleted_at IS NULL LIMIT 1`)).rows[0] as { id: string } | undefined;
         if (had) return taskOut(await loadTask(ctx, v, had.id));
+        // The cache keeps no link: read the event once for it; when that fails the task is still made, with an empty link.
+        const link = await meetLinkOf(ctx, cfg, e.calendar_id, e.event_id);
         const t = await createTask(ctx, CreateInput.parse({
-          name: e.title.slice(0, 200), kind: "meeting", assignee_id: v.userId, plan_start: new Date(e.starts_at).toISOString(), plan_end: new Date(e.ends_at).toISOString(),
+          name: e.title.slice(0, 200), kind: "meeting", ...(link ? { meeting: { link } } : {}), assignee_id: v.userId, plan_start: new Date(e.starts_at).toISOString(), plan_end: new Date(e.ends_at).toISOString(),
           row_table_id: i.row_table_id, row_id: i.row_id, ...(i.list_id ? { list_id: i.list_id } : {}), source_module: "google_calendar", source_ref: e.id,
         }));
         return taskOut(t);

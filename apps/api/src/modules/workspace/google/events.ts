@@ -178,6 +178,16 @@ async function afterWrite(ctx: Ctx, cfg: Config, s: Session, cal: string, o: { p
 }
 
 const notFound = (): AppError => new AppError("not_found", "Không tìm thấy sự kiện này trên Google Calendar (có thể đã bị xoá).", { reason: "calendar_event_gone" });
+/** The Meet link of one event for the "Gắn vào deal" task: read when the task is made; null when the event has none or Google cannot be read (the task is made anyway). */
+export async function meetLinkOf(ctx: Ctx, cfg: Config, cal: string, id: string): Promise<string | null> {
+  try {
+    const s = await session(ctx, cfg, false);
+    return (await s.api.getEventDetail(s.token, cal, id))?.meetLink ?? null;
+  } catch {
+    return null;
+  }
+}
+
 async function load(s: Session, cal: string, id: string): Promise<EventDetail> {
   const e = await s.api.getEventDetail(s.token, cal, id);
   if (!e) throw notFound();
@@ -232,6 +242,7 @@ export async function eventToTask(ctx: Ctx, cfg: Config, i: z.infer<typeof ToTas
     plan_start: planStart.toISOString(), plan_end: planEnd.toISOString(),
     ...(i.list_id ? { list_id: i.list_id } : {}), ...(i.priority ? { priority: i.priority } : {}),
     ...(i.row_table_id && i.row_id ? { row_table_id: i.row_table_id, row_id: i.row_id } : {}),
+    ...(meeting && e.meetLink ? { meeting: { link: e.meetLink } } : {}),
     source_module: "google_calendar", source_ref: i.event_id,
   }));
   return taskOut(t);

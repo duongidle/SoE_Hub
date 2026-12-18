@@ -1,6 +1,6 @@
 import { useCommands } from "@/components/command-palette";
 import { usePhone } from "./docked";
-import { Check, ChevronDown, ChevronLeft, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Copy, ExternalLink, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input } from "@/components/ui/form";
@@ -137,6 +137,15 @@ function PanelFrame({ docked, phone, title, onClose, head, tabs, foot, pinned, c
 }
 
 /** The detail of one task (design 3.1–3.7, 3.10–3.12), a drawer on the right; the full screen on a phone. */
+/** The meeting link as an address a browser may open: http(s) only (a bare "meet.google.com/…" gets https). Anything else: null, no open icon. */
+function meetUrl(v: string | null | undefined): string | null {
+  const s = (v ?? "").trim();
+  if (!s) return null;
+  const url = /^https?:\/\//i.test(s) ? s : /^meet\.google\.com\//i.test(s) ? `https://${s}` : null;
+  if (!url) return null;
+  try { return /^https?:$/.test(new URL(url).protocol) ? url : null; } catch { return null; }
+}
+
 export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: string; me: string; /** Opened from this Datahub row. */ rowId?: string; /** A fixed column of the Workhub page instead of a drawer. */ docked?: boolean; onClose: () => void; onOpenTask: (id: string) => void }) {
   const phone = usePhone();
   const q = useTask(id, rowId);
@@ -388,7 +397,18 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
                 <h3 className="pb-0.5 pt-3 text-sm font-semibold">Thông tin họp</h3>
                 <Row label="Khách"><InlineText label="Khách" value={t.meeting?.guest ?? ""} key={`g${t.version}`} placeholder="Thêm khách" disabled={!ownEdit} maxLength={200} onCommit={(v) => meetingEdit("guest", v)} /></Row>
                 <Row label="Địa điểm"><InlineText label="Địa điểm" value={t.meeting?.place ?? ""} key={`p${t.version}`} placeholder="Thêm địa điểm" disabled={!ownEdit} maxLength={300} onCommit={(v) => meetingEdit("place", v)} /></Row>
-                <Row label="Link họp"><InlineText label="Link họp" value={t.meeting?.link ?? ""} key={`l${t.version}`} placeholder="Thêm link họp" disabled={!ownEdit} maxLength={500} onCommit={(v) => meetingEdit("link", v)} /></Row>
+                <Row label="Link họp">
+                  <span className="flex min-w-0 items-center gap-1">
+                    <span className="min-w-0 flex-1"><InlineText label="Link họp" value={t.meeting?.link ?? ""} key={`l${t.version}`} placeholder="Thêm link họp" disabled={!ownEdit} maxLength={500} onCommit={(v) => meetingEdit("link", v)} /></span>
+                    {meetUrl(t.meeting?.link) && (
+                      <>
+                        <a href={meetUrl(t.meeting?.link)!} target="_blank" rel="noopener noreferrer" aria-label="Mở link họp" title="Mở link họp" data-testid="meeting-link-open" className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ExternalLink size={14} aria-hidden /></a>
+                        <button type="button" aria-label="Chép link họp" title="Chép link họp" data-testid="meeting-link-copy" className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                          onClick={() => { void navigator.clipboard?.writeText(meetUrl(t.meeting?.link)!).then(() => notify.ok("Đã chép link"), () => notify.error("Không chép được link")); }}><Copy size={14} aria-hidden /></button>
+                      </>
+                    )}
+                  </span>
+                </Row>
               </>
             )}
           </div>

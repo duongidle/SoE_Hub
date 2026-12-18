@@ -28,7 +28,7 @@ let seqId = 0;
 /** Strictly rising ISO times, like the `updated` of Google. */
 const stamp = (): string => new Date((stampLast = Math.max(Date.now(), stampLast + 1))).toISOString();
 type Fev = GoogleEvent & { cal?: string };
-const state = { events: [] as GoogleEvent[], writes: [] as string[], files: {} as Record<string, DriveMeta>, revoked: false, requestedScopes: [] as string[], revokedTokens: [] as string[], driveDown: false };
+const state = { events: [] as GoogleEvent[], writes: [] as string[], files: {} as Record<string, DriveMeta>, revoked: false, requestedScopes: [] as string[], revokedTokens: [] as string[], driveDown: false, detailDown: false };
 const fake: GoogleApi = {
   authUrl: ({ state: s, scopes, loginHint }) => {
     state.requestedScopes = scopes;
@@ -69,7 +69,10 @@ const fake: GoogleApi = {
     return state.files[id] ?? null;
   },
   // The Lịch menu (10U) has its own test file (calendar-events.test.ts).
-  getEventDetail: async () => null,
+  getEventDetail: async (_t, _c, id) => {
+    const e = state.events.find((x) => x.id === id);
+    return e && !state.detailDown ? ({ id, meetLink: e.meetLink ?? null, status: "confirmed" } as never) : null;
+  },
   insertEvent: async () => Promise.reject(new Error("not used")),
   modifyEvent: async () => null,
   removeEvent: async () => undefined,
@@ -249,6 +252,42 @@ describe("calendar cache and Workload", () => {
     expect((await db().execute(sql`SELECT 1 FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${org.userA2.id}::uuid`)).rows).toHaveLength(0);
     expect((await db().execute(sql`SELECT 1 FROM ws_google_links /*scope:system*/ WHERE user_id = ${org.userA2.id}::uuid`)).rows).toHaveLength(0);
     expect(state.revokedTokens).toContain("rt-secret-1");
+  });
+});
+
+describe("Link họp từ Google Meet", () => {
+  const taskOf = async (id: string) => (await userA1("workspace.task.get", { id })) as { meeting: { link?: string; guest?: string } | null };
+  it("\"Gắn vào deal\" copies the Meet link; no link or an unreadable event leaves it empty; the sync fills it later", async () => {
+    state.events = [ev("ml1", { summary: "Họp có link", meetLink: "https://meet.google.com/aaa-bbbb-ccc" }), ev("ml2", { summary: "Họp không link" }), ev("ml3", { summary: "Họp đọc lỗi", meetLink: "https://meet.google.com/zzz-yyyy-xxx" })];
+    await userA1("workspace.google.sync");
+    const items = (await userA1("workspace.google.event.list", { from: monday, to: monday })).items as { id: string; title: string }[];
+    const idOf = (t: string) => items.find((x) => x.title === t)!.id;
+    const a = await userA1("workspace.google.event.to_meeting", { event_id: idOf("Họp có link"), row_table_id: dealsTable, row_id: alpha });
+    expect((await taskOf(a.id)).meeting?.link).toBe("https://meet.google.com/aaa-bbbb-ccc");
+    const b = await userA1("workspace.google.event.to_meeting", { event_id: idOf("Họp không link"), row_table_id: dealsTable, row_id: alpha });
+    expect((await taskOf(b.id)).meeting?.link ?? "").toBe("");
+    state.detailDown = true;
+    const c = await userA1("workspace.google.event.to_meeting", { event_id: idOf("Họp đọc lỗi"), row_table_id: dealsTable, row_id: alpha });
+    state.detailDown = false;
+    expect((await taskOf(c.id)).meeting?.link ?? "").toBe("");
+    await userA1("workspace.google.sync");
+    expect((await taskOf(c.id)).meeting?.link).toBe("https://meet.google.com/zzz-yyyy-xxx");
+  });
+  it("sync fills an empty link when the event gets one later; never overwrites a typed link; does not refill after the person deleted it", async () => {
+    state.events = [ev("ml4", { summary: "Họp sau có link" }), ev("ml5", { summary: "Họp gõ tay" }), ev("ml6", { summary: "Họp xoá link" })];
+    await userA1("workspace.google.sync");
+    const items = (await userA1("workspace.google.event.list", { from: monday, to: monday })).items as { id: string; title: string }[];
+    const mk = async (t: string) => (await userA1("workspace.google.event.to_meeting", { event_id: items.find((x) => x.title === t)!.id, row_table_id: dealsTable, row_id: alpha })).id as string;
+    const [t4, t5, t6] = [await mk("Họp sau có link"), await mk("Họp gõ tay"), await mk("Họp xoá link")];
+    await userA1("workspace.task.update", { id: t5, version: (await userA1("workspace.task.get", { id: t5 })).version, meeting: { link: "https://zoom.example/typed" } });
+    for (const e of state.events) { e.meetLink = "https://meet.google.com/" + e.id; e.updated = stamp(); }
+    await userA1("workspace.google.sync");
+    expect((await taskOf(t4)).meeting?.link).toBe("https://meet.google.com/ml4");
+    expect((await taskOf(t5)).meeting?.link).toBe("https://zoom.example/typed");
+    expect((await taskOf(t6)).meeting?.link).toBe("https://meet.google.com/ml6");
+    await userA1("workspace.task.update", { id: t6, version: (await userA1("workspace.task.get", { id: t6 })).version, meeting: { link: "" } });
+    await userA1("workspace.google.sync");
+    expect((await taskOf(t6)).meeting?.link ?? "").toBe("");
   });
 });
 

@@ -188,6 +188,21 @@ test("gõ @ trơn: danh sách hiện ngay, nằm trọn trong khung nhìn; chọ
   await expect(page.getByTestId("task-comments").getByText("ghi nhận")).toBeVisible();
 });
 
+test("link họp: có icon mở và chép khi là địa chỉ web; ô vẫn sửa tay", async () => {
+  const page = mgrS.page;
+  const start = new Date(Date.now() + 86400_000 * 3);
+  const m = await mgr.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Họp có link"), kind: "meeting", assignee_id: ids[email("u1")], plan_start: start.toISOString(), plan_end: new Date(start.getTime() + 3600_000).toISOString(), meeting: { link: "https://meet.google.com/abc-defg-hij" } });
+  await page.goto(`/workhub?viec=${m.id}`);
+  const open = page.getByTestId("meeting-link-open");
+  await expect(open).toHaveAttribute("href", "https://meet.google.com/abc-defg-hij");
+  await expect(open).toHaveAttribute("rel", /noopener/);
+  await expect(page.getByTestId("meeting-link-copy")).toBeVisible();
+  const n = await mgr.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Họp không link"), kind: "meeting", assignee_id: ids[email("u1")], plan_start: start.toISOString(), plan_end: new Date(start.getTime() + 3600_000).toISOString() });
+  await page.goto(`/workhub?viec=${n.id}`);
+  await expect(page.getByLabel("Link họp", { exact: true })).toBeVisible();
+  await expect(page.getByTestId("meeting-link-open")).toHaveCount(0);
+});
+
 test("bình luận của người khác hiện ở màn đang mở, không cần tải lại", async () => {
   // Việc giao cho Linh (người nhận mở được). Linh chỉ có vai trò người tham gia trên dòng thì task.get trả 404 (câu hỏi cho Opus ở 10G).
   const mine = await mgr.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Chốt hợp đồng"), assignee_id: ids[email("u1")], row_table_id: dealsTable, row_id: dealId, due_date: "2099-01-01", priority: "high" });

@@ -354,7 +354,7 @@ describe("creating a task from an event", () => {
   it("copies name and hours, is a meeting with guests, idempotent, and calendar.event.get tells the task", async () => {
     reset();
     put(base("solo", { summary: "Soạn kịch bản" }));
-    put(base("withg", { summary: "Họp khách", attendees: [guestOf(ME, "accepted", true), guestOf("x@example.com")] }));
+    put(base("withg", { summary: "Họp khách", meetLink: "https://meet.google.com/abc-defg-hij", attendees: [guestOf(ME, "accepted", true), guestOf("x@example.com")] }));
     const none = (await a1("calendar.event.get", { calendar_id: CAL, event_id: "solo" })) as { task_id: string | null };
     expect(none.task_id).toBeNull();
     const a = out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "solo" }));
@@ -363,7 +363,7 @@ describe("creating a task from an event", () => {
     const again = out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "solo", name: "Khác" }));
     expect(again.id).toBe(a.id);
     expect(((await a1("calendar.event.get", { calendar_id: CAL, event_id: "solo" })) as { task_id: string }).task_id).toBe(a.id);
-    expect(out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "withg", name: "Họp (việc)", priority: "high" }))).toMatchObject({ name: "Họp (việc)", kind: "meeting" });
+    expect(out(await a1("calendar.event.to_task", { calendar_id: CAL, event_id: "withg", name: "Họp (việc)", priority: "high" }))).toMatchObject({ name: "Họp (việc)", kind: "meeting", meeting: { link: "https://meet.google.com/abc-defg-hij" } });
   });
   it("an all-day event becomes 00:00 to 24:00; a Guest is refused", async () => {
     reset();

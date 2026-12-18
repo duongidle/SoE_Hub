@@ -299,6 +299,43 @@ export function createGcalSubscriber(cfg: Config): Subscriber {
   };
 }
 
+/**
+ * The Meet link Google made for an event goes into the "Link họp" of the open Họp tasks of this person that came from it (made from the event, or written to the calendar), only while that field is EMPTY:
+ * a hand-typed link is never touched, and a link the person deleted after it was filled is not put back (the history of the field tells). One query; goes through `updateTask` as that person, so
+ * a person without the right to edit is skipped. Independent of whether the hours changed. The link lives on the task only.
+ */
+export async function fillMeetLinks(db: Executor, userId: string, listed: Map<string, GoogleEvent[]>): Promise<void> {
+  const byEvent = new Map<string, string>();
+  for (const list of listed.values()) for (const e of list) if (e.meetLink) byEvent.set(e.id, e.meetLink);
+  if (byEvent.size === 0) return;
+  const ids = [...byEvent.keys()];
+  const arr = `{${ids.map((x) => `"${x.replace(/["\\]/g, "")}"`).join(",")}}`;
+  const r = await db.execute(sql`SELECT t.id, t.version, t.meeting, x.event_id FROM ws_tasks t /*scope:system*/
+    JOIN (SELECT event_id, event_id AS ref FROM ws_calendar_events WHERE user_id = ${userId}::uuid AND event_id = ANY(${arr}::text[])
+          UNION SELECT event_id, id::text FROM ws_calendar_events WHERE user_id = ${userId}::uuid AND event_id = ANY(${arr}::text[])
+          UNION SELECT unnest(${arr}::text[]), unnest(${arr}::text[])) x ON t.source_ref = x.ref
+    WHERE t.source_module = 'google_calendar' AND t.created_by = ${userId}::uuid AND t.kind = 'meeting' AND t.deleted_at IS NULL AND t.status IN ('todo', 'doing', 'review')
+      AND COALESCE(t.meeting->>'link', '') = ''
+      AND NOT EXISTS (SELECT 1 FROM ws_task_history h WHERE h.task_id = t.id AND h.field = 'meeting' AND COALESCE(h.old_value->>'link', '') <> '' AND COALESCE(h.new_value->>'link', '') = '')
+    UNION
+    SELECT t.id, t.version, t.meeting, g.event_id FROM ws_task_gcal g JOIN ws_tasks t ON t.id = g.task_id /*scope:system*/
+    WHERE g.user_id = ${userId}::uuid AND g.event_id = ANY(${arr}::text[]) AND t.kind = 'meeting' AND t.deleted_at IS NULL AND t.status IN ('todo', 'doing', 'review')
+      AND COALESCE(t.meeting->>'link', '') = ''
+      AND NOT EXISTS (SELECT 1 FROM ws_task_history h WHERE h.task_id = t.id AND h.field = 'meeting' AND COALESCE(h.old_value->>'link', '') <> '' AND COALESCE(h.new_value->>'link', '') = '')`);
+  for (const row of r.rows as { id: string; version: number; meeting: Record<string, unknown> | null; event_id: string }[]) {
+    const link = byEvent.get(row.event_id);
+    if (!link) continue;
+    try {
+      await db.transaction(async (tx) => {
+        const gctx = actAs(tx as unknown as Executor, userId);
+        await updateTask(gctx, UpdateInput.parse({ id: row.id, version: row.version, meeting: { ...(row.meeting ?? {}), link } }));
+      });
+    } catch {
+      // no right to edit, version moved or the task closed meanwhile: skipped, the next sync looks again
+    }
+  }
+}
+
 // ---- Google to Workhub ------------------------------------------------------------------------------------------------------------------------
 
 /** The hours of a Google edit go to the task as that person (the usual rights). Throws when the person cannot change them. */

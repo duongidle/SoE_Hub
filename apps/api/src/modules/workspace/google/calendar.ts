@@ -5,7 +5,7 @@ import type { Config } from "../../../config";
 import { googleApi, googleConfigured, type GoogleEvent } from "./client";
 import { accessTokenFor, getLink } from "./link";
 import { emitCalendarChanged } from "../events";
-import { reconcileUser } from "./task-calendar";
+import { fillMeetLinks, reconcileUser } from "./task-calendar";
 
 /**
  * Google Calendar cache (design module10 8.2): only hours, title, busy flag and my own answer (`self_response`) are kept in `ws_calendar_events` (no description, no attendees). The window
@@ -123,6 +123,7 @@ async function syncUserCalendars(db: Executor, cfg: Config, userId: string, now:
   }
   await db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND NOT (calendar_id = ANY(${`{${read.map((c) => `"${c.replace(/["\\]/g, "")}"`).join(",")}}`}::text[]))`);
   await reconcileUser(db, cfg, userId, listed, token, now);
+  await fillMeetLinks(db, userId, listed);
   await db.execute(sql`UPDATE ws_google_links SET last_sync_at = now(), last_error = NULL /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   return { events: total, calendars: read.length };
 }
