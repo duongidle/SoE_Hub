@@ -33,7 +33,7 @@ export function EventCard({ calendarId, eventId, calendars, onEdit, onClose }: {
   const recurring = !!e && (e.recurrence.length > 0 || !!e.recurring_event_id);
   const del = (scope: "this" | "following" | "all", updates: SendUpdates) => remove.mutate({ calendarId, eventId, scope, sendUpdates: updates }, { onSuccess: () => { notify.ok("Đã xoá sự kiện"); onClose(); }, onError: failed });
   return (
-    <Modal title={e?.summary || "Sự kiện"} open onClose={onClose} maxWidth="max-w-md"
+    <Modal title={e?.summary || "Sự kiện"} open onClose={onClose} maxWidth="max-w-md" fixedHeader
       headerActions={e?.can_edit && !e.soe_task_id ? (
         <>
           <Button variant="ghost" aria-label="Sửa" className="!px-2" onClick={() => onEdit(e, draftFromEvent(e))} data-testid="event-edit"><Pencil size={16} aria-hidden /></Button>

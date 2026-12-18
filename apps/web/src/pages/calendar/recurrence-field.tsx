@@ -26,7 +26,7 @@ export function RecurrenceField({ date, allDay, rule, exotic, onChange }: { date
         {options.map((o) => <option key={o.value} value={o.value}>{o.value === "custom" && rule && current === "custom" ? describeRule(rule) : o.value === "custom" && exotic && !rule ? "Lặp lại tuỳ chỉnh (giữ nguyên)" : o.label}</option>)}
       </Select>
       {rule && current === "custom" && (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span data-testid="recurrence-text">{describeRule(rule)}</span><button type="button" className="text-primary hover:underline" onClick={() => setCustom(true)}>Sửa</button></div>
+        <button type="button" className="self-start text-xs text-primary hover:underline" onClick={() => setCustom(true)} data-testid="recurrence-edit">Sửa quy tắc lặp</button>
       )}
       {custom && <CustomRule date={date} initial={rule ?? { ...defaultRule(date), freq: "WEEKLY" }} onClose={() => setCustom(false)} onSave={(r) => { setCustom(false); onChange(r); }} />}
     </div>
