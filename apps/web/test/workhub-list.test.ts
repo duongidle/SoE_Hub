@@ -40,9 +40,12 @@ describe("Lịch: time and dates (Vietnam)", () => {
     expect([by.c!.col, by.c!.cols]).toEqual([0, 1]);
     expect(dayBlocks([a], "2026-12-10")).toEqual([]);
   });
-  it("keeps the tray to open tasks with neither a plan nor a deadline", () => {
-    const rows = [t({ id: "1" }), t({ id: "2", due_date: "2026-12-10" }), t({ id: "3", plan_start: "2026-12-09T02:00:00Z" }), t({ id: "4", status: "done" })];
-    expect(trayOf(rows).map((x) => x.id)).toEqual(["1"]);
+  it("the tray: open tasks to do with no Lịch làm, deadline or not; late first, then the nearest deadline, then none; same deadline by priority; review and closed ones out", () => {
+    const rows = [
+      t({ id: "none" }), t({ id: "far", due_date: "2026-12-30" }), t({ id: "late", due_date: "2026-12-01" }), t({ id: "near-low", due_date: "2026-12-10", priority: "low" }), t({ id: "near-high", due_date: "2026-12-10", priority: "high" }),
+      t({ id: "planned", plan_start: "2026-12-09T02:00:00Z" }), t({ id: "done", status: "done" }), t({ id: "review", status: "review", due_date: "2026-12-05" }), t({ id: "none-high", priority: "high" }),
+    ];
+    expect(trayOf(rows).map((x) => x.id)).toEqual(["late", "near-high", "near-low", "far", "none-high", "none"]);
   });
   it("round-trips drop ids", () => {
     expect(parseDropId(slotId("2026-12-09", 570))).toEqual({ day: "2026-12-09", minute: 570 });

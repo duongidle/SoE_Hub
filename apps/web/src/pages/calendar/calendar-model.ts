@@ -85,8 +85,17 @@ export function onDay(tasks: Task[], day: string): Task[] {
   return tasks.filter((t) => (t.plan_start ? vnDateOf(t.plan_start) === day : t.due_date === day));
 }
 
-/** The tray: open tasks with neither a plan nor a deadline. */
-export const trayOf = (tasks: Task[]): Task[] => tasks.filter((t) => isOpenStatus(t.status) && !t.plan_start && !t.due_date);
+const RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
+/**
+ * The tray (Dương 18/12): every open task I have to do (not "Chờ duyệt": nothing left to do) with no Lịch làm, deadline or not. Late ones first, then the nearest deadline, then those with no deadline;
+ * within the same deadline the higher priority first (the order the server sent keeps the rest).
+ */
+export const trayOf = (tasks: Task[]): Task[] =>
+  tasks
+    .filter((t) => (t.status === "todo" || t.status === "doing") && !t.plan_start)
+    .map((t, i) => ({ t, i }))
+    .sort((a, b) => (a.t.due_date ?? "9999-99-99").localeCompare(b.t.due_date ?? "9999-99-99") || (RANK[a.t.priority ?? ""] ?? 3) - (RANK[b.t.priority ?? ""] ?? 3) || a.i - b.i)
+    .map((x) => x.t);
 
 /** A drop id: "slot|2026-12-09|540" (a time slot) or "day|2026-12-09" (a whole day). */
 export const slotId = (day: string, minute: number): string => `slot|${day}|${minute}`;

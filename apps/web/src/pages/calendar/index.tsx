@@ -1,7 +1,7 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus, RefreshCw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Button, ErrorText, PageTitle } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { useGoogle } from "@/lib/google";
@@ -76,6 +76,9 @@ export function CalendarPage() {
   const overlay = useOverlay(range.from, range.to, subs, [mine]);
   const [tasksOn, setTasksOn] = useState(true);
   const taskQ = useTaskPages("cal-page", "/workspace/tasks", { assignee_id: uid, status: "open" }, tasksOn && !!uid);
+  // The tray needs every open task, not the first page: the rest is read as soon as the first arrives (the count is then the real total).
+  const { hasNextPage, isFetchingNextPage, fetchNextPage } = taskQ;
+  useEffect(() => { if (tasksOn && hasNextPage && !isFetchingNextPage) void fetchNextPage(); }, [tasksOn, hasNextPage, isFetchingNextPage, fetchNextPage]);
   const tasks = useMemo(() => (tasksOn ? taskQ.rows.filter((t) => !t.parent_id && isOpenStatus(t.status) && (t.plan_start || t.due_date)) : []), [taskQ.rows, tasksOn]);
   const tray = useMemo(() => (tasksOn ? trayOf(taskQ.rows.filter((t) => !t.parent_id)) : []), [taskQ.rows, tasksOn]);
   const people = useMemo(() => overlay.shown.map(personEntry), [overlay.shown]);
@@ -117,7 +120,7 @@ export function CalendarPage() {
     const to = e.over ? parseDropId(String(e.over.id)) : null;
     if (!task || !to) return;
     if (lunch && to.minute !== null && inLunch(to.minute, lunch)) { notify.error(`Nghỉ trưa ${lunch.start} - ${lunch.end}: không đặt việc vào giờ này.`); return; }
-    void taskMoves.dropCalendar(task, to.day, to.minute);
+    void taskMoves.dropCalendar(task, to.day, to.minute, !!(e.active.data.current as { tray?: boolean } | undefined)?.tray);
   };
 
   /** The block of the new item while its box is open (the time typed in the box moves it). */

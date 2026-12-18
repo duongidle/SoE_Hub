@@ -41,8 +41,8 @@ export function useTaskMoves(me: string) {
     if (r && d.then) await act(() => put(taskPath(t.id, "/status"), { status: d.then, version: r.version }));
   }, [act, me, tick]);
 
-  const dropCalendar = useCallback(async (t: Task, day: string, minute: number | null) => {
-    const d = decideCalendarDrop(t, day, minute, me);
+  const dropCalendar = useCallback(async (t: Task, day: string, minute: number | null, keepDue = false) => {
+    const d = decideCalendarDrop(t, day, minute, me, keepDue);
     if (d.kind === "none") return;
     if (d.kind === "deny") { notify.error(d.reason); return; }
     if (d.kind === "request_due") { setAsk({ task: t, date: d.date }); return; }

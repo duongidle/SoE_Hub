@@ -661,6 +661,43 @@ test("khay Việc chưa xếp lịch: ở cột trái, kéo vào một giờ đ�
   await expect(page.getByTestId("cal-tray")).toBeVisible();
 });
 
+test("khay có cả việc có hạn: quá hạn trước, hạn gần, không hạn cuối; hạn hiện bên phải (quá hạn đỏ); kéo vào giờ chỉ đặt Lịch làm, Hạn giữ nguyên", async () => {
+  const page = leadS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const me = await new ApiClient(API).login(email("lead"), PASSWORD());
+  const day = (n: number) => new Date(new Date(`${today}T12:00:00+07:00`).getTime() + n * 86400_000).toISOString().slice(0, 10);
+  const N = (x: string) => `Khay ${x} ${RUN}`;
+  const mk = (x: string, extra: Record<string, unknown>) => me.call<{ id: string }>("POST", "/workspace/tasks", { name: N(x), assignee_id: leadId, ...extra });
+  await mk("không hạn", {});
+  await mk("xa", { due_date: day(9) });
+  const late = await mk("quá hạn", { due_date: day(-2) });
+  await mk("gần", { due_date: day(1) });
+  expect((await me.call<{ due_date: string | null }>("GET", `/workspace/tasks/${late.id}`)).due_date).toBe(day(-2));
+  await fakeCalendar(page, { items: [] });
+  await page.goto("/lich");
+  await page.getByRole("radio", { name: "Tuần", exact: true }).click();
+  const tray = page.getByTestId("cal-tray");
+  const rows = tray.getByTestId("cal-tray-task").filter({ hasText: RUN });
+  await expect(rows.first()).toBeVisible();
+  const names = (await rows.allInnerTexts()).map((x) => x.split("\n")[0]!.replace(` ${RUN}`, "").trim());
+  const want = ["Khay quá hạn", "Khay gần", "Khay xa", "Khay không hạn"];
+  expect(names.filter((x) => want.includes(x))).toEqual(want);
+  const lateRow = rows.filter({ hasText: "quá hạn" });
+  await expect(lateRow.locator(".text-bad")).toHaveCount(1); // the late deadline is red, on the right of the row
+  await expect(rows.filter({ hasText: "không hạn" }).locator(".tabular-nums")).toHaveCount(0);
+  await leadS.shot("h-khay-han");
+  // a drop on a time slot only sets Lịch làm; the deadline (past the day of the drop or not) stays
+  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56; });
+  const col = (await page.getByTestId(`cal-day-${today}`).boundingBox())!;
+  await dragToPoint(page, lateRow, col.x + col.width / 2, col.y + 10 * 56);
+  await expect(async () => {
+    const t = await me.call<{ plan_start: string | null; due_date: string | null }>("GET", `/workspace/tasks/${late.id}`);
+    expect(t.plan_start).not.toBeNull();
+    expect(t.due_date).toBe(day(-2));
+  }).toPass({ timeout: 8000 });
+  await expect(rows.filter({ hasText: "quá hạn" })).toHaveCount(0);
+});
+
 test("khay Việc chưa xếp lịch trong khung đáy cột trái: 12 việc + 8 lịch không làm cột cuộn, kéo việc thứ 10 vào lưới được, gập còn một hàng", async () => {
   const page = leadS.page;
   const me = await new ApiClient(API).login(email("lead"), PASSWORD());

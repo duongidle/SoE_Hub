@@ -875,3 +875,9 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 - `TaskScreen` (`screens.tsx`): chỉ chế độ Danh sách tự chọn việc đầu (`Order` `autoPick` chỉ khi `mode === "list"`; về lại Danh sách thì chọn lại). Kanban chỉ mở ngăn khi bấm thẻ.
 - Chuyển Danh sách sang Kanban: việc do tự chọn (`autoId`) thì đóng ngăn (`onClose`); việc người dùng tự bấm mở thì giữ. Link `?viec=` vẫn mở.
 - Kanban không có ngăn thì `index.tsx` bỏ cột "Chi tiết việc" trống (`boardMode` do `onBoard` báo lên), Kanban dùng hết bề ngang. Trang list của một List không đổi.
+
+## 10U-N: khay "Việc chưa xếp lịch" gồm cả việc có Hạn (Dương 18/12)
+
+- Khay (`trayOf` ở `calendar-model.ts`): mọi việc mở của tôi (Cần làm, Đang làm; Chờ duyệt không vào) chưa có Lịch làm, có hạn hay không. Thứ tự: hạn sớm nhất trước (quá hạn nằm đầu), việc không hạn cuối; cùng hạn thì ưu tiên cao trước. Họp đã có giờ không vào.
+- Hàng khay có `DueChip` bên phải (quá hạn đỏ), tên cắt "…". Dữ liệu: trang Lịch đọc hết các trang việc (số đếm là tổng thật).
+- Kéo từ khay chỉ đặt Lịch làm, KHÔNG đổi Hạn (`decideCalendarDrop(..., keepDue)`); kéo việc đã nằm trong lưới giữ luật cũ. Draggable của khay có id `tray|<id>` vì cùng việc còn có vạch "Hạn: …" ở hàng Cả ngày (trùng id dnd-kit làm mất dữ liệu kéo).

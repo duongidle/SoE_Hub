@@ -3,24 +3,27 @@ import { useDraggable } from "@dnd-kit/core";
 import { ChevronDown, ChevronUp } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { Task } from "../workhub/types";
+import { vnToday } from "../workhub/model";
+import { DueChip } from "../workhub/task-row";
 
 const DOT: Record<string, string> = { high: "bg-bad-dot", medium: "bg-warn-dot", low: "bg-info-dot" };
 const KEY = "soe.calendar.fold.tray";
 
 function TrayRow({ task, onOpen }: { task: Task; onOpen: (id: string) => void }) {
-  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { task } });
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: `tray|${task.id}`, data: { task, tray: true } });
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-tray-task" data-task-id={task.id} title={task.name}
       onClick={() => onOpen(task.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(task.id); }}
       className={cn("flex min-h-8 shrink-0 cursor-grab touch-manipulation items-center gap-2 rounded-md px-1 text-sm hover:bg-border/60 active:cursor-grabbing", isDragging && "opacity-30")}>
       <span aria-hidden className={cn("size-2 shrink-0 rounded-full", DOT[task.priority ?? ""] ?? "bg-muted-foreground")} />
-      <span className="min-w-0 truncate">{task.name}</span>
+      <span className="min-w-0 flex-1 truncate">{task.name}</span>
+      <DueChip task={task} today={vnToday()} className="shrink-0" />
     </div>
   );
 }
 
 /**
- * My open tasks with neither a Lịch làm nor a deadline, pinned at the bottom of the left column in a frame of its own: drag one into a time slot (Lịch làm) or a day of the month.
+ * My open tasks (todo, doing) with no Lịch làm, deadline or not (late first, then the nearest deadline, then none), pinned at the bottom of the left column in a frame of its own: drag one into a time slot (Lịch làm) or a day of the month: it only sets Lịch làm, never the deadline.
  * The whole header row folds it; the list shows at most 4 rows (then scrolls inside the frame). Not shown when there is none.
  */
 export function TaskTray({ tasks, onOpen }: { tasks: Task[]; onOpen: (id: string) => void }) {

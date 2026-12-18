@@ -83,7 +83,8 @@ export const snap = (m: number, step = 30): number => Math.round(m / step) * ste
  *  - a day after the deadline: the giver moves the deadline, the receiver asks (never a silent change), anybody else is refused.
  *  - otherwise only Lịch làm changes.
  */
-export function decideCalendarDrop(t: Dragged, day: string, minute: number | null, me: string): CalendarDrop {
+export function decideCalendarDrop(t: Dragged, day: string, minute: number | null, me: string, keepDue = false): CalendarDrop {
+  // `keepDue`: dragged from the tray of the calendar: it only sets Lịch làm, the deadline stays (Dương 18/12)
   if (!isOpenStatus(t.status)) return { kind: "deny", reason: "Việc đã đóng, không đổi lịch." };
   const dur = durationOf(t);
   if (t.kind === "meeting" && minute === null) return { kind: "deny", reason: "Họp cần giờ cụ thể: thả vào khung giờ." };
@@ -91,7 +92,7 @@ export function decideCalendarDrop(t: Dragged, day: string, minute: number | nul
   const plan_start = vnInstant(day, start);
   const plan_end = vnInstant(day, start + dur);
   if (t.plan_start && vnDateOf(t.plan_start) === day && minute !== null && minuteOf(t.plan_start) === minute) return { kind: "none" };
-  if (t.kind !== "meeting" && t.due_date && day > t.due_date) {
+  if (!keepDue && t.kind !== "meeting" && t.due_date && day > t.due_date) {
     if (t.assigner_id === me) return { kind: "set_due", due_date: day, plan_start: minute === null ? null : plan_start, plan_end: minute === null ? null : plan_end };
     if (t.assignee_id === me) return { kind: "request_due", date: day };
     return { kind: "deny", reason: "Chỉ người giao đổi được thời hạn, người nhận xin dời hạn." };
