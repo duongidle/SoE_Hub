@@ -149,6 +149,8 @@ test("Kanban ở Việc của tôi: không nút Cột, cột cuộn trong khung,
       const c = document.querySelector('[data-testid="board-col-list"]')!;
       return { sh: f.scrollHeight, ch: f.clientHeight, bottom: r.bottom, vh: window.innerHeight, doc: document.documentElement.scrollHeight - window.innerHeight, colScroll: c.scrollHeight > c.clientHeight };
     });
+    const edge = await page.evaluate(() => { const q = document.querySelector('[data-testid="quick-add"]')?.getBoundingClientRect(); const b = document.querySelector('[data-testid="board"]')!.getBoundingClientRect(); return q ? { dl: Math.abs(q.left - b.left), dr: Math.abs(q.right - b.right) } : null; });
+    if (edge) { expect(edge.dl).toBeLessThanOrEqual(2); expect(edge.dr).toBeLessThanOrEqual(2); }
     expect(m.sh).toBeLessThanOrEqual(m.ch + 1);
     expect(m.bottom).toBeLessThanOrEqual(m.vh);
     expect(m.doc).toBeLessThanOrEqual(1);

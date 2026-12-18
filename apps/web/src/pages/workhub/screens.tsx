@@ -205,7 +205,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
           {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
         </div>
       )}
-      <div className={cn("contain-scroll-y min-h-0 flex-1 overflow-y-auto px-3", mode === "board" ? "flex flex-col pb-3" : "pb-6")} data-testid="task-scroll">
+      <div className={cn("contain-scroll-y min-h-0 flex-1 overflow-y-auto", mode === "board" ? "flex flex-col px-4 pb-3 sm:px-6" : "px-3 pb-6")} data-testid="task-scroll">
         {q.isLoading ? (
           <TaskRowsSkeleton />
         ) : q.isError ? (
