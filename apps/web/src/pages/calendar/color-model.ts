@@ -8,17 +8,19 @@ export const PALETTE: PaletteColor[] = [
   // The rest of the 24 colours a calendar can have in Google today.
   { name: "Beetroot", hex: "#AD1457" }, { name: "Raspberry", hex: "#D81B60" }, { name: "Pumpkin", hex: "#EF6C00" }, { name: "Mango", hex: "#F09300" }, { name: "Citron", hex: "#E4C441" },
   { name: "Avocado", hex: "#C0CA33" }, { name: "Pistachio", hex: "#7CB342" }, { name: "Eucalyptus", hex: "#009688" }, { name: "Cobalt", hex: "#4285F4" }, { name: "Wisteria", hex: "#B39DDB" },
-  { name: "Amethyst", hex: "#9E69AF" }, { name: "Cocoa", hex: "#795548" }, { name: "Graphite", hex: "#616161" }, { name: "Birch", hex: "#A79B8E" },
+  { name: "Amethyst", hex: "#9E69AF" }, { name: "Cocoa", hex: "#795548" }, { name: "Navy", hex: "#283593" }, { name: "Teal", hex: "#00695C" },
 ];
 /** The 24 colours of the old calendar colour API of Google ("1".."24" -> hex), each mapped to the colour Google shows for it today. All 24 map to 24 different colours. */
 export const OLD_CALENDAR_COLORS: Record<string, string> = {
   "#ac725e": "#795548", "#d06b64": "#E67C73", "#f83a22": "#D50000", "#fa573c": "#F4511E", "#ff7537": "#EF6C00", "#ffad46": "#F09300",
   "#42d692": "#33B679", "#16a765": "#0B8043", "#7bd148": "#7CB342", "#b3dc6c": "#C0CA33", "#fbe983": "#E4C441", "#fad165": "#F6BF26",
   "#92e1c0": "#009688", "#9fe1e7": "#039BE5", "#9fc6e7": "#4285F4", "#4986e7": "#3F51B5", "#9a9cff": "#7986CB", "#b99aff": "#B39DDB",
-  "#c2c2c2": "#616161", "#cabdbf": "#A79B8E", "#cca6ac": "#AD1457", "#f691b2": "#D81B60", "#cd74e6": "#9E69AF", "#a47ae2": "#8E24AA",
+  "#c2c2c2": "#283593", "#cabdbf": "#00695C", "#cca6ac": "#AD1457", "#f691b2": "#D81B60", "#cd74e6": "#9E69AF", "#a47ae2": "#8E24AA",
 };
 const BLUEBERRY = "#3F51B5";
-const PALE_NAMES = new Set(["Lavender", "Wisteria", "Graphite", "Birch", "Cocoa"]);
+const PALE_NAMES = new Set(["Lavender", "Wisteria", "Cocoa"]);
+/** Greys Google may send as they are (Graphite, Birch): never shown grey, they become two deep colours (Dương 18/12). */
+const GREY_TO_DEEP: Record<string, string> = { "#616161": "#283593", "#a79b8e": "#00695C" };
 /** The indigo of the app: the colour of everything of mine while Google does not say which one my own calendar has. */
 export const APP_INDIGO = "#4F46E5";
 
@@ -53,7 +55,7 @@ export function modernColor(raw: string | null | undefined): string {
   if (!rgb) return BLUEBERRY;
   const hex = `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
   if (hex === APP_INDIGO || PALETTE.some((p) => p.hex === hex)) return hex;
-  const old = OLD_CALENDAR_COLORS[hex.toLowerCase()];
+  const old = OLD_CALENDAR_COLORS[hex.toLowerCase()] ?? GREY_TO_DEEP[hex.toLowerCase()];
   if (old) return old;
   const c = hsl(rgb);
   if (c.s < 0.15) return BLUEBERRY;
@@ -124,7 +126,7 @@ export const blockStyle = (c: string, r: Answer): { backgroundColor: string; col
 export const maybeMark = (r: Answer): string => (r === "tentative" ? "? " : "");
 
 /** The first colour of the palette that nobody uses yet (the vivid colours first); when all 24 are used, the first of the palette again. */
-const PICK_ORDER = ["Grape", "Tangerine", "Basil", "Flamingo", "Peacock", "Tomato", "Sage", "Lavender", "Banana", "Blueberry", "Raspberry", "Pumpkin", "Eucalyptus", "Cobalt", "Beetroot", "Mango", "Pistachio", "Amethyst", "Citron", "Avocado", "Cocoa", "Wisteria", "Birch", "Graphite"];
+const PICK_ORDER = ["Grape", "Tangerine", "Basil", "Flamingo", "Peacock", "Tomato", "Sage", "Lavender", "Banana", "Blueberry", "Raspberry", "Pumpkin", "Eucalyptus", "Cobalt", "Beetroot", "Mango", "Pistachio", "Amethyst", "Citron", "Avocado", "Cocoa", "Wisteria", "Navy", "Teal"];
 export function freeColor(taken: Iterable<string>): string {
   const used = new Set([...taken].map((c) => c.toUpperCase()));
   const hex = PICK_ORDER.map((n) => PALETTE.find((p) => p.name === n)!.hex);

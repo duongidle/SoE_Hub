@@ -52,7 +52,7 @@ export function BlockText({ title, time, height, mark }: { title: string; time: 
   if (n <= 1) return <span className="block truncate"><span className="font-semibold">{mark}{title}</span>, {time}</span>;
   return (
     <>
-      <span className="block overflow-hidden break-words font-semibold" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: n - 1 }}>{mark}{title}</span>
+      <span className="block overflow-hidden break-normal font-semibold" style={{ display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: n - 1 }}>{mark}{title}</span>
       <span className="block truncate">{time}</span>
     </>
   );

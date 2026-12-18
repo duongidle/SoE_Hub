@@ -95,4 +95,12 @@ describe("calendar colours", () => {
       for (const theme of [0, 1] as const) expect(contrast(inkHex(hex, theme), themeCard(theme)), `${hex} theme ${theme}`).toBeGreaterThanOrEqual(4.5);
     }
   });
+  it("greys of Google (old #c2c2c2, #cabdbf and the modern Graphite, Birch) become two deep colours, never grey", () => {
+    expect(modernColor("#c2c2c2")).toBe("#283593");
+    expect(modernColor("#616161")).toBe("#283593");
+    expect(modernColor("#cabdbf")).toBe("#00695C");
+    expect(modernColor("#a79b8e")).toBe("#00695C");
+    expect(lower).not.toContain("#616161");
+    expect(lower).not.toContain("#a79b8e");
+  });
 });
