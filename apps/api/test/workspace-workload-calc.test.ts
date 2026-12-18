@@ -28,6 +28,16 @@ describe("dayCapacity", () => {
     expect(dayCapacity({ ...base, date: MON, now: at(MON, "19:00"), meetings: [] }).elapsed_min).toBe(480);
     expect(dayCapacity({ ...base, date: MON, now: early, meetings: [] }).elapsed_min).toBe(0);
   });
+  it("the column adds up: the hours gone + the meetings + what is left to plan = the capacity of the day, at any hour of today", () => {
+    for (const s of D.shifts.default) {
+      for (const hhmm of ["08:00", "09:10", "11:59", "12:30", "13:45", "17:20", "18:30"]) {
+        const meetings = [{ start: at(MON, "14:00"), end: at(MON, "15:00") }, { start: at(MON, "07:00"), end: at(MON, "07:45") }]; // the second is before the shift
+        const cap = dayCapacity({ ...base, shift: s, date: MON, now: at(MON, hhmm), meetings });
+        if (cap.window_min > 0) expect(cap.elapsed_min + cap.meeting_min + cap.capacity_min).toBe(480);
+        else expect(cap.elapsed_min).toBe(480);
+      }
+    }
+  });
   it("today only counts the hours still to come (lunch is not counted, after the shift nothing is left)", () => {
     expect(dayCapacity({ ...base, date: MON, now: at(MON, "10:30"), meetings: [] }).capacity_min).toBe(480 - 120);
     expect(dayCapacity({ ...base, date: MON, now: at(MON, "12:30"), meetings: [] }).capacity_min).toBe(270); // 13:30-18:00
