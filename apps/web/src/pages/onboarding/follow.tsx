@@ -145,8 +145,8 @@ export function OverviewBody() {
               <section aria-label={`Danh sách nhân sự Onboarding (${rows.length})`} data-testid="onb-follow-list">
                 <div className="overflow-x-auto rounded-card bg-card shadow-surface">
                   <table className="w-full border-collapse text-left">
-                    <thead><tr className="text-[13px] text-muted-foreground [&>th]:px-3 [&>th]:py-3 [&>th]:font-normal"><th>Người mới</th><th>Giai đoạn</th><th className="min-w-44">Tiến độ</th><th>Trạng thái</th><th>Leader</th><th aria-label="Thao tác" /></tr></thead>
-                    <tbody className="[&>tr]:border-t [&>tr]:border-border-soft [&>tr>td]:px-3 [&>tr>td]:py-2.5">
+                    <thead><tr className="text-[13px] text-muted-foreground [&>th]:whitespace-nowrap [&>th]:px-3 [&>th]:py-3 [&>th]:font-normal"><th>Người mới</th><th>Giai đoạn</th><th>Tiến độ</th><th>Trạng thái</th><th>Leader</th><th aria-label="Thao tác" /></tr></thead>
+                    <tbody className="[&>tr]:border-t [&>tr]:border-border-soft [&>tr>td]:px-3 [&>tr>td]:py-2.5 [&>tr>td:last-child]:pr-3">
                       {rows.map((r) => {
                         const done = r.status === "completed";
                         const late = r.status === "active" && r.overdue > 0;
@@ -163,8 +163,8 @@ export function OverviewBody() {
                             </td>
                             <td className="num whitespace-nowrap text-sm">Tuần {r.current_week}/{r.total_weeks}</td>
                             <td data-testid="onb-miniroad">
-                              <div className="flex items-center gap-3">
-                                <ProgressBar ratio={r.progress_pct / 100} tone={done ? "ok" : "primary"} className="!h-1.5 w-28" />
+                              <div className="flex items-center gap-2">
+                                <ProgressBar ratio={r.progress_pct / 100} tone={done ? "ok" : "primary"} className="!h-1.5 w-16" />
                                 <span className="num text-xs text-muted-foreground" data-testid="onb-row-progress" title={`${r.items_done}/${r.items_total} việc`}>{r.progress_pct}%</span>
                               </div>
                             </td>
