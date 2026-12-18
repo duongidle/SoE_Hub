@@ -11,8 +11,9 @@ import { ApiClient, createAdmin, seedPeople } from "./seed";
 test.describe.configure({ mode: "serial" });
 
 let p: ProjectName;
+let rep = 0; // --repeat-each: every repetition makes its own accounts
 const PASSWORD = () => `Kiem-thu-7s1-${p}-5521`;
-const email = (who: string) => `${p}.s7s1${who}@base.vn`;
+const email = (who: string) => `${p}.s7s1r${rep}${who}@base.vn`;
 const ROOT = path.join(process.cwd(), "../..");
 let mgr: Session;
 let usr: Session;
@@ -26,6 +27,7 @@ const shot = async (page: Page, name: string, full = false) => {
 
 test.beforeAll(async ({ browser }, info) => {
   p = info.project.name as ProjectName;
+  rep = info.repeatEachIndex;
   test.skip(p === "phone", "7S-1 chỉ chạy ở desktop");
   const admin = await createAdmin(API, email("admin"), `Admin 7S ${p}`, PASSWORD(), ROOT);
   await seedPeople(API, admin, [
@@ -33,7 +35,7 @@ test.beforeAll(async ({ browser }, info) => {
     { email: email("u1"), name: `Thành viên 7S ${p}`, roles: ["user"], manager: email("mgr") },
   ], PASSWORD());
   mgrApi = await new ApiClient(API).login(email("mgr"), PASSWORD());
-  datahubId = (await mgrApi.call<{ id: string }>("POST", "/datahubs", { name: `Hàng cột ${p}` })).id;
+  datahubId = (await mgrApi.call<{ id: string }>("POST", "/datahubs", { name: `Hàng cột ${p} ${rep}` })).id;
   mgr = await Session.open(browser, p, "mgr");
   usr = await Session.open(browser, p, "u1");
   sessions = [mgr, usr];
@@ -224,7 +226,7 @@ test.describe("7S-1 cả hàng", () => {
   test("tay nắm của hàng kéo cả hàng, menu của hàng và của khối trong hàng, thanh công cụ không đè tay nắm, chỉ một khối viền chọn", async () => {
     test.setTimeout(180_000);
     const page = mgr.page;
-    await page.setViewportSize({ width: 1280, height: 1200 });
+    await page.setViewportSize({ width: 1280, height: 800 });
     const f = await makeForm("Hàng cột cả hàng", [q("top", "Câu đầu"), row("r", [[q("a", "Công ty")], [q("b", "Địa chỉ liên hệ"), q("b2", "Ghi chú")]], { ratio: "1-2" }), q("mid", "Câu giữa"), q("end", "Câu cuối")]);
     await page.goto(`/form/${f.id}`);
     await expect(card(page, "end")).toBeVisible();
@@ -250,7 +252,8 @@ test.describe("7S-1 cả hàng", () => {
     expect(same).toEqual(["a"]);
     await shot(page, "7s1-editor.png");
 
-    // the handle of the row, drag the whole row under "Câu giữa"
+    // the handle of the row, drag the whole row under "Câu giữa" (scrolled to the middle of the screen: away from the edges where the page scrolls by itself)
+    await card(page, "mid").evaluate((e) => e.scrollIntoView({ block: "center" }));
     await rows(page).hover();
     const h = await box(page.getByTestId("row-drag"));
     await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
@@ -286,6 +289,74 @@ test.describe("7S-1 cả hàng", () => {
     expect(await order(page)).toEqual(["top", "a", "b", "b2", "mid", "end"]);
     await saved(page);
   });
+});
+
+test.describe("7S-1 kéo gần mép", () => {
+  const many = () => [q("top", "Câu đầu"), row("r", [[q("a", "Công ty")], [q("b", "Địa chỉ liên hệ")]]), ...Array.from({ length: 9 }, (_, i) => q(`m${i + 1}`, `Câu ${i + 1}`))];
+  /** What the mark says, and what is under the pointer: the mark must be at the block under the pointer and the block must land there. */
+  const state = (page: Page, x: number, y: number) => page.evaluate(([px, py]) => {
+    const m = document.querySelector('[data-testid="drop-mark"]');
+    const under = document.elementsFromPoint(px!, py!).map((e) => e.closest<HTMLElement>("[data-item]")).find((e) => e && e.dataset.kind !== "row") ?? null;
+    const r = m?.getBoundingClientRect();
+    const u = under?.getBoundingClientRect();
+    return { key: m?.getAttribute("data-mark") ?? null, markY: r ? r.top + r.height / 2 : null, under: under?.dataset.item ?? null, top: u?.top ?? null, bottom: u?.bottom ?? null };
+  }, [x, y]);
+  const keys = async (page: Page, x: number, y: number, n = 8) => { const out: (string | null)[] = []; for (let i = 0; i < n; i++) { out.push((await state(page, x, y)).key); await page.waitForTimeout(60); } return out; };
+
+  for (const what of ["khối", "cả hàng"]) {
+    test(`1280x800: kéo ${what} tới gần mép dưới, trang cuộn, thả: dấu chỉ đúng chỗ con trỏ và ${what} nằm đúng chỗ dấu`, async () => {
+      test.setTimeout(120_000);
+      const page = mgr.page;
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const f = await makeForm(`Kéo mép ${what}`, many());
+      await page.goto(`/form/${f.id}`);
+      await expect(card(page, "m9")).toBeAttached();
+      const id = what === "khối" ? "top" : "r";
+      const handle = what === "khối" ? card(page, "top").getByTestId("block-drag") : page.getByTestId("row-drag");
+      await (what === "khối" ? card(page, "top") : rows(page)).hover();
+      const h = await box(handle);
+      await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+      await page.mouse.down();
+      // the middle of the screen: the mark does not shake while the pointer is still, nor for a few pixels of movement
+      const midY = what === "khối" ? 500 : 340; // a row over its own place has no mark
+      await page.mouse.move(640, midY, { steps: 12 });
+      await expect(page.getByTestId("drop-mark")).toBeVisible();
+      const still = await keys(page, 640, midY);
+      expect(new Set(still).size).toBe(1);
+      const seen = new Set<string | null>();
+      for (let d = 0; d < 6; d++) { await page.mouse.move(640, midY + d); seen.add((await state(page, 640, midY + d)).key); }
+      expect(seen.size).toBeLessThanOrEqual(2);
+      // near the bottom edge: the page scrolls while the pointer stays; at every moment the mark is at the block under the pointer
+      await page.mouse.move(640, 770, { steps: 10 });
+      const y0 = await page.evaluate(() => [...document.querySelectorAll("*")].map((e) => e.scrollTop).reduce((a, b) => a + b, 0));
+      for (let i = 0; i < 12; i++) {
+        await page.waitForTimeout(120);
+        const s = await state(page, 640, 770);
+        if (s.key && s.under && s.top !== null && s.bottom !== null) {
+          expect(s.key, JSON.stringify(s)).toMatch(new RegExp(`^(before|after):`));
+          expect(Math.abs(s.markY! - 770) <= (s.bottom - s.top) / 2 + 40, JSON.stringify(s)).toBe(true);
+        }
+      }
+      const y1 = await page.evaluate(() => [...document.querySelectorAll("*")].map((e) => e.scrollTop).reduce((a, b) => a + b, 0));
+      expect(y1).toBeGreaterThan(y0);
+      // it has scrolled to the end and stays: still pointer, still mark
+      await page.waitForTimeout(600);
+      const rest = await keys(page, 640, 770);
+      expect(new Set(rest).size).toBe(1);
+      const s = await state(page, 640, 770);
+      expect(s.key).not.toBeNull();
+      await shot(page, `7s1-drag-edge-${what === "khối" ? "block" : "row"}.png`);
+      const [kind, near] = s.key!.split(":") as ["before" | "after", string];
+      await page.mouse.up();
+      const o = await order(page);
+      const ids = what === "khối" ? [id] : ["a", "b"];
+      const at = o.indexOf(ids[0]!);
+      const n = o.indexOf(near);
+      expect(at, o.join()).toBeGreaterThanOrEqual(0);
+      if (kind === "before") expect(o[at + ids.length] ?? "", o.join()).toBe(near);
+      else expect(n + 1, o.join()).toBe(at);
+    });
+  }
 });
 
 test.describe("7S-1 trang điền", () => {

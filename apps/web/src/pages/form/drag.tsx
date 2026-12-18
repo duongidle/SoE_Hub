@@ -2,7 +2,7 @@
 // WHERE the block lands is worked out here from what is on screen: every list of blocks is an element `[data-list]` and every block an element
 // `[data-item]`. The mark says where the block will go (a line between blocks, a line at the edge of a block for a new column, a frame for an empty group);
 // `placeBlock` of the model decides what is allowed, so the mark never shows a drop that would do nothing or break a rule.
-import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, type DragMoveEvent, type DragStartEvent } from "@dnd-kit/core";
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, type DragStartEvent } from "@dnd-kit/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Block, childLists, columnable, type DropTarget, flat, type FormConfig, placeBlock } from "./model";
@@ -104,7 +104,6 @@ export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (i
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 8 } }));
   const [active, setActive] = useState<Block | null>(null);
   const [mark, setMark] = useState<Mark | null>(null);
-  const start = useRef<{ x: number; y: number } | null>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
   const target = useRef<DropTarget | null>(null);
   const activeId = useRef<string | null>(null);
@@ -121,29 +120,28 @@ export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (i
       return p && n && p.key === n.key && p.left === n.left && p.top === n.top && p.width === n.width && p.height === n.height ? p : n;
     });
   }, []);
-  const stop = useCallback(() => { activeId.current = null; target.current = null; start.current = null; last.current = null; setActive(null); setMark(null); }, []);
+  const stop = useCallback(() => { activeId.current = null; target.current = null; last.current = null; setActive(null); setMark(null); }, []);
 
-  // the page scrolls by itself near its edge (dnd-kit): the pointer stays, the blocks move under it, so the place is worked out again
+  // The pointer is read from the events themselves: dnd-kit's `delta` also counts what the page scrolled, so start + delta is not where the pointer is once the
+  // page scrolls by itself near its edge. When it scrolls under a still pointer the place is worked out again.
   useEffect(() => {
     if (!active) return;
-    const on = () => refresh();
-    document.addEventListener("scroll", on, true);
-    return () => document.removeEventListener("scroll", on, true);
+    const move = (e: Event) => { const p = xy(e); if (p) { last.current = p; refresh(); } };
+    const scroll = () => refresh();
+    document.addEventListener("pointermove", move, true);
+    document.addEventListener("touchmove", move, true);
+    document.addEventListener("scroll", scroll, true);
+    return () => { document.removeEventListener("pointermove", move, true); document.removeEventListener("touchmove", move, true); document.removeEventListener("scroll", scroll, true); };
   }, [active, refresh]);
 
   const dragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
     activeId.current = id;
-    start.current = xy(e.activatorEvent);
-    last.current = start.current;
+    last.current = xy(e.activatorEvent);
     setActive(flat(cfgRef.current.blocks).find((f) => f.block.id === id)?.block ?? null);
     refresh();
   };
-  const dragMove = (e: DragMoveEvent) => {
-    if (!start.current) return;
-    last.current = { x: start.current.x + e.delta.x, y: start.current.y + e.delta.y };
-    refresh();
-  };
+  const dragMove = () => refresh();
   const dragEnd = () => {
     const id = activeId.current;
     const t = target.current;
