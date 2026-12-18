@@ -81,7 +81,7 @@ test("Workload của tôi: dải 14 ngày, ngày quá tải, chi tiết ngày k�
   const over = page.getByTestId(`workload-day-${target}`);
   await expect(over).toHaveAttribute("data-tone", "over");
   // V1-C/R2: the chart column shows used/capacity in red (12h05 of 8h): the hours over the capacity are the difference, no "+4h05" text any more.
-  await expect(over.getByTestId("workload-over")).toHaveText("12h05/8h");
+  await expect(over.getByTestId("workload-over")).toHaveText("Quá 4h30");
   await expect(page.getByTestId("workload-count-no-estimate").locator(".num")).toHaveText("1");
   await over.click();
   const detail = page.getByTestId("workload-detail");

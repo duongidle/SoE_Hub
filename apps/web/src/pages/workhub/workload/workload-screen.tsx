@@ -46,34 +46,63 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
   );
 }
 
-/** The hours of each working day as a tall column filled from the bottom; the dashed line is the capacity of the day (Saturday and Sunday are left out). */
+const HEAD = 20; // the height of the line with the weekday over a column (px): the capacity label of the row is placed from it
+const BAR = { meeting: "bg-ok-dot", task: "bg-primary", over: "bg-bad-dot" } as const;
+
+/** The text under a column, from what the server said (free, over, overloaded): "Trống 7h", "Kín" or "Quá 1h30". */
+function columnNote(d: WDay): { text: string; bad: boolean } {
+  if (d.overloaded) return { text: `Quá ${hoursText(d.over_min)}`, bad: true };
+  return { text: d.free_min > 0 ? `Trống ${hoursText(d.free_min)}` : "Kín", bad: false };
+}
+
+/**
+ * The hours of each working day as a column filled from the bottom: the meetings (green) under the tasks (violet), the tasks past the capacity in red. One solid line is the capacity of a day
+ * (`capacity_hours` of the settings, labelled once at the start of the row); today the hours already gone are a pale area under that line ("Đã qua"). The note under a column and its
+ * title say the same from the server's numbers. Saturday and Sunday are left out.
+ */
 function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?: string; onSelect: (date: string) => void }) {
+  const cfg = useWorkloadConfig();
   const work = days.filter((d) => d.working);
-  const cap = Math.max(1, ...work.map((d) => d.capacity_min));
-  const top = Math.max(cap * 1.25, ...work.map((d) => d.planned_min + d.meeting_min));
+  const cap = Math.round((cfg.data?.params.capacity_hours ?? 0) * 60) || Math.max(1, ...work.map((d) => d.capacity_min + d.meeting_min + d.elapsed_min));
+  const top = Math.max(cap, ...work.map((d) => d.planned_min + d.meeting_min + (d.planned_min > d.capacity_min ? 0 : d.elapsed_min)));
   const H = 160;
+  const y = (min: number) => (min / top) * H;
   return (
-    <ul className="flex gap-2" data-testid="workload-strip">
-      {work.map((d) => {
-        const tone = dayTone(d);
-        const l = dayLabel(d.date);
-        const used = d.planned_min + d.meeting_min;
-        return (
-          <li key={d.date} className="min-w-0 flex-1">
-            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${fillText(d)}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
-              className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
-              <span className={cn("text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")}>{l.weekday} {l.dm}</span>
-              <span className="relative flex flex-col justify-end overflow-hidden rounded-xl bg-workspace" style={{ height: H }}>
-                <span className={cn("block w-full", TONE_BAR[tone], used === 0 && "opacity-0")} style={{ height: (Math.min(used, top) / top) * H }} />
-                <span aria-hidden className="absolute inset-x-0 border-t border-dashed border-primary" style={{ bottom: (cap / top) * H }} />
-                {selected === d.date && <span aria-hidden className="absolute inset-0 rounded-xl ring-2 ring-inset ring-primary" />}
-              </span>
-              <span className={cn("text-xs font-semibold tabular-nums", d.overloaded && "text-bad")} data-testid="workload-over">{fillText(d)}</span>
-            </button>
-          </li>
-        );
-      })}
-    </ul>
+    <div className="flex flex-col gap-1" data-testid="workload-chart">
+      <ul className="flex justify-end gap-3 text-xs text-muted-foreground" aria-label="Chú thích màu">
+        <li className="flex items-center gap-1.5"><span aria-hidden className={cn("size-2.5 rounded-sm", BAR.meeting)} />Họp</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden className={cn("size-2.5 rounded-sm", BAR.task)} />Việc</li>
+      </ul>
+      <div className="relative pl-9">
+        <span className="absolute left-0 text-xs tabular-nums text-muted-foreground" style={{ top: HEAD + 8 + H - y(cap), transform: "translateY(-50%)" }} data-testid="workload-capacity-label">{hoursText(cap)}</span>
+        <ul className="flex gap-2" data-testid="workload-strip">
+          {work.map((d) => {
+            const tone = dayTone(d);
+            const l = dayLabel(d.date);
+            const note = columnNote(d);
+            const over = d.overloaded ? d.over_min : 0;
+            const title = `${l.weekday} ${l.dm}: họp ${hoursText(d.meeting_min)}, việc ${hoursText(d.planned_min)}, ${d.overloaded ? `quá ${hoursText(d.over_min)}` : d.free_min > 0 ? `trống ${hoursText(d.free_min)}` : "kín"}${d.elapsed_min > 0 ? `, đã qua ${hoursText(d.elapsed_min)}` : ""}`;
+            return (
+              <li key={d.date} className="min-w-0 flex-1">
+                <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={title} title={title} data-testid={`workload-day-${d.date}`} data-tone={tone}
+                  className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                  <span className={cn("flex items-center justify-center text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")} style={{ height: HEAD }}>{l.weekday} {l.dm}</span>
+                  <span className="relative flex flex-col justify-end overflow-hidden rounded-xl bg-workspace" style={{ height: H }}>
+                    {d.elapsed_min > 0 && <span className="absolute inset-x-0 bg-border/70" style={{ bottom: y(cap - d.elapsed_min), height: y(d.elapsed_min) }} title="Đã qua" data-testid="workload-elapsed" />}
+                    <span className={cn("relative block w-full", BAR.over)} style={{ height: y(over) }} />
+                    <span className={cn("relative block w-full", BAR.task)} style={{ height: y(d.planned_min - over) }} />
+                    <span className={cn("relative block w-full", BAR.meeting)} style={{ height: y(d.meeting_min) }} />
+                    <span aria-hidden className="pointer-events-none absolute inset-x-0 border-t border-foreground/35" style={{ bottom: y(cap) }} />
+                    {selected === d.date && <span aria-hidden className="absolute inset-0 rounded-xl ring-2 ring-inset ring-primary" />}
+                  </span>
+                  <span className={cn("text-xs font-semibold tabular-nums", note.bad && "text-bad")} data-testid="workload-over">{note.text}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+    </div>
   );
 }
 
