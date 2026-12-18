@@ -15,6 +15,8 @@ export const SCOPES = {
   calendarReadonly: "https://www.googleapis.com/auth/calendar.readonly",
   /** Look people up in the company directory (10U, 18/12: the "Tìm người" box; People API `searchDirectoryPeople`). */
   directoryRead: "https://www.googleapis.com/auth/directory.readonly",
+  /** Read the list of calendars and their colours (`calendarList.list`; `calendar.events` does not cover it, 403 measured 18/12). Narrowest scope for it. */
+  calendarList: "https://www.googleapis.com/auth/calendar.calendarlist.readonly",
   /** Free/busy of other people (`freebusy.query`; `calendar.events` does not cover it). */
   calendarFreebusy: "https://www.googleapis.com/auth/calendar.events.freebusy",
   driveFile: "https://www.googleapis.com/auth/drive.file",

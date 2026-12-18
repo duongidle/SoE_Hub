@@ -170,7 +170,7 @@ describe("rights and the link", () => {
   });
   it("connecting asks for the calendar, the directory and free/busy", async () => {
     expect(await link(a1, org.userA1.id)).toContain("google=ok");
-    expect(state.requestedScopes).toEqual(expect.arrayContaining([SCOPES.calendar, SCOPES.directoryRead, SCOPES.calendarFreebusy]));
+    expect(state.requestedScopes).toEqual(expect.arrayContaining([SCOPES.calendar, SCOPES.calendarList, SCOPES.directoryRead, SCOPES.calendarFreebusy]));
     expect(await a1("workspace.google.status")).toMatchObject({ status: "ok", calendar_write: true });
   });
   it("a link made before the new grants: reading works, writing asks to connect again (needs_reconsent), the task write of 10T is not blocked", async () => {
@@ -183,7 +183,7 @@ describe("rights and the link", () => {
     expect((await fails(a1("calendar.event.delete", { calendar_id: CAL, event_id: "old1" }))).details.reason).toBe("google_needs_reconsent");
     const task = await a1("workspace.task.create", { name: "Họp quyền", kind: "meeting", assignee_id: org.userA1.id, plan_start: dt(day(5), "11:00"), plan_end: dt(day(5), "12:00") });
     expect(await a1("workspace.task.gcal.get", { id: task.id })).toMatchObject({ can_write: true, blocked: null });
-    await t.c.db.db.execute(sql`UPDATE ws_google_links SET scopes = ${`{${[SCOPES.calendar, SCOPES.directoryRead, SCOPES.calendarFreebusy].join(",")}}`}::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    await t.c.db.db.execute(sql`UPDATE ws_google_links SET scopes = ${`{${[SCOPES.calendar, SCOPES.calendarList, SCOPES.directoryRead, SCOPES.calendarFreebusy].join(",")}}`}::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
     expect(await a1("workspace.google.status")).toMatchObject({ status: "ok" });
   });
 });

@@ -10,6 +10,7 @@ import { workerEmit } from "../src/modules/datahub/template-sync";
 import { GoogleRevokedError, setGoogleApi, SCOPES, type DriveMeta, type GoogleApi, type GoogleEvent } from "../src/modules/workspace/google/client";
 import { syncAllCalendars } from "../src/modules/workspace/google/calendar";
 import { driveIdOf, driveKindOf } from "../src/modules/workspace/google/drive";
+import { linkState, scopesFor } from "../src/modules/workspace/google/link";
 import { addDays, isoDow } from "../src/modules/workspace/workload-calc";
 
 /** Stage 10R-A: linking Google per person, the calendar cache, meetings taken off the Workload capacity, "Gắn vào deal", Drive. The Google API is a fake: no network. Invented data only. */
@@ -276,6 +277,15 @@ describe("10T: ghi việc vào Google Calendar", () => {
     state.events = [];
     state.writes = [];
   };
+
+  it("calendar list grant: asked with Calendar, missing means needs_reconsent, old calendar.readonly counts", () => {
+    expect(scopesFor({ calendar: true, drive: false })).toContain(SCOPES.calendarList);
+    expect(scopesFor({ calendar: false, drive: true })).not.toContain(SCOPES.calendarList);
+    const base = [SCOPES.calendar, SCOPES.directoryRead, SCOPES.calendarFreebusy];
+    expect(linkState({ status: "ok", scopes: base })).toBe("needs_reconsent");
+    expect(linkState({ status: "ok", scopes: [...base, SCOPES.calendarList] })).toBe("ok");
+    expect(linkState({ status: "ok", scopes: [...base, SCOPES.calendarReadonly] })).toBe("ok");
+  });
 
   it("needs a link with the write grant: not linked, old read-only grant (needs_reconsent), then ok", async () => {
     resetCalendar();

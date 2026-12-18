@@ -25,14 +25,14 @@ export async function getLink(db: Executor, userId: string): Promise<LinkRow | n
 
 /** Scopes the person asked for when connecting. */
 export function scopesFor(o: { calendar: boolean; drive: boolean }): string[] {
-  return [...SCOPES.identity, ...(o.calendar ? [SCOPES.calendar, SCOPES.directoryRead, SCOPES.calendarFreebusy] : []), ...(o.drive ? [SCOPES.driveFile, SCOPES.driveMeta] : [])];
+  return [...SCOPES.identity, ...(o.calendar ? [SCOPES.calendar, SCOPES.calendarList, SCOPES.directoryRead, SCOPES.calendarFreebusy] : []), ...(o.drive ? [SCOPES.driveFile, SCOPES.driveMeta] : [])];
 }
 /** Either calendar scope lets the sync read events. */
 export const hasCalendarScope = (scopes: string[]): boolean => scopes.includes(SCOPES.calendar) || scopes.includes(SCOPES.calendarReadonly);
 /** Only `calendar.events` lets Workhub write a task into the calendar. */
 export const hasCalendarWrite = (scopes: string[]): boolean => scopes.includes(SCOPES.calendar);
-/** The grants the Lịch menu needs beside the calendar itself: people search and free/busy (10U, design 8.3). */
-export const hasMenuScopes = (scopes: string[]): boolean => scopes.includes(SCOPES.calendar) && scopes.includes(SCOPES.directoryRead) && scopes.includes(SCOPES.calendarFreebusy);
+/** The grants the Lịch menu needs beside the calendar itself: calendar list, people search and free/busy (10U, design 8.3). `calendar.readonly` of an old link already covers the calendar list. */
+export const hasMenuScopes = (scopes: string[]): boolean => scopes.includes(SCOPES.calendar) && (scopes.includes(SCOPES.calendarList) || scopes.includes(SCOPES.calendarReadonly)) && scopes.includes(SCOPES.directoryRead) && scopes.includes(SCOPES.calendarFreebusy);
 /** `needs_reconsent`: the person linked the calendar with the old read-only grant, so writing needs one more consent (design 8.2). */
 export type LinkState = "ok" | "revoked" | "needs_reconsent";
 /** The state for writing a TASK into the calendar (10T): only `calendar.events` counts, so the two grants of the Lịch menu never block it. */

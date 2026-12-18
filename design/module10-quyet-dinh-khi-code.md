@@ -765,4 +765,5 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 ## 10U-C: login_hint khi nối Google (18/12/2026)
 
 - Dương 18/12: login_hint, không ràng buộc email. `workspace.google.connect` gửi email SoE của người bấm làm `login_hint` (`GoogleApi.authUrl` nhận `loginHint?`, bỏ qua khi trống); chỉ là gợi ý cho Google chọn sẵn tài khoản, không bắt email Google trùng email SoE, không chặn gì thêm.
+- **Quyền danh sách lịch (18/12):** `calendar.events` không đọc được `calendarList` (403), nên xin thêm `calendar.calendarlist.readonly` cùng Calendar (`SCOPES.calendarList`, `scopesFor`); `hasMenuScopes`/`linkState` báo `needs_reconsent` khi thiếu, link cũ có `calendar.readonly` coi như đủ; `writeState` không đổi.
 - **Mốc migration (18/12):** `0076_game_settings` có `when` đặt tay năm 2027 (1798755400000) nên 0077 và 0078 (mốc thật nhỏ hơn) bị Drizzle bỏ qua dù `db:migrate` báo xong. Đã nâng `when` của 0077, 0078 lên sau 0076; `packages/db/test/journal.test.ts` chặn `when` không tăng ngặt. Không đặt `when` bằng tay.
