@@ -277,6 +277,18 @@ test("Drive: chọn từ Google Drive (nhiều file) ở việc và ở Tài li�
   await page.goto(`/workhub?viec=${idToPath(taskId)}`);
   const panel = page.getByTestId("task-panel");
   await expect(panel).toBeVisible();
+  // The box to paste is folded behind the Drive icon: hover opens it to the left; text keeps it open after the mouse leaves; Esc folds it.
+  const fieldBox = panel.getByTestId("drive-paste-description");
+  await expect(fieldBox).toBeHidden();
+  await panel.getByTestId("drive-pick-description").hover();
+  await expect(fieldBox).toBeVisible();
+  await leadS.shot("mota-xo");
+  await fieldBox.fill("abc");
+  await page.mouse.move(5, 5);
+  await page.waitForTimeout(700);
+  await expect(fieldBox).toBeVisible();
+  await fieldBox.press("Escape");
+  await expect(fieldBox).toBeHidden();
   await panel.getByTestId("drive-pick-description").click();
   await expect(panel.getByTestId("attachment-drive").filter({ hasText: "Hợp đồng khung.pdf" })).toBeVisible();
   await expect(panel.getByTestId("attachment-drive").filter({ hasText: "Báo giá Q1" })).toBeVisible();
@@ -287,6 +299,7 @@ test("Drive: chọn từ Google Drive (nhiều file) ở việc và ở Tài li�
   ]);
   // A link pasted into the attachment box becomes the name of the file; a text that is not a Drive link is refused.
   const box = panel.getByTestId("drive-paste-description");
+  await panel.getByTestId("drive-pick-description").hover();
   await box.fill("không phải link");
   await box.press("Enter");
   await expect(page.getByText("Chỉ nhận link Google Drive")).toBeVisible();
@@ -325,8 +338,9 @@ test("Drive: chọn từ Google Drive (nhiều file) ở việc và ở Tài li�
   await expect(page.getByTestId("list-docs")).toBeVisible();
   await expect(page.getByTestId("docs-drive-pick")).toHaveCount(0);
   await page.goto(`/workhub?viec=${idToPath(taskId)}`);
-  await expect(page.getByTestId("task-panel").getByTestId("drive-paste-description")).toBeVisible();
   await expect(page.getByTestId("task-panel").getByTestId("drive-pick-description")).toHaveCount(0);
+  await page.getByTestId("task-panel").getByTestId("drive-paste-open-description").click();
+  await expect(page.getByTestId("task-panel").getByTestId("drive-paste-description")).toBeFocused();
 });
 
 test("Ghi vào Google Calendar ở ngăn việc: khối mặc định gập, bấm mở; ghi xong không tự gập; mở việc khác lại gập; cửa sổ ở menu chuột phải luôn mở (10U-H)", async () => {

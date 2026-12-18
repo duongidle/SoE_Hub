@@ -1,6 +1,7 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Download, ExternalLink, Eye, HardDrive, Paperclip, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import { Badge } from "@/components/ui/badge";
 import { Button, Field, Input, Modal, Notice, Select, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
@@ -109,6 +110,7 @@ export function Attachments({ taskId, region, items, drive: driveItems = [], edi
   const listed = driveOf(driveItems, region);
   const links = [...listed, ...local.filter((l) => !listed.some((x) => x.doc_id === l.doc_id))];
   const [paste, setPaste] = useState("");
+  const [sending, setSending] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState<string[]>([]);
   const mine = items.filter((a) => a.region === region);
@@ -135,6 +137,10 @@ export function Attachments({ taskId, region, items, drive: driveItems = [], edi
     for (const f of await drive.pick()) await addDrive({ url: f.url, name: f.name || undefined, drive_file_id: f.id, drive_mime: f.mime || undefined });
   };
   const pasteLink = async (text: string) => {
+    setSending(true);
+    try { await pasteLinkNow(text); } finally { setSending(false); }
+  };
+  const pasteLinkNow = async (text: string) => {
     const url = text.trim();
     if (!url) return;
     if (!isDriveLink(url)) { notify.error("Chỉ nhận link Google Drive, Docs, Sheets, Slides hoặc Forms."); return; }
@@ -159,14 +165,13 @@ export function Attachments({ taskId, region, items, drive: driveItems = [], edi
   const iconBtn = "!min-h-8 !px-2 text-muted-foreground";
   return (
     <div className="flex flex-col gap-1.5" data-testid={`attachments-${region}`}>
-      <div className="flex items-center gap-1">
+      <div className="flex items-center justify-end gap-1" data-testid={`attachments-bar-${region}`}>
         {leading}
         {editable && (
           <>
             <input ref={input} type="file" multiple hidden onChange={(e) => void upload(e.target.files)} data-testid={`file-input-${region}`} />
             <Button variant="ghost" className={iconBtn} aria-label="Đính kèm file" title="Đính kèm file" onClick={() => input.current?.click()}><Paperclip size={15} aria-hidden /></Button>
-            {drive.shown && <Button variant="ghost" className={iconBtn} aria-label="Chọn từ Google Drive" title={drive.title} loading={drive.busy} onClick={() => void chooseDrive()} data-testid={`drive-pick-${region}`}><HardDrive size={15} aria-hidden /></Button>}
-            <Input value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void pasteLink(t); } }} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void pasteLink(paste); } }} placeholder="Dán link Google Drive" aria-label="Dán link Google Drive" className="!h-8 !min-w-0 !flex-1 !text-xs" data-testid={`drive-paste-${region}`} />
+            <DriveSlot region={region} drive={drive} iconBtn={iconBtn} paste={paste} setPaste={setPaste} sending={sending} onPick={() => void chooseDrive()} onPasteLink={pasteLink} />
           </>
         )}
       </div>
@@ -194,6 +199,48 @@ export function Attachments({ taskId, region, items, drive: driveItems = [], edi
       ))}
       {busy.map((n) => <div key={n} className="px-2.5 text-xs text-muted-foreground">Đang tải lên {n}…</div>)}
       {docId && <DocDialog id={docId} onClose={() => setDocId(null)} onOpenTask={() => setDocId(null)} />}
+    </div>
+  );
+}
+
+/**
+ * The Google Drive button of an attachment row, one small icon at the right. The box to paste a link opens to the LEFT of the icon (over the other buttons, not pushing anything) when the mouse
+ * is on the icon or the keyboard is in it; it folds 300ms after the mouse leaves, unless it holds focus or text or is sending. Esc folds it. Click: the Google Picker when it is there, else the box
+ * opens with the cursor in it. A touch screen has no hover: the first tap opens the box, the second opens the Picker.
+ */
+function DriveSlot({ region, drive, iconBtn, paste, setPaste, sending, onPick, onPasteLink }: { region: string; drive: ReturnType<typeof useDrivePick>; iconBtn: string; paste: string; setPaste: (v: string) => void; sending: boolean; onPick: () => void; onPasteLink: (text: string) => Promise<void> }) {
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [tap, setTap] = useState(false);
+  const [want, setWant] = useState(0);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const box = useRef<HTMLDivElement>(null);
+  const field = useRef<HTMLInputElement>(null);
+  const last = useRef<{ type: string; open: boolean }>({ type: "mouse", open: false });
+  useEffect(() => { if (want > 0) field.current?.focus(); }, [want]);
+  useEffect(() => () => { if (timer.current) clearTimeout(timer.current); }, []);
+  const open = hover || focus || tap || paste !== "" || sending;
+  const enter = () => { if (timer.current) clearTimeout(timer.current); setHover(true); };
+  const leave = () => { if (timer.current) clearTimeout(timer.current); timer.current = setTimeout(() => setHover(false), 300); };
+  const fold = () => { setHover(false); setTap(false); setPaste(""); if (box.current?.contains(document.activeElement)) (document.activeElement as HTMLElement).blur(); };
+  const submit = async (text: string) => { await onPasteLink(text); fold(); };
+  const label = "Dán link Google Drive";
+  return (
+    <div ref={box} className="relative flex items-center" onPointerEnter={(e) => { if (e.pointerType !== "touch") enter(); }} onPointerLeave={(e) => { if (e.pointerType !== "touch") leave(); }}
+      onFocusCapture={() => setFocus(true)} onBlurCapture={(e) => { if (!box.current?.contains(e.relatedTarget as Node | null)) { setFocus(false); setTap(false); } }}
+      onKeyDown={(e) => { if (e.key === "Escape" && open) { e.stopPropagation(); fold(); } }}>
+      <Button variant="ghost" className={iconBtn} aria-label={drive.shown ? "Chọn từ Google Drive hoặc dán link" : label} aria-expanded={open} title={drive.shown ? drive.title : label} loading={drive.busy}
+        data-testid={drive.shown ? `drive-pick-${region}` : `drive-paste-open-${region}`}
+        onPointerDown={(e) => { last.current = { type: e.pointerType, open }; }}
+        onClick={() => {
+          if (last.current.type === "touch" && !last.current.open) { setTap(true); return; }
+          last.current = { type: "mouse", open };
+          if (drive.shown) onPick(); else { setTap(true); setWant((n) => n + 1); }
+        }}><HardDrive size={15} aria-hidden /></Button>
+      <div className={cn("absolute right-full top-1/2 z-10 mr-1 -translate-y-1/2 overflow-hidden rounded-lg bg-card motion-reduce:![transition:none]", open ? "visible w-[220px] opacity-100 [transition:width_200ms_ease-out,opacity_200ms_ease-out,visibility_0s]" : "invisible w-0 opacity-0 [transition:width_200ms_ease-out,opacity_200ms_ease-out,visibility_0s_200ms]")} aria-hidden={!open}>
+        <Input ref={field} value={paste} onChange={(e) => setPaste(e.target.value)} onPaste={(e) => { const t = e.clipboardData.getData("text/plain"); if (isDriveLink(t)) { e.preventDefault(); void submit(t); } }}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); void submit(paste); } }} placeholder={label} aria-label={label} tabIndex={open ? 0 : -1} className="!h-8 !w-[220px] !min-w-0 !text-xs" data-testid={`drive-paste-${region}`} />
+      </div>
     </div>
   );
 }
