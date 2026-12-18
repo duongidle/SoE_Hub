@@ -139,6 +139,7 @@ test("gợi ý dời việc: tooltip nguyên tắc, bấm Dời ghi đúng Lịc
   await expect(rules).toBeVisible();
   await expect(rules).toContainText("Chỉ gợi ý khi một ngày vượt 8h từ 15 phút trở lên");
   await expect(rules.locator("li")).toHaveCount(5);
+  await page.waitForTimeout(500); // the panel fades in: take the picture when it is whole
   await userS.shot("h-workload-goiy-tip");
   await page.mouse.move(5, 5);
   await expect(rules).toHaveCount(0);
@@ -370,4 +371,21 @@ test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp 
   await page.goto("/tai-khoan/giao-dien");
   await Promise.all([page.waitForResponse((r) => r.url().includes("/me/prefs/theme")), page.getByTestId("mode-light").click()]);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
+});
+
+test("gợi ý dời: khe bị chiếm giữa chừng thì bấm Dời không ghi, báo Lịch vừa thay đổi và cập nhật gợi ý", async () => {
+  const page = userS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/workhub?v=workload");
+  const rows = page.getByTestId("workload-suggestion");
+  await expect(rows.first()).toBeVisible();
+  const name = (await rows.first().locator("button").first().innerText()).trim();
+  const was = await user.call<{ suggestions: { task_id: string; name: string; to_date: string; plan_start: string }[] }>("GET", "/workspace/workload?days=14");
+  const s = was.suggestions.find((x) => x.name === name)!;
+  // meanwhile somebody puts a meeting over the whole shift of the target day: the slot is gone
+  await lead.call("POST", "/workspace/tasks", { name: T("Họp chiếm khe"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${s.to_date}T08:30:00+07:00`, plan_end: `${s.to_date}T18:00:00+07:00` });
+  await rows.filter({ hasText: name }).getByTestId("workload-accept").click();
+  await expect(page.getByText("Lịch vừa thay đổi, đã cập nhật gợi ý")).toBeVisible();
+  const task = await user.call<{ plan_start: string | null }>("GET", `/workspace/tasks/${s.task_id}`);
+  expect(task.plan_start).toBeNull(); // nothing was written
 });

@@ -3,7 +3,7 @@ import { decideResize, vnInstant } from "../src/pages/workhub/list-views/drag-ru
 import { resizedEnd } from "../src/pages/calendar/calendar-model";
 import { checkHours, checkRange, checkShifts, isWorkloadKey, moveItem } from "../src/pages/workhub/workload/settings-model";
 import { checkQuiet } from "../src/pages/notify/quiet-model";
-import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, dayNote, overText, privateText, stripDates, stuckText, suggestionText } from "../src/pages/workhub/workload/workload-model";
+import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, dayNote, overText, privateText, stillSuggested, stripDates, stuckText, suggestionText } from "../src/pages/workhub/workload/workload-model";
 
 const LUNCH = { start: "12:00", end: "13:30" };
 const SHIFT = { start: "08:30", end: "18:00" };
@@ -36,6 +36,13 @@ describe("workload strip", () => {
 });
 
 describe("suggested moves", () => {
+  it("a suggestion is written only when a fresh read still has the same one (same task, day and hour)", () => {
+    const s = { task_id: "t", name: "A", from_date: "2026-12-18", to_date: "2026-12-21", minutes: 60, plan_start: "2026-12-21T09:00:00+07:00", plan_end: "2026-12-21T10:00:00+07:00" };
+    const fresh = (x: typeof s[]) => ({ suggestions: x }) as unknown as Parameters<typeof stillSuggested>[0];
+    expect(stillSuggested(fresh([s]), s)).toBe(true);
+    expect(stillSuggested(fresh([]), s)).toBe(false);
+    expect(stillSuggested(fresh([{ ...s, plan_start: "2026-12-21T09:30:00+07:00" }]), s)).toBe(false);
+  });
   it("one line per move: hours, the days and the hour the server chose", () => {
     expect(suggestionText({ task_id: "t", name: "A", from_date: "2026-12-18", to_date: "2026-12-21", minutes: 60, plan_start: "2026-12-21T09:00:00+07:00", plan_end: "2026-12-21T10:00:00+07:00" })).toBe("1h · T6 18/12 → T2 21/12, 09:00-10:00");
   });

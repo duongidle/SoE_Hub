@@ -2,19 +2,19 @@ import { Link } from "@tanstack/react-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, Info } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Button } from "@/components/ui/form";
+import { Button, errorMessage } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api, ApiError } from "@/lib/api";
+import { api, ApiError, qs } from "@/lib/api";
 import { Popover } from "@/components/ui/popover";
 import { notify } from "@/components/ui/toast";
 import { useGoogle } from "@/lib/google";
 import { useRequestCalendarSync } from "../../calendar/api";
 import { cn } from "@/lib/utils";
-import { patch, taskPath, useAct } from "../api";
+import { patch, taskPath, useAct, WS } from "../api";
 import { PRIORITY_LABEL, vnTime } from "../model";
 import { useWorkload, useWorkloadConfig } from "./use-workload";
-import { dayLabel, dayNote, dayTone, fillText, hoursText, overText, privateText, SOURCE_LABEL, stuckText, suggestionText, type DayTone, type WDay, type WorkloadData, type WSuggestion } from "./workload-model";
+import { dayLabel, dayNote, dayTone, fillText, hoursText, overText, privateText, SOURCE_LABEL, stillSuggested, stuckText, suggestionText, type DayTone, type WDay, type WorkloadData, WORKLOAD_DAYS, type WSuggestion } from "./workload-model";
 
 const TONE_CELL: Record<DayTone, string> = {
   off: "border-border-soft bg-muted/50 text-faint",
@@ -234,6 +234,11 @@ function Suggestions({ data, onOpen, canMove }: { data: WorkloadData; onOpen?: (
   const stale = () => { notify.error("Lịch vừa thay đổi, đã cập nhật gợi ý"); void qc.invalidateQueries({ queryKey: ["ws"] }); };
   const accept = async (s: WSuggestion) => {
     setBusy(s.task_id);
+    // Read the Workload again first: if the suggestion is gone or has another hour (a slot was taken meanwhile), the list is refreshed and nothing is written.
+    try {
+      const fresh = await qc.fetchQuery({ queryKey: [WS, "workload", "me"], staleTime: 0, queryFn: () => api<WorkloadData>("GET", `/workspace/workload${qs({ days: WORKLOAD_DAYS })}`) });
+      if (!stillSuggested(fresh, s)) { setBusy(null); notify.error("Lịch vừa thay đổi, đã cập nhật gợi ý"); return; }
+    } catch (e) { setBusy(null); notify.error(errorMessage(e)); return; }
     const done = await act(() => write(s.task_id, { plan_start: s.plan_start, plan_end: s.plan_end }), (e) => { if (e instanceof ApiError && (e.status === 409 || e.status === 422)) { stale(); return true; } });
     setBusy(null);
     if (done) notify.ok("Đã dời việc", { label: "Hoàn tác", onClick: () => void act(() => write(s.task_id, { plan_start: null, plan_end: null })) });

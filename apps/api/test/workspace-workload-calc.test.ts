@@ -189,8 +189,11 @@ describe("placing the tasks and the suggestions", () => {
       expect(r.moves[0]).toMatchObject({ to_date: D3 });
       expect(suggestMoves([{ ...day(D1, 600), working: false }, day(D2, 0)], [cand("a", D1, 120, D2)])).toEqual({ moves: [], stuck: [] });
     });
-    it("the meetings alone pass the capacity: one stuck line 'meetings', no move", () => {
-      expect(suggestMoves([day(D1, 60, 540), day(D2, 0)], [cand("a", D1, 60, D2)])).toEqual({ moves: [], stuck: [{ date: D1, over_min: 120, reason: "meetings", meeting_min: 540 }] });
+    it("the meetings alone pass the capacity: the tasks that can move still move, and the rest is ONE stuck line 'meetings' (9h of meetings + a movable 1h Low task)", () => {
+      const r = suggestMoves([day(D1, 60, 540), day(D2, 0)], [cand("low", D1, 60, D2, "low")]);
+      expect(r.moves).toEqual([expect.objectContaining({ task_id: "low", from_date: D1, to_date: D2, minutes: 60 })]);
+      expect(r.stuck).toEqual([{ date: D1, over_min: 60, reason: "meetings", meeting_min: 540 }]);
+      expect(suggestMoves([day(D1, 0, 540), day(D2, 0)], [])).toEqual({ moves: [], stuck: [{ date: D1, over_min: 60, reason: "meetings", meeting_min: 540 }] });
     });
     it("only part of the excess can move: the move is given and ONE stuck line 'partial' says what is left; nothing movable: 'none'", () => {
       const r = suggestMoves([day(D1, 630), day(D2, 0)], [cand("a", D1, 60, D2), cand("fixed-due", D1, 90, D1)]);

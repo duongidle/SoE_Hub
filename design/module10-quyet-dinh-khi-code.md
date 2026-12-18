@@ -897,7 +897,8 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 - Không dời hết được: `stuck` {date, over_min, reason: meetings | partial | none, meeting_min}, một dòng mỗi ngày. Không gợi ý và không stuck thì ẩn cả khối.
 - Giao diện: "Gợi ý dời việc" + icon (i) có nguyên tắc (rê chuột, focus bàn phím, chạm); dòng "1h · T6 18/12 → T2 21/12, 09:00-10:00" + nút "Dời" (chỉ chính người nhận, Leader xem thấy gợi ý nhưng không có nút); toast "Đã dời việc" có "Hoàn tác" (trả Lịch làm về trống); xung đột version báo "Lịch vừa thay đổi, đã cập nhật gợi ý".
 - Việc có Lịch làm mà không có Hạn (kéo từ khay vào lịch) nay được tính vào Workload ở ngày của khối; vẫn nằm trong "Việc chưa có hạn". `due_date` của việc trong API Workload có thể null.
-- Họp một mình quá sức chứa chỉ xảy ra khi `capacity_hours` nhỏ hơn giờ của ca (họp trừ nghỉ trưa): khi đó `stuck` reason `meetings`.
+- Họp một mình quá sức chứa (chỉ xảy ra khi `capacity_hours` nhỏ hơn giờ của ca): việc dời được vẫn được gợi ý như thường, phần còn vượt ghi `stuck` reason `meetings` ("riêng họp đã 9h").
+- Bấm "Dời": web đọc lại Workload trước; gợi ý không còn hoặc khác giờ thì không ghi, báo "Lịch vừa thay đổi, đã cập nhật gợi ý" (`stillSuggested`). E2E dùng `E2E_OUTPUT_DIR` (playwright.config) khi chạy song song hai phiên.
 
 ## 10V: đồng bộ Workhub vào Google Calendar, tự động (Dương 18/12)
 

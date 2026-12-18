@@ -417,7 +417,6 @@ export function suggestMoves(days: MoveDay[], cands: MoveCand[]): { moves: MoveS
     if (!day.working) continue;
     const over = state.used.get(day.date)! - day.capacity_min;
     if (over < MOVE_MIN_OVER) continue;
-    if (day.meeting_min > day.capacity_min) { stuck.push({ date: day.date, over_min: over, reason: "meetings", meeting_min: day.meeting_min }); continue; }
     const here = cands.filter((c) => c.date === day.date);
     const trial = cloneState(state);
     const picked: MoveCand[] = [];
@@ -449,7 +448,8 @@ export function suggestMoves(days: MoveDay[], cands: MoveCand[]): { moves: MoveS
       left -= c.minutes;
       moves.push({ task_id: c.taskId, from_date: c.date, to_date: t.date, minutes: c.minutes, plan_start: `${t.date}T${hhmm(t.start)}:00+07:00`, plan_end: `${t.date}T${hhmm(t.end)}:00+07:00` });
     }
-    if (left > 0) stuck.push({ date: day.date, over_min: left, reason: keep.length > 0 ? "partial" : "none", meeting_min: day.meeting_min });
+    // The meetings alone past the capacity: the tasks still move (the more the better), what is left is the meetings' own excess.
+    if (left > 0) stuck.push({ date: day.date, over_min: left, reason: day.meeting_min > day.capacity_min ? "meetings" : keep.length > 0 ? "partial" : "none", meeting_min: day.meeting_min });
   }
   return { moves, stuck };
 }

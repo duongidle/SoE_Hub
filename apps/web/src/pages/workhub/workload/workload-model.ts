@@ -74,6 +74,8 @@ export const inLunch = (minute: number, lunch: Range): boolean => minute >= toMi
 const dayShort = (d: string): string => { const l = dayLabel(d); return `${l.weekday} ${l.dm}`; };
 /** The line of one suggested move: "1h · T6 18/12 → T2 21/12, 09:00-10:00" (the time is the one the server chose on a free slot). */
 export const suggestionText = (s: WSuggestion): string => `${hoursText(s.minutes)} · ${dayShort(s.from_date)} → ${dayShort(s.to_date)}, ${s.plan_start.slice(11, 16)}-${s.plan_end.slice(11, 16)}`;
+/** The suggestion is still the same in a fresh read (same task, same days, same hour): only then is it written. */
+export const stillSuggested = (fresh: WorkloadData, s: WSuggestion): boolean => fresh.suggestions.some((x) => x.task_id === s.task_id && x.to_date === s.to_date && x.plan_start === s.plan_start && x.plan_end === s.plan_end);
 /** One line for an over day that cannot be moved all the way (never one per task). */
 export function stuckText(s: WStuck): string {
   if (s.reason === "meetings") return `${dayShort(s.date)}: riêng họp đã ${hoursText(s.meeting_min)}`;

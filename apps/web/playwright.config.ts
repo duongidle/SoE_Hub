@@ -4,7 +4,7 @@ import { defineConfig } from "@playwright/test";
 export default defineConfig({
   testDir: "./e2e",
   testMatch: /.*\.spec\.ts/,
-  outputDir: "./e2e/results",
+  outputDir: process.env.E2E_OUTPUT_DIR ?? "./e2e/results", // a second e2e run at the same time sets its own folder
   workers: 1,
   fullyParallel: false,
   retries: 0,
