@@ -201,7 +201,7 @@ test("Lịch: họp Google dùng nguồn chung của menu Lịch, sửa được
     { id: crypto.randomUUID(), calendar_id: "primary", title: "Họp giao ban", start: at("10:00"), end: at("11:00"), all_day: false, busy: true },
     { id: crypto.randomUUID(), calendar_id: "primary", title: "Nghỉ phép cả ngày", start: at("00:00"), end: new Date(new Date(at("00:00")).getTime() + 86_400_000).toISOString(), all_day: true, busy: false },
   ] };
-  const calls = await fakeGoogle(page, state);
+  await fakeGoogle(page, state);
   // The Lịch of Workhub reads the same `calendar.event.list` as the Lịch menu.
   const cal: Call[] = [];
   const detail = (id: string, title: string) => ({

@@ -50,7 +50,7 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
   const icon = "!px-2 !min-h-8";
   return (
     <>
-    <AnchoredPanel anchor={anchor} label={e?.summary || "Sự kiện"} onClose={onClose} locked={asking || toTask} testid="event-panel">
+    <AnchoredPanel anchor={anchor} label={e?.summary || "Sự kiện"} onClose={onClose} locked={asking || toTask} dim={asking || toTask} testid="event-panel">
       <div className="mb-2 flex items-center justify-end gap-0.5" data-testid="event-actions">
         {e && e.can_edit && !e.soe_task_id && <Button variant="ghost" aria-label="Sửa" title="Sửa" className={icon} onClick={() => onEdit(e, draftFromEvent(e))} data-testid="event-edit"><Pencil size={16} aria-hidden /></Button>}
         {e && e.can_edit && !e.soe_task_id && <Button variant="ghost" aria-label="Xoá" title="Xoá" className={icon} onClick={() => setAsking(true)} data-testid="event-delete"><Trash2 size={16} aria-hidden /></Button>}

@@ -11,7 +11,7 @@ export const ANCHOR_ATTR = "data-cal-anchor";
  * there is no room, and follows the block when the grid scrolls. On a phone it is a sheet at the bottom. Esc and a click outside close it unless
  * `locked` (a dialog opened from the panel is in front of it).
  */
-export function AnchoredPanel({ anchor, label, onClose, locked, width = "w-[23rem]", className, children, testid }: { anchor: () => HTMLElement | null; label: string; onClose: () => void; locked?: boolean; width?: string; className?: string; children: React.ReactNode; testid?: string }) {
+export function AnchoredPanel({ anchor, label, onClose, locked, dim, width = "w-[23rem]", className, children, testid }: { anchor: () => HTMLElement | null; label: string; onClose: () => void; locked?: boolean; /** Hidden behind a dialog opened from it (the dialog is the only thing to look at). */ dim?: boolean; width?: string; className?: string; children: React.ReactNode; testid?: string }) {
   const narrow = useNarrow();
   const box = useRef<HTMLDivElement>(null);
   const anchorRef = useRef(anchor);
@@ -39,7 +39,7 @@ export function AnchoredPanel({ anchor, label, onClose, locked, width = "w-[23re
           onOpenAutoFocus={(e) => { const el = box.current?.querySelector<HTMLElement>("[data-autofocus]"); if (el) { e.preventDefault(); el.focus(); } }} side="right" align="start" sideOffset={10} collisionPadding={12} avoidCollisions
           onInteractOutside={(e) => { if (locked) e.preventDefault(); }} onEscapeKeyDown={(e) => { if (locked) e.preventDefault(); }}
           style={{ pointerEvents: locked ? "none" : "auto" }}
-          className={cn("contain-scroll-y fade-up max-h-[min(86dvh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-pop bg-card p-4 text-[13px] shadow-pop outline-none", "z-[60]", width, className)}>
+          className={cn("contain-scroll-y fade-up max-h-[min(86dvh,var(--radix-popover-content-available-height))] max-w-[calc(100vw-1rem)] overflow-y-auto rounded-pop bg-card p-4 text-[13px] shadow-pop outline-none", "z-[60]", dim && "opacity-0", width, className)}>
           {children}
         </P.Content>
       </P.Portal>

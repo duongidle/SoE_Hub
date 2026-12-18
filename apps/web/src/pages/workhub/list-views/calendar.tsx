@@ -172,7 +172,7 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
               {mode === "month" ? (
                 <MonthGrid anchor={anchor} cell={(d) => <MonthCell day={d} month={anchor.slice(0, 7)} today={today} tasks={tasks} events={events} onOpen={onOpen} ev={ev} onDay={toDay} />} />
               ) : (
-                <TimeGrid days={days} today={today} nowMin={nowMin} lunch={lunch} mode={mode}
+                <TimeGrid days={days} today={today} nowMin={nowMin} lunch={lunch} mode={mode} onDayHead={toDay}
                   strip={(d) => <DayStrip day={d} tasks={tasks} events={events} onOpen={onOpen} ev={ev} />}
                   column={(d) => <DayItems day={d} tasks={tasks} events={events} ev={ev} onOpen={onOpen} onResize={(t, day, end) => { if (move) void moves.resizeCalendar(t, day, end); }} />} />
               )}

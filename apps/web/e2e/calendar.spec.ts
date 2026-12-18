@@ -348,6 +348,15 @@ test("kéo 9:00-10:00 trên lưới, tab Việc, gõ Setup, Enter: việc có L�
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("quick-create")).toHaveCount(0);
   await expect(page.getByTestId("cal-temp")).toHaveCount(0);
+  // 375px: the box is a sheet at the bottom, opened by the small + (a finger cannot drag-create).
+  await page.setViewportSize({ width: 375, height: 800 });
+  await page.getByTestId("calendar-create-small").click();
+  await expect(page.getByTestId("quick-create")).toBeVisible();
+  await expect(page.getByTestId("quick-title")).toBeFocused();
+  await page.waitForTimeout(250);
+  await leadS.shot("lich-tao-nhanh-375");
+  await page.keyboard.press("Escape");
+  await page.setViewportSize({ width: 1280, height: 800 });
 });
 
 test("thẻ sự kiện: Tạo việc chép tên, chọn list, ưu tiên; làm xong thì nút thành Mở việc", async () => {

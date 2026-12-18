@@ -157,9 +157,9 @@ export function MonthCellBox({ day, month, today, onDay, onCreate, children }: {
 export function MonthGrid({ anchor, cell }: { anchor: string; cell: (day: string) => React.ReactNode }) {
   return (
     <div className="contain-scroll-y min-h-0 flex-1 overflow-auto">
-      <div className="min-w-[34rem] pr-px">
+      <div className="flex min-h-full min-w-[34rem] flex-col pr-px">
         <div className="grid grid-cols-7 border-b border-border-soft text-xs text-muted-foreground">{[1, 2, 3, 4, 5, 6, 7].map((w) => <div key={w} className="border-l border-border-soft px-2 py-1.5">{weekdayName(w)}</div>)}</div>
-        {monthGrid(anchor).map((week) => <div key={week[0]} className="grid grid-cols-7">{week.map((d) => <div key={d} className="contents">{cell(d)}</div>)}</div>)}
+        {monthGrid(anchor).map((week) => <div key={week[0]} className="grid flex-1 grid-cols-7">{week.map((d) => <div key={d} className="contents">{cell(d)}</div>)}</div>)}
       </div>
     </div>
   );
