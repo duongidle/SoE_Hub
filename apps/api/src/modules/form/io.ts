@@ -4,7 +4,7 @@ import { AppError, DH_NAME_MAX } from "@soe/shared";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { STRUCTURE_EVENT } from "../datahub/shared";
-import { compatibleTypes, flatten, FormConfigSchema, FORM_SCHEMA, isSelect, publicConfig, questionsOf, remapOptionRefs, type Block, type FormConfig, type Question } from "./config";
+import { compatibleTypes, flatten, FormConfigSchema, FORM_SCHEMA, isSelect, mapChildLists, publicConfig, questionsOf, remapOptionRefs, type Block, type FormConfig, type Question } from "./config";
 import { canFill } from "./fill";
 import { createColumnsFor, createFormIn, disabledIds, ownTable, saveDraft } from "./ops";
 import { loadEditableForm } from "./editors";
@@ -25,8 +25,7 @@ async function exportConfig(ctx: { db: Ctx["db"] }, cfg: FormConfig, tableId: st
   const base = (withAnswers ? cfg : (publicConfig(cfg, disabledIds(cfg, cols, !!tableId)) as FormConfig)) as FormConfig;
   const walk = (list: Block[]): Block[] =>
     list.map((b) => {
-      if (b.type === "group") return { ...b, blocks: walk((b as { blocks: Block[] }).blocks) } as Block;
-      if (b.type !== "question") return b;
+      if (b.type !== "question") return mapChildLists(b, walk);
       const { column_id, ...rest } = b as Question & { column_name?: string };
       const name = column_id ? cols.get(column_id)?.name : undefined;
       return { ...rest, ...(name ? { column_name: name } : {}) } as Block;
@@ -90,8 +89,7 @@ async function matchColumns(ctx: Ctx, tableId: string, cfg: FormConfig): Promise
   }
   const walk = (list: Block[]): Block[] =>
     list.map((b) => {
-      if (b.type === "group") return { ...b, blocks: walk((b as { blocks: Block[] }).blocks) } as Block;
-      if (b.type !== "question") return b;
+      if (b.type !== "question") return mapChildLists(b, walk);
       const { column_name: _n, ...rest } = b as Question & { column_name?: string };
       return { ...rest, column_id: null, ...(patch.get(b.id) ?? {}) } as Block;
     });
@@ -117,8 +115,7 @@ async function importInto(ctx: Ctx, cfg: FormConfig, target: { name: string; dat
 
 const stripColumns = (list: Block[]): Block[] =>
   list.map((b) => {
-    if (b.type === "group") return { ...b, blocks: stripColumns((b as { blocks: Block[] }).blocks) } as Block;
-    if (b.type !== "question") return b;
+    if (b.type !== "question") return mapChildLists(b, stripColumns);
     const { column_name: _n, column_id: _c, ...rest } = b as Question & { column_name?: string };
     return { ...rest, column_id: null } as Block;
   });

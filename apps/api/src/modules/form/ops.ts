@@ -7,7 +7,7 @@ import type { HandlerCtx } from "../../core/types";
 import { loadDatahubAccess, loadTableAccess, type TableAccess } from "../datahub/access";
 import { createColumn } from "../datahub/columns";
 import { checkGameFiles } from "../game/files";
-import { checkGame, columnTypeOf, compatibleTypes, conditionalIds, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, questionsOf, type FormConfig, type Question } from "./config";
+import { checkGame, columnTypeOf, compatibleTypes, conditionalIds, conditionLeaves, conditionRefs, optionIdOf, remapOptionRefs, emptyConfig, flatten, FormConfigSchema, isSelect, mapChildLists, questionsOf, type FormConfig, type Question } from "./config";
 import { STRUCTURE_EVENT } from "../datahub/shared";
 import { createTableIn } from "../datahub/structure";
 import { updateColumn } from "../datahub/columns";
@@ -230,8 +230,7 @@ async function createColumnFor(ctx: Ctx, acc: TableAccess, q: Question, position
 
 /** Sets `column_id` (and the option ids of the column) on a question of the draft. */
 function patchQuestion(cfg: FormConfig, qid: string, patch: Partial<Question>): FormConfig {
-  const walk = (list: FormConfig["blocks"]): FormConfig["blocks"] =>
-    list.map((b) => (b.type === "question" && b.id === qid ? ({ ...b, ...patch } as typeof b) : b.type === "group" ? ({ ...b, blocks: walk((b as { blocks: FormConfig["blocks"] }).blocks) } as typeof b) : b));
+  const walk = (list: FormConfig["blocks"]): FormConfig["blocks"] => list.map((b) => (b.type === "question" && b.id === qid ? ({ ...b, ...patch } as typeof b) : mapChildLists(b, walk)));
   return { ...cfg, blocks: walk(cfg.blocks) };
 }
 

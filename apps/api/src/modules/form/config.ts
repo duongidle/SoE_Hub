@@ -58,12 +58,83 @@ export const QuestionSchema = z.looseObject({
 });
 export type Question = z.infer<typeof QuestionSchema>;
 
-type BlockT = Question | { id: string; type: "heading" | "text" | "image" | "divider" | "page_break"; [k: string]: unknown } | { id: string; type: "group"; title?: string; show_if?: FilterNode; blocks: BlockT[]; [k: string]: unknown };
+/** Width of the columns of a row of two: equal, a third and two thirds, two thirds and a third. A row of three is always equal. */
+export const ROW_RATIOS = ["1-1", "1-2", "2-1"] as const;
+export type RowRatio = (typeof ROW_RATIOS)[number];
+export interface RowColumn {
+  id: string;
+  blocks: Block[];
+  [k: string]: unknown;
+}
+type BlockT =
+  | Question
+  | { id: string; type: "heading" | "text" | "image" | "divider" | "page_break"; [k: string]: unknown }
+  | { id: string; type: "group"; title?: string; show_if?: FilterNode; blocks: BlockT[]; [k: string]: unknown }
+  | { id: string; type: "row"; columns: RowColumn[]; ratio?: RowRatio; [k: string]: unknown };
 export type Block = BlockT;
 
 const PlainBlock = z.looseObject({ id: BlockId, type: z.enum(["heading", "text", "image", "divider", "page_break"]) });
-const GroupSchema: z.ZodType<Block> = z.lazy(() => z.looseObject({ id: BlockId, type: z.literal("group"), title: z.string().max(300).optional(), show_if: FilterSchema.optional(), blocks: z.array(z.union([QuestionSchema, PlainBlock])).max(300) })) as z.ZodType<Block>;
-const BlockSchema: z.ZodType<Block> = z.union([QuestionSchema as z.ZodType<Block>, PlainBlock as z.ZodType<Block>, GroupSchema]);
+const PlainColumnBlock = z.looseObject({ id: BlockId, type: z.enum(["heading", "text", "image", "divider"]) });
+const NOT_IN_COLUMN: Record<string, string> = { row: "Không đặt hàng trong một cột (hàng không lồng nhau).", group: "Không đặt nhóm trong một cột.", page_break: "Không đặt ngắt trang trong một cột." };
+/** A block inside a column of a row: a question or a plain block; a row, a group and a page break are refused with a sentence that says why. */
+const ColumnChild = z.discriminatedUnion("type", [QuestionSchema, PlainColumnBlock], {
+  error: (iss) => {
+    const t = (iss.input as { type?: unknown } | null)?.type;
+    return typeof t === "string" && NOT_IN_COLUMN[t] ? NOT_IN_COLUMN[t] : "Khối trong cột chưa hợp lệ.";
+  },
+});
+/** A row of 2 or 3 columns, each holding a list of blocks. An empty column and a row of one column are refused: the editor folds them away before saving. */
+const RowSchema = z
+  .looseObject({
+    id: BlockId,
+    type: z.literal("row"),
+    columns: z.array(z.looseObject({ id: BlockId, blocks: z.array(ColumnChild).min(1, "Cột không được để trống.").max(100) })).min(2, "Hàng cần 2 hoặc 3 cột.").max(3, "Hàng tối đa 3 cột."),
+    ratio: z.enum(ROW_RATIOS, { error: 'Tỉ lệ cột chỉ nhận "1-1", "1-2" hoặc "2-1".' }).optional(),
+  })
+  .superRefine((r, ctx) => {
+    if (r.ratio !== undefined && r.columns.length !== 2) ctx.addIssue({ code: "custom", path: ["ratio"], message: "Tỉ lệ cột chỉ dùng cho hàng hai cột." });
+  });
+/** A group holds questions, plain blocks and rows. Each list is read by its `type`, so a mistake inside a block is reported at the field, not as "Invalid input" on the block. */
+const GroupSchema = z.looseObject({ id: BlockId, type: z.literal("group"), title: z.string().max(300).optional(), show_if: FilterSchema.optional(), blocks: z.array(z.discriminatedUnion("type", [QuestionSchema, PlainBlock, RowSchema])).max(300) });
+const BlockSchema = z.discriminatedUnion("type", [QuestionSchema, PlainBlock, RowSchema, GroupSchema]) as unknown as z.ZodType<Block>;
+
+/**
+ * The ONE place that knows which blocks hold other blocks (design module7 7S-1): the lists of children of a block in reading order.
+ * A group has one list; a row has one per column, the left column first. Flatten, visibility, the public copy, JSON and the option remap all walk the tree through this and `mapChildLists`.
+ */
+export function childLists(b: Block): Block[][] {
+  if (b.type === "group") return [(b as { blocks: Block[] }).blocks];
+  if (b.type === "row") return (b as { columns: RowColumn[] }).columns.map((c) => c.blocks);
+  return [];
+}
+/** A copy of the block with every list of children replaced by `fn(list)`. A block without children comes back as it is. */
+export function mapChildLists(b: Block, fn: (list: Block[]) => Block[]): Block {
+  if (b.type === "group") return { ...b, blocks: fn((b as { blocks: Block[] }).blocks) } as Block;
+  if (b.type === "row") return { ...b, columns: (b as { columns: RowColumn[] }).columns.map((c) => ({ ...c, blocks: fn(c.blocks) })) } as Block;
+  return b;
+}
+
+/** Column ids must be unique and not equal a block id (the editor addresses a column by its id). Paths point at the column. */
+function columnIdIssues(blocks: Block[], ctx: z.RefinementCtx): void {
+  const blockIds = new Set<string>();
+  const cols = new Map<string, string>();
+  const rowsAt: { row: Block; path: (string | number)[] }[] = [];
+  const walk = (list: Block[], path: (string | number)[]) =>
+    list.forEach((b, i) => {
+      blockIds.add(b.id);
+      const here = [...path, i];
+      if (b.type === "row") rowsAt.push({ row: b, path: here });
+      else if (b.type === "group") walk((b as { blocks: Block[] }).blocks, [...here, "blocks"]);
+    });
+  walk(blocks, ["blocks"]);
+  for (const { row, path } of rowsAt) {
+    (row as { columns: RowColumn[] }).columns.forEach((c, j) => {
+      const at = [...path, "columns", j, "id"];
+      if (cols.has(c.id) || blockIds.has(c.id)) ctx.addIssue({ code: "custom", path: at, message: `Mã cột "${c.id}" bị trùng.` });
+      cols.set(c.id, c.id);
+    });
+  }
+}
 
 /** Quiz mode (design module7 6.3). Only for a form with people logged in. */
 export const QuizSchema = z.looseObject({
@@ -77,7 +148,8 @@ export const QuizSchema = z.looseObject({
 });
 export type Quiz = z.infer<typeof QuizSchema>;
 
-export const FormConfigSchema = z.looseObject({
+export const FormConfigSchema = z
+  .looseObject({
   schema: z.literal(FORM_SCHEMA).default(FORM_SCHEMA),
   title: z.string().max(200).default(""),
   description: z.string().max(5000).default(""),
@@ -86,28 +158,37 @@ export const FormConfigSchema = z.looseObject({
   /** Game only: `{ theme, music: { lobby, question, podium } }` (see `gameSettingsOf`). */
   game: z.looseObject({}).optional(),
   blocks: z.array(BlockSchema).max(500).default([]),
-});
+  })
+  .superRefine((cfg, ctx) => columnIdIssues(cfg.blocks, ctx));
 export type FormConfig = z.infer<typeof FormConfigSchema>;
 
 export const emptyConfig = (title = ""): FormConfig => FormConfigSchema.parse({ title });
 
-/** Every block in reading order with its position and parent group. A group comes before its children. */
+/**
+ * Every block in reading order with its position and the block that holds it (a group or a row). A group or a row comes before its children;
+ * the columns of a row are read left to right, each from top to bottom: that order is the order of the response, the summary, the outline and "an earlier question".
+ */
 export interface Flat {
   block: Block;
   pos: number;
-  group: Flat | null;
+  parent: Flat | null;
 }
 export function flatten(blocks: Block[]): Flat[] {
   const out: Flat[] = [];
-  const walk = (list: Block[], group: Flat | null) => {
+  const walk = (list: Block[], parent: Flat | null) => {
     for (const b of list) {
-      const f: Flat = { block: b, pos: out.length, group };
+      const f: Flat = { block: b, pos: out.length, parent };
       out.push(f);
-      if (b.type === "group") walk((b as { blocks: Block[] }).blocks, f);
+      for (const kids of childLists(b)) walk(kids, f);
     }
   };
   walk(blocks, null);
   return out;
+}
+/** The nearest group above a block (a row is skipped: it has no title or condition of its own). */
+export function groupOf(f: Flat): Flat | null {
+  for (let p = f.parent; p; p = p.parent) if (p.block.type === "group") return p;
+  return null;
 }
 export const questionsOf = (cfg: FormConfig): Question[] => flatten(cfg.blocks).filter((f) => f.block.type === "question").map((f) => f.block as Question);
 
@@ -122,7 +203,7 @@ export function conditionalIds(cfg: FormConfig): Set<string> {
   const out = new Set<string>();
   for (const f of flat) {
     if (f.block.type !== "question" || (f.block as Question).hidden) continue;
-    for (let g: Flat | null = f; g; g = g.group) {
+    for (let g: Flat | null = f; g; g = g.parent) {
       if ((g.block as { show_if?: unknown }).show_if || revealed.has(g.block.id)) {
         out.add(f.block.id);
         break;
@@ -279,8 +360,7 @@ export function remapOptionRefs(cfg: FormConfig, qid: string, oldOptions: { id?:
         if (q.reveal) copy.reveal = Object.fromEntries(Object.entries(q.reveal).map(([k, t]) => [one(k), t]));
         if (q.answer !== undefined && q.answer !== null) copy.answer = m(q.answer);
       }
-      if (b.type === "group") copy.blocks = walk((b as { blocks: Block[] }).blocks);
-      return copy as Block;
+      return mapChildLists(copy as Block, walk);
     });
   return { ...cfg, blocks: walk(cfg.blocks) };
 }
@@ -310,7 +390,7 @@ export function visibleBlocks(cfg: FormConfig, rawGiven: Record<string, unknown>
   for (const f of flat) {
     const b = f.block;
     const own = (b as { show_if?: FilterNode }).show_if;
-    let ok = !f.group || shown.get(f.group.block.id) === true;
+    let ok = !f.parent || shown.get(f.parent.block.id) === true;
     if (ok && own) ok = evalCondition(canonCondition(own, byId), answers);
     const rv = revealers.get(b.id);
     if (ok && rv) ok = rv.some((r) => asList(answers[r.q]).some((h) => same(h, r.opt)));
@@ -333,12 +413,20 @@ export function publicConfig(cfg: FormConfig, disabled: Set<string>): Record<str
   const clean = (list: Block[]): Block[] =>
     list
       .filter((b) => !(b.type === "question" && disabled.has(b.id)))
-      .map((b) => {
-        if (b.type === "group") return { ...b, blocks: clean((b as { blocks: Block[] }).blocks) } as Block;
-        if (b.type !== "question") return b;
+      .flatMap((b): Block[] => {
+        if (b.type === "group") return [mapChildLists(b, clean)];
+        if (b.type === "row") {
+          // switching questions off may empty a column: the empty columns go, a row of one column becomes plain blocks
+          const row = b as { columns: RowColumn[]; ratio?: RowRatio };
+          const cols = row.columns.map((c) => ({ ...c, blocks: clean(c.blocks) })).filter((c) => c.blocks.length > 0);
+          if (cols.length <= 1) return cols[0]?.blocks ?? [];
+          const { ratio: _ratio, ...rest } = b as Record<string, unknown>;
+          return [{ ...rest, columns: cols, ...(cols.length === 2 && row.columns.length === 2 && row.ratio ? { ratio: row.ratio } : {}) } as unknown as Block];
+        }
+        if (b.type !== "question") return [b];
         const copy: Record<string, unknown> = { ...b };
         for (const k of SERVER_ONLY) delete copy[k];
-        return copy as Block;
+        return [copy as Block];
       });
   const { quiz: _quiz, ...rest } = cfg as FormConfig & { quiz?: unknown };
   return { ...rest, blocks: clean(cfg.blocks) };
@@ -512,7 +600,7 @@ export function checkGame(cfg: FormConfig): GameIssue[] {
   const add = (code: string, message: string, block_id?: string) => issues.push({ code, message, block_id });
   const qs: Question[] = [];
   for (const b of cfg.blocks) {
-    if (b.type === "group" || b.type === "page_break") add("game_flat", "Game chỉ có các câu hỏi liền nhau, không dùng nhóm hay ngắt trang.", b.id);
+    if (b.type === "group" || b.type === "page_break" || b.type === "row") add("game_flat", "Game chỉ có các câu hỏi liền nhau, không dùng nhóm, hàng nhiều cột hay ngắt trang.", b.id);
     else if (b.type === "question") qs.push(b as Question);
   }
   if (qs.length === 0) add("game_empty", "Game chưa có câu hỏi nào.");

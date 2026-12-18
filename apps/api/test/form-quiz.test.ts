@@ -277,7 +277,7 @@ describe("form JSON", () => {
     const dh = await a("datahub.datahub.create", { name: `DH ${randomUUID().slice(0, 8)}` });
     const bad = await fails(a("form.form.import", { datahub_id: dh.id, json: { schema: "soe-form/1", blocks: [{ id: "q1", type: "question", input: "bogus" }] } }));
     expect(bad.code).toBe("validation_error");
-    expect(bad.details.issues[0].path).toBe("blocks[0]");
+    expect(bad.details.issues[0].path).toBe("blocks[0].input");
     expect((await fails(a("form.form.import", { datahub_id: dh.id, json: { schema: "soe-form/9" } }))).details.issues[0].path).toBe("schema");
     const dup = await fails(a("form.form.import", { datahub_id: dh.id, json: { schema: "soe-form/1", blocks: [q("x", "text"), q("x", "text")] } }));
     expect(dup.details.issues[0].path).toBe("blocks[1].id");

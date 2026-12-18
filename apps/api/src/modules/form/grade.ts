@@ -12,7 +12,7 @@ import { TableSchema } from "../datahub/table-schema";
 import { assertColumnKey } from "../datahub/types";
 import { userIdsOf } from "../datahub/user-values";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
-import { conditionalIds, flatten, labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
+import { conditionalIds, flatten, groupOf, labelValue, questionsOf, type FormConfig, type Quiz } from "./config";
 import { avgScoreSql, isGraded, isManual, RESULT_LABEL, rubricPoints, scoreCells, summarize, totals, round, type ItemScore, type Result } from "./quiz";
 import { Id, liveColumns, loadFormRow, ownerCtx, responseCount, stateOf, tableAlive, versionConfig, type FormRow } from "./shared";
 
@@ -214,7 +214,7 @@ function sectionsOf(cfg: FormConfig): Map<string, string | null> {
       const t = String((b.type === "heading" ? b.text : b.title) ?? "").trim();
       if (t) cur = t;
     } else if (b.type === "question") {
-      const g = (fl.group?.block as { title?: unknown } | undefined)?.title;
+      const g = (groupOf(fl)?.block as { title?: unknown } | undefined)?.title;
       out.set(b.id, typeof g === "string" && g.trim() ? g.trim() : cur);
     }
   }

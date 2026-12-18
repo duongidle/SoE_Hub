@@ -555,7 +555,7 @@ const formSave: ToolDef = {
   inputSchema: OBJ(
     {
       form_id: { type: "string" },
-      json: { type: "object", description: "{schema:\"soe-form/1\", title, blocks:[{id,type:\"question\",input,label,options?,required?,show_if?,answer?,points?}...], quiz?}. input: text long_text number currency percent date datetime checkbox rating single_select multi_select email phone url attachment user scale." },
+      json: { type: "object", description: "{schema:\"soe-form/1\", title, blocks:[{id,type:\"question\",input,label,options?,required?,show_if?,answer?,points?}...], quiz?}. Blocks: question, heading, text, image, divider, page_break, group {title?, blocks[]}, row {columns:[{id, blocks[]}] (2 or 3 columns), ratio?: \"1-1\"|\"1-2\"|\"2-1\" (two columns only)}. A row holds questions and plain blocks, no row, group or page_break; a group may hold rows. Columns read left to right. input: text long_text number currency percent date datetime checkbox rating single_select multi_select email phone url attachment user scale." },
       name: { type: "string" },
       datahub_id: { type: "string" },
       table_id: { type: "string" },

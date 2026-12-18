@@ -18631,7 +18631,7 @@
                         "maxItems": 500,
                         "type": "array",
                         "items": {
-                          "anyOf": [
+                          "oneOf": [
                             {
                               "type": "object",
                               "properties": {
@@ -18896,6 +18896,315 @@
                                 },
                                 "type": {
                                   "type": "string",
+                                  "const": "row"
+                                },
+                                "columns": {
+                                  "minItems": 2,
+                                  "maxItems": 3,
+                                  "type": "array",
+                                  "items": {
+                                    "type": "object",
+                                    "properties": {
+                                      "id": {
+                                        "type": "string",
+                                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                      },
+                                      "blocks": {
+                                        "minItems": 1,
+                                        "maxItems": 100,
+                                        "type": "array",
+                                        "items": {
+                                          "oneOf": [
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                },
+                                                "type": {
+                                                  "type": "string",
+                                                  "const": "question"
+                                                },
+                                                "input": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "text",
+                                                    "long_text",
+                                                    "number",
+                                                    "currency",
+                                                    "percent",
+                                                    "date",
+                                                    "datetime",
+                                                    "checkbox",
+                                                    "rating",
+                                                    "single_select",
+                                                    "multi_select",
+                                                    "email",
+                                                    "phone",
+                                                    "url",
+                                                    "attachment",
+                                                    "user",
+                                                    "relation",
+                                                    "scale"
+                                                  ]
+                                                },
+                                                "label": {
+                                                  "default": "",
+                                                  "type": "string",
+                                                  "maxLength": 500
+                                                },
+                                                "description": {
+                                                  "type": "string",
+                                                  "maxLength": 2000
+                                                },
+                                                "hint": {
+                                                  "type": "string",
+                                                  "maxLength": 300
+                                                },
+                                                "required": {
+                                                  "type": "boolean"
+                                                },
+                                                "default": {},
+                                                "column_id": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "maxLength": 100
+                                                    },
+                                                    {
+                                                      "type": "null"
+                                                    }
+                                                  ]
+                                                },
+                                                "param": {
+                                                  "type": "string",
+                                                  "pattern": "^[a-z0-9_]{1,40}$"
+                                                },
+                                                "hidden": {
+                                                  "type": "boolean"
+                                                },
+                                                "fill_self": {
+                                                  "type": "boolean"
+                                                },
+                                                "show_if": {
+                                                  "$ref": "#/$defs/__schema0"
+                                                },
+                                                "options": {
+                                                  "maxItems": 200,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "id": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 64
+                                                      },
+                                                      "label": {
+                                                        "type": "string",
+                                                        "minLength": 1,
+                                                        "maxLength": 200
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "label"
+                                                    ],
+                                                    "additionalProperties": {}
+                                                  }
+                                                },
+                                                "reveal": {
+                                                  "type": "object",
+                                                  "propertyNames": {
+                                                    "type": "string"
+                                                  },
+                                                  "additionalProperties": {
+                                                    "maxItems": 100,
+                                                    "type": "array",
+                                                    "items": {
+                                                      "type": "string",
+                                                      "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                    }
+                                                  }
+                                                },
+                                                "scale": {
+                                                  "type": "object",
+                                                  "properties": {
+                                                    "min": {
+                                                      "type": "integer",
+                                                      "minimum": 0,
+                                                      "maximum": 10
+                                                    },
+                                                    "max": {
+                                                      "type": "integer",
+                                                      "minimum": 1,
+                                                      "maximum": 10
+                                                    },
+                                                    "min_label": {
+                                                      "type": "string",
+                                                      "maxLength": 100
+                                                    },
+                                                    "max_label": {
+                                                      "type": "string",
+                                                      "maxLength": 100
+                                                    }
+                                                  },
+                                                  "required": [
+                                                    "min",
+                                                    "max"
+                                                  ],
+                                                  "additionalProperties": {}
+                                                },
+                                                "unique_message": {
+                                                  "type": "string",
+                                                  "maxLength": 300
+                                                },
+                                                "answer": {},
+                                                "points": {
+                                                  "type": "number",
+                                                  "minimum": 0,
+                                                  "maximum": 1000
+                                                },
+                                                "partial": {
+                                                  "type": "boolean"
+                                                },
+                                                "match_accents": {
+                                                  "type": "boolean"
+                                                },
+                                                "rubric": {
+                                                  "maxItems": 30,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                      "id": {
+                                                        "type": "string",
+                                                        "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                      },
+                                                      "label": {
+                                                        "default": "",
+                                                        "type": "string",
+                                                        "maxLength": 200
+                                                      },
+                                                      "min": {
+                                                        "default": 1,
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 100
+                                                      },
+                                                      "max": {
+                                                        "default": 5,
+                                                        "type": "number",
+                                                        "minimum": 1,
+                                                        "maximum": 100
+                                                      },
+                                                      "weight": {
+                                                        "default": 1,
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 1000
+                                                      },
+                                                      "floor": {
+                                                        "type": "number",
+                                                        "minimum": 0,
+                                                        "maximum": 100
+                                                      }
+                                                    },
+                                                    "required": [
+                                                      "id"
+                                                    ],
+                                                    "additionalProperties": {}
+                                                  }
+                                                },
+                                                "time_limit": {
+                                                  "type": "integer",
+                                                  "minimum": 5,
+                                                  "maximum": 240
+                                                },
+                                                "points_mode": {
+                                                  "type": "integer",
+                                                  "minimum": 0,
+                                                  "maximum": 2000
+                                                },
+                                                "image": {
+                                                  "anyOf": [
+                                                    {
+                                                      "type": "string",
+                                                      "format": "uuid",
+                                                      "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                    },
+                                                    {
+                                                      "type": "null"
+                                                    }
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "type",
+                                                "input"
+                                              ],
+                                              "additionalProperties": {}
+                                            },
+                                            {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                },
+                                                "type": {
+                                                  "type": "string",
+                                                  "enum": [
+                                                    "heading",
+                                                    "text",
+                                                    "image",
+                                                    "divider"
+                                                  ]
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "type"
+                                              ],
+                                              "additionalProperties": {}
+                                            }
+                                          ]
+                                        }
+                                      }
+                                    },
+                                    "required": [
+                                      "id",
+                                      "blocks"
+                                    ],
+                                    "additionalProperties": {}
+                                  }
+                                },
+                                "ratio": {
+                                  "type": "string",
+                                  "enum": [
+                                    "1-1",
+                                    "1-2",
+                                    "2-1"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "id",
+                                "type",
+                                "columns"
+                              ],
+                              "additionalProperties": {}
+                            },
+                            {
+                              "type": "object",
+                              "properties": {
+                                "id": {
+                                  "type": "string",
+                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                },
+                                "type": {
+                                  "type": "string",
                                   "const": "group"
                                 },
                                 "title": {
@@ -18909,7 +19218,7 @@
                                   "maxItems": 300,
                                   "type": "array",
                                   "items": {
-                                    "anyOf": [
+                                    "oneOf": [
                                       {
                                         "type": "object",
                                         "properties": {
@@ -19162,6 +19471,315 @@
                                         "required": [
                                           "id",
                                           "type"
+                                        ],
+                                        "additionalProperties": {}
+                                      },
+                                      {
+                                        "type": "object",
+                                        "properties": {
+                                          "id": {
+                                            "type": "string",
+                                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                          },
+                                          "type": {
+                                            "type": "string",
+                                            "const": "row"
+                                          },
+                                          "columns": {
+                                            "minItems": 2,
+                                            "maxItems": 3,
+                                            "type": "array",
+                                            "items": {
+                                              "type": "object",
+                                              "properties": {
+                                                "id": {
+                                                  "type": "string",
+                                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                },
+                                                "blocks": {
+                                                  "minItems": 1,
+                                                  "maxItems": 100,
+                                                  "type": "array",
+                                                  "items": {
+                                                    "oneOf": [
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "id": {
+                                                            "type": "string",
+                                                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                          },
+                                                          "type": {
+                                                            "type": "string",
+                                                            "const": "question"
+                                                          },
+                                                          "input": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "text",
+                                                              "long_text",
+                                                              "number",
+                                                              "currency",
+                                                              "percent",
+                                                              "date",
+                                                              "datetime",
+                                                              "checkbox",
+                                                              "rating",
+                                                              "single_select",
+                                                              "multi_select",
+                                                              "email",
+                                                              "phone",
+                                                              "url",
+                                                              "attachment",
+                                                              "user",
+                                                              "relation",
+                                                              "scale"
+                                                            ]
+                                                          },
+                                                          "label": {
+                                                            "default": "",
+                                                            "type": "string",
+                                                            "maxLength": 500
+                                                          },
+                                                          "description": {
+                                                            "type": "string",
+                                                            "maxLength": 2000
+                                                          },
+                                                          "hint": {
+                                                            "type": "string",
+                                                            "maxLength": 300
+                                                          },
+                                                          "required": {
+                                                            "type": "boolean"
+                                                          },
+                                                          "default": {},
+                                                          "column_id": {
+                                                            "anyOf": [
+                                                              {
+                                                                "type": "string",
+                                                                "maxLength": 100
+                                                              },
+                                                              {
+                                                                "type": "null"
+                                                              }
+                                                            ]
+                                                          },
+                                                          "param": {
+                                                            "type": "string",
+                                                            "pattern": "^[a-z0-9_]{1,40}$"
+                                                          },
+                                                          "hidden": {
+                                                            "type": "boolean"
+                                                          },
+                                                          "fill_self": {
+                                                            "type": "boolean"
+                                                          },
+                                                          "show_if": {
+                                                            "$ref": "#/$defs/__schema0"
+                                                          },
+                                                          "options": {
+                                                            "maxItems": 200,
+                                                            "type": "array",
+                                                            "items": {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "id": {
+                                                                  "type": "string",
+                                                                  "minLength": 1,
+                                                                  "maxLength": 64
+                                                                },
+                                                                "label": {
+                                                                  "type": "string",
+                                                                  "minLength": 1,
+                                                                  "maxLength": 200
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "label"
+                                                              ],
+                                                              "additionalProperties": {}
+                                                            }
+                                                          },
+                                                          "reveal": {
+                                                            "type": "object",
+                                                            "propertyNames": {
+                                                              "type": "string"
+                                                            },
+                                                            "additionalProperties": {
+                                                              "maxItems": 100,
+                                                              "type": "array",
+                                                              "items": {
+                                                                "type": "string",
+                                                                "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                              }
+                                                            }
+                                                          },
+                                                          "scale": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                              "min": {
+                                                                "type": "integer",
+                                                                "minimum": 0,
+                                                                "maximum": 10
+                                                              },
+                                                              "max": {
+                                                                "type": "integer",
+                                                                "minimum": 1,
+                                                                "maximum": 10
+                                                              },
+                                                              "min_label": {
+                                                                "type": "string",
+                                                                "maxLength": 100
+                                                              },
+                                                              "max_label": {
+                                                                "type": "string",
+                                                                "maxLength": 100
+                                                              }
+                                                            },
+                                                            "required": [
+                                                              "min",
+                                                              "max"
+                                                            ],
+                                                            "additionalProperties": {}
+                                                          },
+                                                          "unique_message": {
+                                                            "type": "string",
+                                                            "maxLength": 300
+                                                          },
+                                                          "answer": {},
+                                                          "points": {
+                                                            "type": "number",
+                                                            "minimum": 0,
+                                                            "maximum": 1000
+                                                          },
+                                                          "partial": {
+                                                            "type": "boolean"
+                                                          },
+                                                          "match_accents": {
+                                                            "type": "boolean"
+                                                          },
+                                                          "rubric": {
+                                                            "maxItems": 30,
+                                                            "type": "array",
+                                                            "items": {
+                                                              "type": "object",
+                                                              "properties": {
+                                                                "id": {
+                                                                  "type": "string",
+                                                                  "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                                },
+                                                                "label": {
+                                                                  "default": "",
+                                                                  "type": "string",
+                                                                  "maxLength": 200
+                                                                },
+                                                                "min": {
+                                                                  "default": 1,
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 100
+                                                                },
+                                                                "max": {
+                                                                  "default": 5,
+                                                                  "type": "number",
+                                                                  "minimum": 1,
+                                                                  "maximum": 100
+                                                                },
+                                                                "weight": {
+                                                                  "default": 1,
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 1000
+                                                                },
+                                                                "floor": {
+                                                                  "type": "number",
+                                                                  "minimum": 0,
+                                                                  "maximum": 100
+                                                                }
+                                                              },
+                                                              "required": [
+                                                                "id"
+                                                              ],
+                                                              "additionalProperties": {}
+                                                            }
+                                                          },
+                                                          "time_limit": {
+                                                            "type": "integer",
+                                                            "minimum": 5,
+                                                            "maximum": 240
+                                                          },
+                                                          "points_mode": {
+                                                            "type": "integer",
+                                                            "minimum": 0,
+                                                            "maximum": 2000
+                                                          },
+                                                          "image": {
+                                                            "anyOf": [
+                                                              {
+                                                                "type": "string",
+                                                                "format": "uuid",
+                                                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                                              },
+                                                              {
+                                                                "type": "null"
+                                                              }
+                                                            ]
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "id",
+                                                          "type",
+                                                          "input"
+                                                        ],
+                                                        "additionalProperties": {}
+                                                      },
+                                                      {
+                                                        "type": "object",
+                                                        "properties": {
+                                                          "id": {
+                                                            "type": "string",
+                                                            "pattern": "^[A-Za-z0-9_-]{1,40}$"
+                                                          },
+                                                          "type": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                              "heading",
+                                                              "text",
+                                                              "image",
+                                                              "divider"
+                                                            ]
+                                                          }
+                                                        },
+                                                        "required": [
+                                                          "id",
+                                                          "type"
+                                                        ],
+                                                        "additionalProperties": {}
+                                                      }
+                                                    ]
+                                                  }
+                                                }
+                                              },
+                                              "required": [
+                                                "id",
+                                                "blocks"
+                                              ],
+                                              "additionalProperties": {}
+                                            }
+                                          },
+                                          "ratio": {
+                                            "type": "string",
+                                            "enum": [
+                                              "1-1",
+                                              "1-2",
+                                              "2-1"
+                                            ]
+                                          }
+                                        },
+                                        "required": [
+                                          "id",
+                                          "type",
+                                          "columns"
                                         ],
                                         "additionalProperties": {}
                                       }
