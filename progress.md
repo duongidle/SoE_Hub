@@ -24,7 +24,7 @@ Cập nhật: 16/12/2026
     - Người đang chồng: `home.prefs.get|set` khoá `calendar.overlay` = `[{email, name?}]` (tối đa 10), GET/PUT `/me/prefs/calendar.overlay`.
     - SSE: `ws.calendar.changed` {user_id} (chỉ người đó; thêm vào `WORKHUB_SIGNALS` ở `apps/web/src/lib/session.tsx`) → tải lại `calendar.event.list` (và `people.events` nếu đang chồng). Phát khi mình ghi (A1), khi đồng bộ nền/job/Làm mới thấy khác. `syncing: true` = đang đọc lại ở nền: hiện chỉ báo nhỏ, không chặn.
     - AI: menu `calendar`; tool MCP duy nhất `calendar` (action list|save). Web không dùng.
-  - Mã commit 10U-A2: (xem git log, dòng "10U-A2")
+  - Mã commit 10U-A2: 0b353efb
   - [ ] 10U-B1 web (30–35M): tách thành phần lịch dùng chung từ `workhub/list-views/calendar.tsx`; menu Lịch ở thanh trái + route; mở, tạo, sửa, kéo, xoá sự kiện; hộp lặp lại như Google.
   - [ ] 10U-B2 web (20–25M): tìm người + chồng lịch, trả lời lời mời, dạng xem Lịch của Workhub dùng thành phần chung (sự kiện Google sửa được), e2e spec mới của Lịch.
 - **13K (17/12, xong, chờ Dương thử tay): sửa Automation sau Dương thử** (Dương chốt 17/12). Hai agent Sonnet song song, file không chồng nhau.
