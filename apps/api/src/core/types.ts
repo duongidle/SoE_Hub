@@ -56,6 +56,16 @@ export interface HandlerCtx<A = Actor> {
   outside: Db;
   /** Channel, IP and user agent of the request (also when there is no actor: a public form). Absent for the worker and MCP-less callers. */
   client?: { via: string; ip: string | null; userAgent: string | null };
+  /**
+   * What an anonymous player of a public game carries (design module14 14.3): the cookies named `soe_play_*` (only those, never the session) and the
+   * `X-CSRF-Token` header. Read by `game/identity.ts` and nothing else.
+   */
+  play?: PlayCredentials;
+}
+
+export interface PlayCredentials {
+  cookies: Record<string, string>;
+  csrf: string | null;
 }
 
 /** Lets an operation adjust the HTTP response (cookies, file download). Ignored by other channels. */

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import type { Executor } from "@soe/db";
-import { GAME_THEMES, type GameKind, type GameSettings, type GameTheme } from "../form/config";
+import { GAME_THEMES, gameFieldsOf, type GameKind, type GameSettings, type GameTheme } from "../form/config";
 import { GAME_CHANNEL } from "../../http/sse";
 
 /** Postgres channel of the live game signals (design module14 6). Not the outbox: nothing here waits for the dispatcher. */
@@ -62,7 +62,9 @@ const toDate = (v: unknown): Date | null => (v === null || v === undefined ? nul
 function settingsFromDb(v: unknown): GameSettings {
   const s = (v ?? {}) as Partial<GameSettings>;
   const music = { lobby: null, question: null, podium: null, ...(s.music ?? {}) } as GameSettings["music"];
-  return { theme: (GAME_THEMES as readonly string[]).includes(s.theme as string) ? (s.theme as GameTheme) : "soe", music };
+  // A room opened before 14J has no access: it is internal, as every game was.
+  const access = s.access === "public" ? "public" : "internal";
+  return { theme: (GAME_THEMES as readonly string[]).includes(s.theme as string) ? (s.theme as GameTheme) : "soe", music, access, fields: access === "public" ? gameFieldsOf(s.fields).fields : [] };
 }
 
 export function roomFromDb(r: Raw): RoomRow {
@@ -132,7 +134,7 @@ export interface RankEntry {
 /** The ranking: equal scores share a rank (design module14 6.7), people shown in score order then nickname A-Z (display only). */
 export async function rankings(db: Executor, roomId: string, limit: number): Promise<{ entries: RankEntry[]; total: number }> {
   const r = await db.execute(sql`/*scope:system*/ SELECT nickname, score, streak, rank() OVER (ORDER BY score DESC)::int AS rank, count(*) OVER ()::int AS total
-    FROM game_players WHERE room_id = ${roomId}::uuid AND NOT kicked ORDER BY score DESC, lower(nickname), user_id LIMIT ${limit}`);
+    FROM game_players WHERE room_id = ${roomId}::uuid AND NOT kicked ORDER BY score DESC, lower(nickname), id LIMIT ${limit}`);
   const rows = r.rows as { nickname: string; score: number; streak: number; rank: number; total: number }[];
   return { entries: rows.map((x) => ({ rank: x.rank, nickname: x.nickname, score: x.score, streak: x.streak })), total: rows[0]?.total ?? 0 };
 }
@@ -180,6 +182,8 @@ export interface PublicState {
   /** The question is over by the clock but the host has not revealed yet. */
   time_up: boolean;
   trial: boolean;
+  /** Who may play: `internal` (a signed-in account) or `public` (anybody with the PIN). */
+  access: "internal" | "public";
   /** The look of the screens (the phone changes its colours by it). */
   theme: GameTheme;
   lock_join: boolean;
@@ -200,7 +204,7 @@ export interface PublicState {
 
 export interface HostExtras {
   /** People in the room (host only: a signal never carries names of everybody). */
-  players: { user_id: string; nickname: string; score: number; streak: number; kicked: boolean }[];
+  players: { player_id: string; user_id: string | null; nickname: string; score: number; streak: number; kicked: boolean }[];
   /** How many answered the current question (host only). */
   answered: number;
 }
@@ -220,6 +224,7 @@ export async function publicState(db: Executor, room: RoomRow, nowMs = Date.now(
     status,
     time_up: timeUp,
     trial: room.trial,
+    access: room.settings.access,
     theme: room.settings.theme,
     lock_join: room.lockJoin,
     server_now: new Date(nowMs).toISOString(),
@@ -236,9 +241,9 @@ export async function publicState(db: Executor, room: RoomRow, nowMs = Date.now(
 }
 
 export async function hostExtras(db: Executor, room: RoomRow): Promise<HostExtras> {
-  const p = await db.execute(sql`/*scope:system*/ SELECT user_id, nickname, score, streak, kicked FROM game_players WHERE room_id = ${room.id}::uuid ORDER BY joined_at, user_id`);
+  const p = await db.execute(sql`/*scope:system*/ SELECT id, user_id, nickname, score, streak, kicked FROM game_players WHERE room_id = ${room.id}::uuid ORDER BY joined_at, id`);
   const a = room.currentIndex >= 0 ? ((await db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM game_answers WHERE room_id = ${room.id}::uuid AND question_index = ${room.currentIndex}::int`)).rows[0] as { n: number }).n : 0;
-  return { players: (p.rows as { user_id: string; nickname: string; score: number; streak: number; kicked: boolean }[]).map((x) => ({ user_id: x.user_id, nickname: x.nickname, score: x.score, streak: x.streak, kicked: !!x.kicked })), answered: a };
+  return { players: (p.rows as { id: string; user_id: string | null; nickname: string; score: number; streak: number; kicked: boolean }[]).map((x) => ({ player_id: x.id, user_id: x.user_id, nickname: x.nickname, score: x.score, streak: x.streak, kicked: !!x.kicked })), answered: a };
 }
 
 export type SignalKind = "state" | "players" | "answered" | "kick" | "reload";

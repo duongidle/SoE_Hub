@@ -21,7 +21,8 @@ import { buildOpenApi } from "./openapi";
 import { registerMcp } from "./mcp";
 import { registerLocalStorageRoutes } from "./local-storage";
 import { AccessContext, scopeIncludes } from "../auth/access";
-import type { HttpResponder } from "../core/types";
+import type { HttpResponder, PlayCredentials } from "../core/types";
+import { playCredentialsOf } from "../modules/game/identity";
 import { registerGoogleRoutes } from "../modules/auth/google";
 import { registerHookRoutes } from "../modules/automation";
 import { registerGameStream } from "../modules/game/stream";
@@ -63,6 +64,15 @@ function statusToCode(status: number): ErrorCode {
   }
 }
 
+/** `POST /game/rooms/join` and `GET /game/rooms/lookup`: the door of a room, limited by wrong PINs (`pin-guard.ts`) instead of by call. */
+function isPinDoor(req: FastifyRequest): boolean {
+  const p = req.url.split("?")[0];
+  return (req.method === "POST" && p === "/api/v1/game/rooms/join") || (req.method === "GET" && p === "/api/v1/game/rooms/lookup");
+}
+
+const PLAY_ANON_FACTOR = 40;
+const isGameCall = (req: FastifyRequest): boolean => req.url.startsWith("/api/v1/game/");
+
 export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   const { config, registry, executor, auth, logger } = deps;
 
@@ -94,6 +104,9 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
     return payload;
   });
 
+  /** The cookies of an anonymous player (`soe_play_*`) and the CSRF header, for the game operations only: never the session cookie. */
+  const playOf = (req: FastifyRequest): PlayCredentials | undefined => (req.url.startsWith("/api/v1/game/") ? playCredentialsOf(req.headers) : undefined);
+
   /** Channel, IP and user agent for audit rows of calls without an actor: a browser sends `sec-fetch-site`, a script does not. */
   const clientOf = (req: FastifyRequest) => ({
     via: req.headers["sec-fetch-site"] ? "web" : "api",
@@ -120,11 +133,13 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
   // ---- rate limit: per actor when known, else per IP --------------------------------------------
   await app.register(rateLimit, {
     global: true,
-    max: config.RATE_LIMIT_MAX,
     timeWindow: config.RATE_LIMIT_WINDOW,
     // Per token when a token is used, else per user, else per IP (design module0 section 7).
-    keyGenerator: (req) => (req.actor?.connectionId ? `t:${req.actor.connectionId}` : req.actor ? `u:${req.actor.userId}` : `ip:${req.ip}`),
-    allowList: (req) => req.url === "/health",
+    // Anonymous calls inside a game go to a bucket of their own, `PLAY_ANON_FACTOR` times larger: a room of 300 people behind one Wi-Fi shares an IP, and a cookie made up by the caller would be a new key every time (design module14 14.4).
+    keyGenerator: (req) => (req.actor?.connectionId ? `t:${req.actor.connectionId}` : req.actor ? `u:${req.actor.userId}` : isGameCall(req) ? `gip:${req.ip}` : `ip:${req.ip}`),
+    max: (_req, key) => (key.startsWith("gip:") ? config.RATE_LIMIT_MAX * PLAY_ANON_FACTOR : config.RATE_LIMIT_MAX),
+    // Entering a PIN has its own limit, on WRONG pins only (`game/pin-guard.ts`), so a room full of people behind one IP can all get in.
+    allowList: (req) => req.url === "/health" || isPinDoor(req),
     errorResponseBuilder: (_req, ctx) => ({ statusCode: 429, error: "Too Many Requests", message: `Gọi quá nhanh. Thử lại sau ${Math.ceil(ctx.ttl / 1000)} giây.` }),
   });
 
@@ -182,6 +197,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
           actor: req.actor,
           requestId: req.id,
           client: clientOf(req),
+          play: playOf(req),
           idempotencyKey: typeof key === "string" ? key : null,
         });
         if (r.replayed) reply.header("idempotent-replayed", "true");
@@ -259,7 +275,7 @@ export async function buildApp(deps: AppDeps): Promise<FastifyInstance> {
 
   // ---- SSE ----------------------------------------------------------------------------------------
   deps.sse?.subscribeCache((m) => invalidateMetricCache(m as InvalidateMessage));
-  registerGameStream(app as unknown as FastifyInstance, { sse: deps.sse, db: deps.db.db, requireAccess });
+  registerGameStream(app as unknown as FastifyInstance, { sse: deps.sse, db: deps.db.db });
   app.get("/api/v1/events", async (req, reply) => {
     const actor = await requireAccess(req, "events:subscribe", "events.subscribe");
     if (!deps.sse) throw new AppError("unavailable", "Luồng sự kiện chưa bật.");

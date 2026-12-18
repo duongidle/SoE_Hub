@@ -364,9 +364,29 @@ const AUDIO_EXT = /\.(mp3|m4a|ogg|oga|opus|aac|wav)$/i;
 
 /** One music slot: an uploaded file, a direct link to an audio file, or a YouTube video. */
 export type GameMusic = { kind: "file"; file_id: string } | { kind: "url"; url: string } | { kind: "youtube"; video_id: string; start?: number };
+/** Who may play (design module14 14.1): `internal` = a signed-in account of SoE Hub (guests too), `public` = anybody with the PIN. */
+export const GAME_ACCESS = ["internal", "public"] as const;
+export type GameAccess = (typeof GAME_ACCESS)[number];
+/** What a public game may ask at the door, besides the nickname (always asked): the fixed fields and up to three the owner names. */
+export const GAME_FIELD_KEYS = ["full_name", "email", "phone", "company", "extra1", "extra2", "extra3"] as const;
+export type GameFieldKey = (typeof GAME_FIELD_KEYS)[number];
+export const GAME_FIELD_LABELS: Record<Exclude<GameFieldKey, "extra1" | "extra2" | "extra3">, string> = { full_name: "Họ tên", email: "Email", phone: "Số điện thoại", company: "Công ty" };
+export const GAME_FIELD_VALUE_MAX = 200;
+export const GAME_EXTRA_LABEL_MAX = 40;
+export interface GameField {
+  key: GameFieldKey;
+  /** The name of the box: fixed for the four standard fields, chosen by the owner for `extra1-3`. */
+  label: string;
+  required: boolean;
+}
+/** Names the result tables already use as a column (Tổng kết and Chi tiết): a box of the owner may not take one, or its answers would land in that column. */
+const RESERVED_FIELD_LABELS = ["người chơi", "biệt danh", "điểm", "hạng", "số câu đúng", "số câu", "phòng", "ngày chơi", "khoá game", "tổng kết", "câu số", "câu hỏi", "loại câu", "đáp án đã chọn", "đúng/sai", "thời gian trả lời (giây)"];
 export interface GameSettings {
   theme: GameTheme;
   music: Record<GameMusicSlot, GameMusic | null>;
+  access: GameAccess;
+  /** In the order the owner dragged them; empty for an internal game. */
+  fields: GameField[];
 }
 
 /** The 11-character id of a YouTube video from the link forms people paste (watch, youtu.be, shorts, embed, live, music.youtube.com); null for anything else. */
@@ -427,14 +447,44 @@ export function normalizeMusic(raw: unknown): { ok: true; music: GameMusic | nul
 
 /** The theme and the music of a game config, canonical (an unknown theme or a bad slot reads as the default or empty; `checkGame` reports them at publish). */
 export function gameSettingsOf(cfg: FormConfig): GameSettings {
-  const g = (cfg as { game?: { theme?: unknown; music?: Record<string, unknown> } }).game;
+  const g = (cfg as { game?: { theme?: unknown; music?: Record<string, unknown>; access?: unknown; fields?: unknown } }).game;
   const theme = (GAME_THEMES as readonly string[]).includes(g?.theme as string) ? (g!.theme as GameTheme) : "soe";
   const music = { lobby: null, question: null, podium: null } as GameSettings["music"];
   for (const s of GAME_MUSIC_SLOTS) {
     const n = normalizeMusic(g?.music?.[s]);
     music[s] = n.ok ? n.music : null;
   }
-  return { theme, music };
+  const access: GameAccess = g?.access === "public" ? "public" : "internal";
+  return { theme, music, access, fields: access === "public" ? gameFieldsOf(g?.fields).fields : [] };
+}
+
+/** The boxes of the door of a public game, canonical (a wrong entry is dropped here; `checkGame` reports it at publish). */
+export function gameFieldsOf(raw: unknown): { fields: GameField[]; problems: string[] } {
+  const fields: GameField[] = [];
+  const problems: string[] = [];
+  const seen = new Set<string>();
+  const names = new Set<string>();
+  if (raw === undefined || raw === null) return { fields, problems };
+  if (!Array.isArray(raw)) return { fields, problems: ["danh sách ô thông tin không hợp lệ."] };
+  for (const x of raw) {
+    const f = (x ?? {}) as { key?: unknown; label?: unknown; required?: unknown };
+    const key = f.key as GameFieldKey;
+    if (!(GAME_FIELD_KEYS as readonly string[]).includes(key as string) || seen.has(key)) {
+      problems.push("ô thông tin không hợp lệ hoặc bị trùng.");
+      continue;
+    }
+    seen.add(key);
+    const extra = key.startsWith("extra");
+    const label = extra ? (typeof f.label === "string" ? f.label.replace(/\s+/g, " ").trim() : "") : GAME_FIELD_LABELS[key as keyof typeof GAME_FIELD_LABELS];
+    if (extra) {
+      const lower = label.toLowerCase();
+      if (!label || label.length > GAME_EXTRA_LABEL_MAX) problems.push(`tên ô tự đặt gồm 1-${GAME_EXTRA_LABEL_MAX} ký tự.`);
+      else if (RESERVED_FIELD_LABELS.includes(lower) || Object.values(GAME_FIELD_LABELS).some((l) => l.toLowerCase() === lower) || names.has(lower)) problems.push(`tên ô "${label}" trùng một cột có sẵn của bảng kết quả hoặc một ô khác.`);
+      names.add(lower);
+    }
+    fields.push({ key, label, required: f.required === true });
+  }
+  return { fields, problems };
 }
 
 export interface GameIssue {
@@ -506,7 +556,9 @@ export function checkGame(cfg: FormConfig): GameIssue[] {
       else if (q.input === "multi_select" && !known) bad("game_answer", "chọn ít nhất một đáp án đúng trong các đáp án của câu.");
     } else if (points !== 0) bad("game_points", "câu có điểm phải có đáp án đúng. Câu bình chọn dùng mức 0 điểm.");
   }
-  const g = (cfg as { game?: { theme?: unknown; music?: Record<string, unknown> } }).game;
+  const g = (cfg as { game?: { theme?: unknown; music?: Record<string, unknown>; access?: unknown; fields?: unknown } }).game;
+  if (g?.access !== undefined && !(GAME_ACCESS as readonly string[]).includes(g.access as string)) add("game_access", "Ai được chơi phải là Nội bộ hoặc Công khai.");
+  if (g?.access === "public") for (const p of gameFieldsOf(g.fields).problems) add("game_fields", `Thông tin người chơi: ${p}`);
   if (g?.theme !== undefined && !(GAME_THEMES as readonly string[]).includes(g.theme as string)) add("game_theme", "Giao diện game không có trong danh sách.");
   const slotName: Record<GameMusicSlot, string> = { lobby: "Sảnh chờ", question: "Lúc trả lời câu hỏi", podium: "Bục vinh danh" };
   for (const s of GAME_MUSIC_SLOTS) {

@@ -17,7 +17,7 @@ import { AiRateLimiter, checkAiPolicy, checkConnection, checkMenuAndLevel, isCon
 import { maskAuditDetails } from "./audit-privacy";
 import type { EventRegistry } from "./events";
 import type { Registry } from "./registry";
-import type { AuditTarget, Authorizer, HandlerCtx, Operation } from "./types";
+import type { AuditTarget, Authorizer, HandlerCtx, Operation, PlayCredentials } from "./types";
 
 export interface ExecuteOptions {
   actor: Actor | null;
@@ -25,6 +25,8 @@ export interface ExecuteOptions {
   idempotencyKey?: string | null;
   /** Channel / IP / user agent for audit rows of anonymous calls (no actor). */
   client?: AuditEntry["client"];
+  /** Anonymous player credentials (cookies `soe_play_*` and the CSRF header): see `HandlerCtx.play`. */
+  play?: PlayCredentials;
 }
 
 export interface ExecuteResult {
@@ -144,6 +146,7 @@ export class OperationExecutor {
       log,
       access: new AccessContext(opts.actor, ex, this.deps.principals),
       outside: this.deps.db,
+      play: opts.play,
       client: opts.client ? { via: String(opts.client.via ?? ""), ip: opts.client.ip ?? null, userAgent: opts.client.userAgent ?? null } : undefined,
       audit: (t) => {
         state.target = t;

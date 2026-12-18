@@ -151,9 +151,9 @@ describe("game.room.export", () => {
     const ids: string[] = [];
     for (let i = 0; i < 100; i++) ids.push(newId());
     await db.insert(users).values(ids.map((uid, i) => ({ id: uid, email: `g${i}.${randomUUID().slice(0, 8)}@base.vn`, fullName: `Người chơi ${i}`, roles: ["user"], status: "active" })));
-    await run(sql`/*scope:system*/ INSERT INTO game_players (room_id, user_id, nickname, score, correct_count) SELECT ${id}::uuid, u, 'N' || n, n * 10, n FROM unnest(${`{${ids.join(",")}}`}::uuid[]) WITH ORDINALITY AS x(u, n)`);
-    await run(sql`/*scope:system*/ INSERT INTO game_answers (room_id, question_index, user_id, answer, elapsed_ms, correct, points)
-      SELECT ${id}::uuid, qi, u, '"o1"'::jsonb, 1000, (qi % 2 = 0), CASE WHEN qi % 2 = 0 THEN 900 ELSE 0 END FROM unnest(${`{${ids.join(",")}}`}::uuid[]) AS x(u), generate_series(0, 19) AS qi`);
+    await run(sql`/*scope:system*/ INSERT INTO game_players (id, room_id, user_id, nickname, score, correct_count) SELECT gen_random_uuid(), ${id}::uuid, u, 'N' || n, n * 10, n FROM unnest(${`{${ids.join(",")}}`}::uuid[]) WITH ORDINALITY AS x(u, n)`);
+    await run(sql`/*scope:system*/ INSERT INTO game_answers (room_id, question_index, player_id, answer, elapsed_ms, correct, points)
+      SELECT ${id}::uuid, qi, p.id, '"o1"'::jsonb, 1000, (qi % 2 = 0), CASE WHEN qi % 2 = 0 THEN 900 ELSE 0 END FROM game_players p, generate_series(0, 19) AS qi WHERE p.room_id = ${id}::uuid`);
     await run(sql`/*scope:system*/ UPDATE game_rooms SET status = 'ended', ended_at = now(), current_index = 19 WHERE id = ${id}::uuid`);
     const dh = await host("datahub.datahub.create", { name: `Tải ${randomUUID().slice(0, 6)}` });
     const job = await host("game.room.export", { room_id: id, datahub_id: dh.id });

@@ -12,10 +12,12 @@ import { assertFileDownload } from "../system/file-gate";
 import type { Config } from "../../config";
 import type { StorageDriver } from "../../storage/types";
 import { effective, loadRoom, notifyRoom, type RoomRow, type SnapQuestion } from "./state";
-import { isRoomHost, manages, revealRoom } from "./rooms";
+import { revealRoom } from "./rooms";
+import { isRoomHost, manages, seatIn } from "./identity";
 
 type Ctx = HandlerCtx;
-const PLAY = { permission: "game:room:play" as const, aiAllowed: false };
+/** Open to a person with no account too (design module14 14.3): the caller is found by `seatIn`, never by the permission. */
+const PLAY = { permission: null, aiAllowed: false };
 const HOST = { permission: "form:form:create" as const };
 const RoomId = z.object({ room_id: Id });
 const iso = (v: unknown): string | null => (v ? (v instanceof Date ? v : new Date(String(v))).toISOString() : null);
@@ -42,7 +44,7 @@ function cleanAnswer(q: SnapQuestion, raw: string | string[]): string | string[]
 /** How many players (not sent out) answered the question, and how many there are. */
 async function answerCount(db: Executor, roomId: string, index: number): Promise<{ answered: number; players: number }> {
   const r = await db.execute(sql`/*scope:system*/ SELECT
-      (SELECT count(*)::int FROM game_answers a JOIN game_players p ON p.room_id = a.room_id AND p.user_id = a.user_id WHERE a.room_id = ${roomId}::uuid AND a.question_index = ${index}::int AND NOT p.kicked) AS answered,
+      (SELECT count(*)::int FROM game_answers a JOIN game_players p ON p.id = a.player_id WHERE a.room_id = ${roomId}::uuid AND a.question_index = ${index}::int AND NOT p.kicked) AS answered,
       (SELECT count(*)::int FROM game_players WHERE room_id = ${roomId}::uuid AND NOT kicked) AS players`);
   return r.rows[0] as { answered: number; players: number };
 }
@@ -61,20 +63,19 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
       output: z.object({ accepted: z.boolean(), already_answered: z.boolean(), revealed: z.boolean() }),
       http: { method: "POST", path: "/game/rooms/:room_id/answers" },
       handler: async (ctx, i) => {
-        if (ctx.actor.via === "api" || ctx.actor.via === "mcp" || ctx.actor.via === "automation") throw new AppError("forbidden", "Chỉ trả lời được trên web, không qua token, kết nối AI hay automation.", { reason: "game_no_ai" });
         const room = await loadRoom(ctx.db, sql`id = ${i.room_id}::uuid`);
         if (!room) throw new AppError("not_found", "Không tìm thấy phòng.");
-        const me = (await ctx.db.execute(sql`/*scope:system*/ SELECT kicked FROM game_players WHERE room_id = ${room.id}::uuid AND user_id = ${ctx.actor.userId}::uuid`)).rows[0] as { kicked: boolean } | undefined;
-        if (!me) throw new AppError("forbidden", "Bạn chưa vào phòng này.");
-        if (me.kicked) throw new AppError("forbidden", "Bạn đã được mời ra khỏi phòng.", { reason: "kicked" });
+        if (ctx.actor && ctx.actor.via !== "web") throw new AppError("forbidden", "Chỉ trả lời được trên web, không qua token, kết nối AI hay automation.", { reason: "game_no_ai" });
+        const player = (await seatIn({ ...ctx, secret: cfg.AUTH_SECRET }, room, { write: true })).player;
+        if (!player) throw new AppError("forbidden", "Bạn chưa vào phòng này.");
         const now = Date.now();
         const eff = effective(room, now);
         const q = room.questions[i.question_index];
         if (!q || room.currentIndex !== i.question_index || eff.status !== "question" || eff.timeUp) throw new AppError("conflict", "Câu hỏi đã đóng.", { reason: "question_closed" });
         const answer = cleanAnswer(q, i.answer);
         const elapsed = Math.min(q.time_limit * 1000, Math.max(0, now - (room.answersOpenAt?.getTime() ?? now)));
-        const ins = await ctx.db.execute(sql`/*scope:system*/ INSERT INTO game_answers (room_id, question_index, user_id, answer, received_at, elapsed_ms)
-          VALUES (${room.id}::uuid, ${i.question_index}::int, ${ctx.actor.userId}::uuid, ${JSON.stringify(answer)}::jsonb, ${new Date(now)}, ${Math.round(elapsed)}::int) ON CONFLICT DO NOTHING RETURNING user_id`);
+        const ins = await ctx.db.execute(sql`/*scope:system*/ INSERT INTO game_answers (room_id, question_index, player_id, answer, received_at, elapsed_ms)
+          VALUES (${room.id}::uuid, ${i.question_index}::int, ${player.id}::uuid, ${JSON.stringify(answer)}::jsonb, ${new Date(now)}, ${Math.round(elapsed)}::int) ON CONFLICT DO NOTHING RETURNING player_id`);
         if (ins.rows.length === 0) return { accepted: true, already_answered: true, revealed: false };
         const n = await answerCount(ctx.db, room.id, i.question_index);
         await notifyRoom(ctx.db, { room_id: room.id, seq: room.seq, kind: "answered", audience: "host", data: { answered: n.answered, players: n.players } });
@@ -113,16 +114,16 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
       handler: async (ctx, i) => {
         const room = await loadRoom(ctx.db, sql`id = ${i.room_id}::uuid`);
         if (!room) throw new AppError("not_found", "Không tìm thấy phòng.");
-        const me = (await ctx.db.execute(sql`/*scope:system*/ SELECT nickname, score, streak, correct_count, kicked FROM game_players WHERE room_id = ${room.id}::uuid AND user_id = ${ctx.actor.userId}::uuid`)).rows[0] as
-          | { nickname: string; score: number; streak: number; correct_count: number; kicked: boolean } | undefined;
-        if (!me) throw new AppError("forbidden", "Bạn chưa vào phòng này.");
-        if (me.kicked) throw new AppError("forbidden", "Bạn đã được mời ra khỏi phòng.", { reason: "kicked" });
+        const player = (await seatIn({ ...ctx, secret: cfg.AUTH_SECRET }, room)).player;
+        if (!player) throw new AppError("forbidden", "Bạn chưa vào phòng này.");
+        const me = (await ctx.db.execute(sql`/*scope:system*/ SELECT nickname, score, streak, correct_count FROM game_players WHERE id = ${player.id}::uuid`)).rows[0] as
+          { nickname: string; score: number; streak: number; correct_count: number };
         const stat = (await ctx.db.execute(sql`/*scope:system*/ SELECT count(*) FILTER (WHERE score > ${me.score}::int)::int AS higher, count(*)::int AS total FROM game_players WHERE room_id = ${room.id}::uuid AND NOT kicked`)).rows[0] as { higher: number; total: number };
-        const above = (await ctx.db.execute(sql`/*scope:system*/ SELECT nickname, score FROM game_players WHERE room_id = ${room.id}::uuid AND NOT kicked AND score > ${me.score}::int ORDER BY score, lower(nickname), user_id LIMIT 1`)).rows[0] as { nickname: string; score: number } | undefined;
+        const above = (await ctx.db.execute(sql`/*scope:system*/ SELECT nickname, score FROM game_players WHERE room_id = ${room.id}::uuid AND NOT kicked AND score > ${me.score}::int ORDER BY score, lower(nickname), id LIMIT 1`)).rows[0] as { nickname: string; score: number } | undefined;
         const { status } = effective(room, Date.now());
         const idx = room.currentIndex;
         const revealedIdx = status === "reveal" || status === "leaderboard" || status === "ended" ? idx : status === "intro" || status === "question" ? idx - 1 : -1;
-        const mine = async (n: number) => (await ctx.db.execute(sql`/*scope:system*/ SELECT answer, correct, points FROM game_answers WHERE room_id = ${room.id}::uuid AND question_index = ${n}::int AND user_id = ${ctx.actor.userId}::uuid`)).rows[0] as { answer: unknown; correct: boolean | null; points: number } | undefined;
+        const mine = async (n: number) => (await ctx.db.execute(sql`/*scope:system*/ SELECT answer, correct, points FROM game_answers WHERE room_id = ${room.id}::uuid AND question_index = ${n}::int AND player_id = ${player.id}::uuid`)).rows[0] as { answer: unknown; correct: boolean | null; points: number } | undefined;
         let last: z.infer<typeof LastOut> | null = null;
         const lq = revealedIdx >= 0 ? room.questions[revealedIdx] : undefined;
         if (lq && !room.skipped.includes(revealedIdx)) {
@@ -161,14 +162,16 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
       input: RoomId,
       output: z.object({
         room: z.object({ id: Id, form_id: Id, pin: z.string(), status: z.string(), trial: z.boolean(), host_name: z.string(), created_at: z.string(), ended_at: z.string().nullable(), exported_at: z.string().nullable(), question_total: z.number().int() }),
-        players: z.array(z.object({ user_id: Id, nickname: z.string(), full_name: z.string(), score: z.number().int(), rank: z.number().int(), correct_count: z.number().int(), answered_count: z.number().int(), kicked: z.boolean() })),
+        fields: z.array(z.object({ key: z.string(), label: z.string(), required: z.boolean() })),
+        players: z.array(z.object({ player_id: Id, user_id: Id.nullable(), info: z.record(z.string(), z.string()), nickname: z.string(), full_name: z.string(), score: z.number().int(), rank: z.number().int(), correct_count: z.number().int(), answered_count: z.number().int(), kicked: z.boolean() })),
         questions: z.array(z.object({ index: z.number().int(), id: z.string(), label: z.string(), kind: z.string(), skipped: z.boolean(), answered: z.number().int(), right: z.number().int(), wrong: z.number().int(), counts: z.record(z.string(), z.number().int()), correct: z.unknown().nullable() })),
       }),
       http: { method: "GET", path: "/game/rooms/:room_id/results" },
       handler: async (ctx, i) => {
         const room = await loadRoom(ctx.db, sql`id = ${i.room_id}::uuid`);
         if (!room || !(await manages(ctx.db, room, ctx.actor.userId))) throw new AppError("not_found", "Không tìm thấy phòng.");
-        return resultsOf(ctx, room);
+        // What a player typed at the door goes to a person on the web, never to a token or an AI connection (design module14 14.5).
+        return resultsOf(ctx, room, ctx.actor.via === "web");
       },
     }),
 
@@ -302,12 +305,12 @@ function gameFileIds(cfg: FormConfig): Set<string> {
 export const RESULT_PLAYERS_MAX = 500;
 
 /** The numbers of a whole room (one place: the screen and the export of the results both start from the database, not from each other). */
-async function resultsOf(ctx: Pick<Ctx, "db">, room: RoomRow) {
+async function resultsOf(ctx: Pick<Ctx, "db">, room: RoomRow, withInfo: boolean) {
   const host = (await ctx.db.execute(sql`/*scope:system*/ SELECT full_name FROM users WHERE id = ${room.hostId}::uuid`)).rows[0] as { full_name: string };
-  const pl = await ctx.db.execute(sql`/*scope:system*/ SELECT p.user_id, p.nickname, u.full_name, p.score, p.correct_count, p.kicked, rank() OVER (ORDER BY p.score DESC)::int AS rank,
-      (SELECT count(*)::int FROM game_answers a WHERE a.room_id = p.room_id AND a.user_id = p.user_id) AS answered_count
-    FROM game_players p JOIN users u ON u.id = p.user_id WHERE p.room_id = ${room.id}::uuid AND NOT p.kicked ORDER BY p.score DESC, lower(p.nickname), p.user_id LIMIT ${RESULT_PLAYERS_MAX}`);
-  const an = await ctx.db.execute(sql`/*scope:system*/ SELECT a.question_index, a.answer, a.correct FROM game_answers a JOIN game_players p ON p.room_id = a.room_id AND p.user_id = a.user_id WHERE a.room_id = ${room.id}::uuid AND NOT p.kicked`);
+  const pl = await ctx.db.execute(sql`/*scope:system*/ SELECT p.id AS player_id, p.user_id, p.nickname, coalesce(u.full_name, p.info->>'full_name', '') AS full_name, p.info, p.score, p.correct_count, p.kicked, rank() OVER (ORDER BY p.score DESC)::int AS rank,
+      (SELECT count(*)::int FROM game_answers a WHERE a.player_id = p.id) AS answered_count
+    FROM game_players p LEFT JOIN users u ON u.id = p.user_id WHERE p.room_id = ${room.id}::uuid AND NOT p.kicked ORDER BY p.score DESC, lower(p.nickname), p.id LIMIT ${RESULT_PLAYERS_MAX}`);
+  const an = await ctx.db.execute(sql`/*scope:system*/ SELECT a.question_index, a.answer, a.correct FROM game_answers a JOIN game_players p ON p.id = a.player_id WHERE a.room_id = ${room.id}::uuid AND NOT p.kicked`);
   const rows = an.rows as { question_index: number; answer: unknown; correct: boolean | null }[];
   const questions = room.questions.map((q, index) => {
     const mine = rows.filter((x) => x.question_index === index);
@@ -320,7 +323,8 @@ async function resultsOf(ctx: Pick<Ctx, "db">, room: RoomRow) {
   });
   return {
     room: { id: room.id, form_id: room.formId, pin: room.pin, status: room.status, trial: room.trial, host_name: host.full_name, created_at: room.createdAt.toISOString(), ended_at: iso(room.endedAt), exported_at: iso(room.exportedAt), question_total: room.questions.length },
-    players: (pl.rows as { user_id: string; nickname: string; full_name: string; score: number; correct_count: number; kicked: boolean; rank: number; answered_count: number }[]).map((p) => ({ user_id: p.user_id, nickname: p.nickname, full_name: p.full_name, score: p.score, rank: p.rank, correct_count: p.correct_count, answered_count: p.answered_count, kicked: !!p.kicked })),
+    fields: room.settings.fields,
+    players: (pl.rows as { player_id: string; user_id: string | null; nickname: string; full_name: string; info: Record<string, string>; score: number; correct_count: number; kicked: boolean; rank: number; answered_count: number }[]).map((p) => ({ player_id: p.player_id, user_id: p.user_id, nickname: p.nickname, full_name: withInfo || p.user_id ? p.full_name : "", info: withInfo ? p.info : {}, score: p.score, rank: p.rank, correct_count: p.correct_count, answered_count: p.answered_count, kicked: !!p.kicked })),
     questions,
   };
 }

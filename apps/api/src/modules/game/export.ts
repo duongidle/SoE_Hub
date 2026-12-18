@@ -7,7 +7,7 @@ import { assertJobRoom, callAs, cancelRequested, jobActor, JobCancelled, jobOut,
 import { Id, loadFormRow, liveColumns, type FormRow } from "../form/shared";
 import { shareResultTables } from "../form/editors";
 import { loadRoom, type RoomRow, type SnapQuestion } from "./state";
-import { manages } from "./rooms";
+import { manages } from "./identity";
 
 /**
  * `game.room.export` (design module14 9): writes the result of a finished room into two Datahub tables of the OWNER of the game, in the
@@ -180,7 +180,8 @@ async function createTable(env: JobEnv, owner: string, datahubId: string, base: 
   throw new AppError("conflict", "Không đặt được tên bảng kết quả. Đổi tên bảng cũ rồi thử lại.");
 }
 
-const keyOf = (roomId: string, userId: string, q?: number) => (q === undefined ? `${roomId}:${userId}` : `${roomId}:${userId}:${q}`);
+/** The key of a row of the result tables: the account when there is one (so a room written before 14J updates the same rows), else the player code. */
+const keyOf = (roomId: string, who: string, q?: number) => (q === undefined ? `${roomId}:${who}` : `${roomId}:${who}:${q}`);
 
 async function runGameExport(env: JobEnv, job: JobRow): Promise<void> {
   const p = job.params as unknown as ExportParams;
@@ -212,7 +213,9 @@ async function runGameExport(env: JobEnv, job: JobRow): Promise<void> {
   const own = await ownedTables(env.db, owner, [summaryId, detailId]);
   if (own.size !== 2) throw new AppError("conflict", "Bảng kết quả không còn hoặc không còn của chủ game. Chọn bảng khác.", { reason: "no_target" });
   await patchJob(env.db, job.id, { phase: "columns", datahubId: own.get(summaryId)!, tableId: summaryId });
-  const sumKeys = await ensureColumns(env, owner, summaryId, SUMMARY_COLUMNS);
+  // One column of the Tổng kết table for each box of the door of a public game (design module14 14.5).
+  const fieldCols: ColSpec[] = room.settings.fields.map((x) => ({ id: `f_${x.key}`, name: x.label, type: "text" }));
+  const sumKeys = await ensureColumns(env, owner, summaryId, [...SUMMARY_COLUMNS, ...fieldCols]);
   const detKeys = await ensureColumns(env, owner, detailId, DETAIL_COLUMNS, { sum: { target_table_id: summaryId, multiple: false } });
   if (p.mode !== "remembered") {
     await env.db.execute(sql`/*scope:system*/ UPDATE forms SET table_id = ${summaryId}::uuid, options = coalesce(options, '{}'::jsonb) || jsonb_build_object('game_detail_table_id', ${detailId}::text), version = version + 1, updated_at = now() WHERE id = ${f.id}::uuid`);
@@ -223,14 +226,14 @@ async function runGameExport(env: JobEnv, job: JobRow): Promise<void> {
 
   // 2. the data
   const label = `${room.pin} · ${vnDate(room.createdAt)}`;
-  const players = (await env.db.execute(sql`/*scope:system*/ SELECT p.user_id, p.nickname, u.full_name, p.score, p.correct_count, rank() OVER (ORDER BY p.score DESC)::int AS rank FROM game_players p JOIN users u ON u.id = p.user_id WHERE p.room_id = ${room.id}::uuid AND NOT p.kicked ORDER BY p.score DESC, lower(p.nickname), p.user_id`)).rows as
-    { user_id: string; nickname: string; full_name: string; score: number; correct_count: number; rank: number }[];
-  const answers = (await env.db.execute(sql`/*scope:system*/ SELECT a.user_id, a.question_index, a.answer, a.correct, a.points, a.elapsed_ms FROM game_answers a JOIN game_players p ON p.room_id = a.room_id AND p.user_id = a.user_id WHERE a.room_id = ${room.id}::uuid AND NOT p.kicked`)).rows as
-    { user_id: string; question_index: number; answer: unknown; correct: boolean | null; points: number; elapsed_ms: number }[];
+  const players = (await env.db.execute(sql`/*scope:system*/ SELECT p.id AS player_id, coalesce(p.user_id::text, p.id::text) AS who, p.user_id, p.nickname, coalesce(u.full_name, p.info->>'full_name', '') AS full_name, p.info, p.score, p.correct_count, rank() OVER (ORDER BY p.score DESC)::int AS rank FROM game_players p LEFT JOIN users u ON u.id = p.user_id WHERE p.room_id = ${room.id}::uuid AND NOT p.kicked ORDER BY p.score DESC, lower(p.nickname), p.id`)).rows as
+    { player_id: string; who: string; user_id: string | null; info: Record<string, string>; nickname: string; full_name: string; score: number; correct_count: number; rank: number }[];
+  const answers = (await env.db.execute(sql`/*scope:system*/ SELECT a.player_id, a.question_index, a.answer, a.correct, a.points, a.elapsed_ms FROM game_answers a JOIN game_players p ON p.id = a.player_id WHERE a.room_id = ${room.id}::uuid AND NOT p.kicked`)).rows as
+    { player_id: string; question_index: number; answer: unknown; correct: boolean | null; points: number; elapsed_ms: number }[];
   const withRows = new Set(answers.map((a) => a.question_index));
   const played = playedIndexes(room, withRows);
   const graded = played.filter((i) => room.questions[i]!.answer !== null).length;
-  const byUserQ = new Map(answers.map((a) => [`${a.user_id}:${a.question_index}`, a]));
+  const byUserQ = new Map(answers.map((a) => [`${a.player_id}:${a.question_index}`, a]));
   const total = players.length + players.length * played.length;
   let done = 0;
   await patchJob(env.db, job.id, { phase: "summary", progressTotal: total, progressDone: 0 });
@@ -243,12 +246,13 @@ async function runGameExport(env: JobEnv, job: JobRow): Promise<void> {
       op: "upsert",
       key: sumKeys.get("key")!,
       data: {
-        [sumKeys.get("user")!]: x.full_name, [sumKeys.get("nick")!]: x.nickname, [sumKeys.get("score")!]: x.score, [sumKeys.get("rank")!]: x.rank,
-        [sumKeys.get("right")!]: x.correct_count, [sumKeys.get("total")!]: graded, [sumKeys.get("room")!]: label, [sumKeys.get("at")!]: room.createdAt.toISOString(), [sumKeys.get("key")!]: keyOf(room.id, x.user_id),
+        [sumKeys.get("user")!]: x.user_id ? x.full_name : null, [sumKeys.get("nick")!]: x.nickname, [sumKeys.get("score")!]: x.score, [sumKeys.get("rank")!]: x.rank,
+        [sumKeys.get("right")!]: x.correct_count, [sumKeys.get("total")!]: graded, [sumKeys.get("room")!]: label, [sumKeys.get("at")!]: room.createdAt.toISOString(), [sumKeys.get("key")!]: keyOf(room.id, x.who),
+        ...Object.fromEntries(fieldCols.map((c) => [sumKeys.get(c.id)!, x.info?.[c.id.slice(2)] ?? null])),
       },
     }));
     const res = await callAs<{ results: { id: string }[] }>(env, owner, "datahub.row.batch", { table_id: summaryId, ops, labels: "true" });
-    chunk.forEach((x, n) => summaryRowIds.set(x.user_id, res.results[n]!.id));
+    chunk.forEach((x, n) => summaryRowIds.set(x.player_id, res.results[n]!.id));
     done += chunk.length;
     await patchJob(env.db, job.id, { progressDone: done });
   }
@@ -258,15 +262,15 @@ async function runGameExport(env: JobEnv, job: JobRow): Promise<void> {
   for (const x of players) {
     for (const qi of played) {
       const q = room.questions[qi]!;
-      const a = byUserQ.get(`${x.user_id}:${qi}`);
+      const a = byUserQ.get(`${x.player_id}:${qi}`);
       const result = q.answer === null ? null : a ? (a.correct ? "Đúng" : "Sai") : "Không trả lời";
       detailOps.push({
         op: "upsert",
         key: detKeys.get("key")!,
         data: {
-          [detKeys.get("sum")!]: [summaryRowIds.get(x.user_id)!], [detKeys.get("user")!]: x.full_name, [detKeys.get("room")!]: label, [detKeys.get("no")!]: qi + 1, [detKeys.get("q")!]: q.label,
+          [detKeys.get("sum")!]: [summaryRowIds.get(x.player_id)!], [detKeys.get("user")!]: x.user_id ? x.full_name : null, [detKeys.get("room")!]: label, [detKeys.get("no")!]: qi + 1, [detKeys.get("q")!]: q.label,
           [detKeys.get("kind")!]: KIND_LABEL[q.kind] ?? q.kind, [detKeys.get("chosen")!]: a ? answerText(q, a.answer) : null, [detKeys.get("result")!]: result,
-          [detKeys.get("points")!]: a ? a.points : 0, [detKeys.get("secs")!]: a ? Math.round(a.elapsed_ms / 10) / 100 : null, [detKeys.get("key")!]: keyOf(room.id, x.user_id, qi),
+          [detKeys.get("points")!]: a ? a.points : 0, [detKeys.get("secs")!]: a ? Math.round(a.elapsed_ms / 10) / 100 : null, [detKeys.get("key")!]: keyOf(room.id, x.who, qi),
         },
       });
     }

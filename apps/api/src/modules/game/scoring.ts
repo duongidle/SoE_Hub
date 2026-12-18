@@ -32,24 +32,24 @@ export function gameAnswerRight(q: SnapQuestion, given: unknown): boolean | null
 export async function scoreQuestion(ctx: Pick<HandlerCtx, "db">, room: RoomRow, index: number): Promise<void> {
   const q = room.questions[index];
   if (!q || room.skipped.includes(index) || q.answer === null) return;
-  const r = await ctx.db.execute(sql`/*scope:system*/ SELECT user_id, answer, elapsed_ms FROM game_answers WHERE room_id = ${room.id}::uuid AND question_index = ${index}::int AND correct IS NULL`);
-  const rows = r.rows as { user_id: string; answer: unknown; elapsed_ms: number }[];
+  const r = await ctx.db.execute(sql`/*scope:system*/ SELECT player_id, answer, elapsed_ms FROM game_answers WHERE room_id = ${room.id}::uuid AND question_index = ${index}::int AND correct IS NULL`);
+  const rows = r.rows as { player_id: string; answer: unknown; elapsed_ms: number }[];
   if (rows.length > 0) {
     const verdicts = rows.map((a) => {
       const right = gameAnswerRight(q, a.answer) === true;
-      return { user_id: a.user_id, right, points: right ? gamePoints(q.points_mode, q.time_limit, a.elapsed_ms) : 0 };
+      return { player_id: a.player_id, right, points: right ? gamePoints(q.points_mode, q.time_limit, a.elapsed_ms) : 0 };
     });
-    const ids = `{${verdicts.map((v) => v.user_id).join(",")}}`;
+    const ids = `{${verdicts.map((v) => v.player_id).join(",")}}`;
     const rights = `{${verdicts.map((v) => v.right).join(",")}}`;
     const pts = `{${verdicts.map((v) => v.points).join(",")}}`;
     await ctx.db.execute(sql`/*scope:system*/ UPDATE game_answers a SET correct = v.r, points = v.p
       FROM unnest(${ids}::uuid[], ${rights}::boolean[], ${pts}::int[]) AS v(u, r, p)
-      WHERE a.room_id = ${room.id}::uuid AND a.question_index = ${index}::int AND a.user_id = v.u`);
+      WHERE a.room_id = ${room.id}::uuid AND a.question_index = ${index}::int AND a.player_id = v.u`);
     await ctx.db.execute(sql`/*scope:system*/ UPDATE game_players p SET score = p.score + v.p, streak = CASE WHEN v.r THEN p.streak + 1 ELSE 0 END, correct_count = p.correct_count + CASE WHEN v.r THEN 1 ELSE 0 END
       FROM unnest(${ids}::uuid[], ${rights}::boolean[], ${pts}::int[]) AS v(u, r, p)
-      WHERE p.room_id = ${room.id}::uuid AND p.user_id = v.u`);
+      WHERE p.room_id = ${room.id}::uuid AND p.id = v.u`);
   }
   // Nobody to score for the ones who did not answer: their streak ends.
   await ctx.db.execute(sql`/*scope:system*/ UPDATE game_players p SET streak = 0 WHERE p.room_id = ${room.id}::uuid AND p.streak > 0
-    AND NOT EXISTS (SELECT 1 FROM game_answers a WHERE a.room_id = p.room_id AND a.question_index = ${index}::int AND a.user_id = p.user_id)`);
+    AND NOT EXISTS (SELECT 1 FROM game_answers a WHERE a.room_id = p.room_id AND a.question_index = ${index}::int AND a.player_id = p.id)`);
 }

@@ -5,9 +5,12 @@ import { AppError } from "@soe/shared";
 import { newId } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
-import { GAME_DEFAULTS, emptyConfig, gameKindOf, gameQuestions, gameSettingsOf, type Question } from "../form/config";
+import { GAME_DEFAULTS, GAME_FIELD_VALUE_MAX, emptyConfig, gameKindOf, gameQuestions, gameSettingsOf, type GameField, type Question } from "../form/config";
 import { createFormIn } from "../form/ops";
 import { canEditForm } from "../form/editors";
+import type { Config } from "../../config";
+import { assertPlayChannel, csrfOfToken, findPlayer, isRoomHost, hashPlayToken, newPlayToken, playCookieName, PLAY_COOKIE_SECONDS, roleIn, seatIn } from "./identity";
+import { assertPinAllowed, recordPinMiss } from "./pin-guard";
 import { Id, loadFormRow, versionConfig } from "../form/shared";
 import { scoreQuestion } from "./scoring";
 import {
@@ -17,7 +20,6 @@ import {
 type Ctx = HandlerCtx;
 type Raw = Record<string, unknown>;
 
-const PLAY = { permission: "game:room:play" as const, aiAllowed: false };
 const HOST = { permission: "form:form:create" as const, aiAllowed: false };
 const RoomId = z.object({ room_id: Id });
 export const ROOM_ENDED = "game.room.ended";
@@ -30,7 +32,7 @@ export const StateOut = z.object({ state: z.unknown(), host: z.unknown().optiona
 // ---------------------------------------------------------------------------------------------
 
 /** The room as the HOST sees it: the public state plus the people and the number of answers. */
-async function hostView(ctx: Ctx, room: RoomRow): Promise<{ state: PublicState; host: HostExtras }> {
+async function hostView(ctx: Pick<Ctx, "db">, room: RoomRow): Promise<{ state: PublicState; host: HostExtras }> {
   return { state: await publicState(ctx.db, room), host: await hostExtras(ctx.db, room) };
 }
 
@@ -95,39 +97,40 @@ async function finish(ctx: Ctx, room: RoomRow, status: "ended" | "cancelled"): P
 
 const pinOf = (): string => String(randomInt(100_000, 1_000_000));
 
-/**
- * Who may read a room, and as what: the host, a player who was not sent out, or a person of the game's organisers (its owner and co-organisers,
- * design module14 8a) who is not playing: they see and run the room as the host does. A co-organiser who joined the room as a player plays.
- */
-export async function roleIn(ctx: { db: Ctx["db"] }, room: RoomRow, userId: string): Promise<"host" | "player"> {
-  if (room.hostId === userId) return "host";
-  const p = await ctx.db.execute(sql`/*scope:system*/ SELECT kicked FROM game_players WHERE room_id = ${room.id}::uuid AND user_id = ${userId}::uuid`);
-  const row = p.rows[0] as { kicked: boolean } | undefined;
-  if (row?.kicked) throw new AppError("forbidden", "Bạn đã được mời ra khỏi phòng.", { reason: "kicked" });
-  if (row) return "player";
-  if (await canEditForm(ctx.db, room.formId, userId)) return "host";
-  throw new AppError("forbidden", "Bạn chưa vào phòng này.");
-}
-
-/** Does this person run the room (the host, or an organiser of the game who is not a player of it)? */
-export async function isRoomHost(db: Ctx["db"], room: RoomRow, userId: string): Promise<boolean> {
-  try {
-    return (await roleIn({ db }, room, userId)) === "host";
-  } catch {
-    return false;
-  }
-}
-
-/** The host or an organiser of the game: who may read the results, the history and the pictures of a room, and write the results out. */
-export async function manages(db: Ctx["db"], room: RoomRow, userId: string): Promise<boolean> {
-  return room.hostId === userId || (await canEditForm(db, room.formId, userId));
-}
-
 // ---------------------------------------------------------------------------------------------
 // operations
 // ---------------------------------------------------------------------------------------------
 
-export const roomOperations = [
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const PHONE_RE = /^[0-9+().\s-]{6,20}$/;
+
+/**
+ * What a person typed in the boxes of the door of a public game (design module14 14.1): only the boxes the game asks for, trimmed, the required ones
+ * present, the email only checked for its shape (no code is sent). A signed-in person's name and email fill an empty box of their own.
+ */
+function cleanInfo(fields: GameField[], raw: Record<string, string> | undefined, account: { full_name: string; email: string } | null): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const f of fields) {
+    let v = (raw?.[f.key] ?? "").replace(/\s+/g, " ").trim();
+    if (!v && account) v = f.key === "full_name" ? account.full_name : f.key === "email" ? account.email : "";
+    const bad = (message: string, reason: string) => new AppError("validation_error", message, { reason, field: f.key });
+    if (!v) {
+      if (f.required) throw bad(`Điền ${f.label}.`, "field_required");
+      continue;
+    }
+    if (v.length > GAME_FIELD_VALUE_MAX) throw bad(`${f.label} tối đa ${GAME_FIELD_VALUE_MAX} ký tự.`, "field_invalid");
+    if (f.key === "email" && !EMAIL_RE.test(v)) throw bad("Email chưa đúng dạng.", "field_invalid");
+    if (f.key === "phone" && !PHONE_RE.test(v)) throw bad("Số điện thoại chưa đúng.", "field_invalid");
+    out[f.key] = v;
+  }
+  return out;
+}
+
+/** The most people a room takes (design module14 14.4). */
+export const ROOM_PLAYERS_MAX = 300;
+
+export function roomOperations(cfg: Pick<Config, "AUTH_SECRET">) {
+  return [
   defineQuery({
     name: "game.game.list",
     summary: "Game của tôi và game được chia sẻ quyền sửa (form loại game): tên, số câu, phiên bản đã phát hành, phòng đang mở, vai trò (chủ hoặc đồng tổ chức), ảnh bìa (ảnh của câu đầu có ảnh) và lần mở phòng gần nhất (không tính chơi thử).",
@@ -210,48 +213,139 @@ export const roomOperations = [
     },
   }),
 
+  defineQuery({
+    name: "game.room.lookup",
+    summary: "Tra mã PIN trước khi vào: phòng nội bộ hay công khai, cần đăng nhập không, các ô thông tin phải điền. Không cần đăng nhập.",
+    description: "Phòng nội bộ mà chưa đăng nhập chỉ trả `login_required: true`: không tên game, không câu hỏi. Mã PIN không có phòng, hoặc phòng nội bộ khi chưa đăng nhập, tính là một lần nhập sai: 30 lần sai trong 10 phút cùng một IP thì bị chặn (`rate_limited`, `reason: pin_rate`). Người đã vào phòng này (cùng trình duyệt) nhận thêm `room_id` và `nickname` để vào lại thẳng.",
+    permission: null,
+    aiAllowed: false,
+    input: z.object({ pin: z.string().trim().regex(/^\d{6}$/, "Mã PIN gồm 6 chữ số.") }),
+    output: z.object({
+      access: z.enum(["internal", "public"]),
+      login_required: z.boolean(),
+      trial: z.boolean(),
+      locked: z.boolean(),
+      fields: z.array(z.object({ key: z.string(), label: z.string(), required: z.boolean() })),
+      room_id: Id.nullable(),
+      nickname: z.string().nullable(),
+    }),
+    http: { method: "GET", path: "/game/rooms/lookup" },
+    handler: async (ctx, i) => {
+      const ip = ctx.client?.ip ?? null;
+      assertPinAllowed(ip);
+      if (ctx.actor) assertPlayChannel(ctx.actor);
+      const room = await loadRoom(ctx.db, sql`pin = ${i.pin} AND status NOT IN ('ended', 'cancelled')`);
+      if (!room) {
+        recordPinMiss(ip);
+        throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
+      }
+      const open = room.settings.access === "public";
+      if (!open && !ctx.actor) {
+        recordPinMiss(ip);
+        return { access: "internal" as const, login_required: true, trial: false, locked: false, fields: [], room_id: null, nickname: null };
+      }
+      const me = await findPlayer(ctx, room);
+      return {
+        access: room.settings.access,
+        login_required: false,
+        trial: room.trial,
+        locked: room.lockJoin,
+        fields: room.settings.fields.map((f) => ({ key: f.key, label: f.label, required: f.required })),
+        room_id: me && !me.kicked ? room.id : null,
+        nickname: me && !me.kicked ? me.nickname : null,
+      };
+    },
+  }),
+
   defineCommand({
     name: "game.room.join",
-    summary: "Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng người khác trong phòng). Vào lại phòng đã vào thì giữ biệt danh cũ. Guest không vào được.",
-    ...PLAY,
+    summary: "Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng người khác trong phòng). Phòng công khai: không cần đăng nhập, điền thêm các ô thông tin của game. Vào lại phòng đã vào thì giữ biệt danh cũ.",
+    description: "Phòng nội bộ cần đăng nhập SoE Hub (kể cả Guest): chưa đăng nhập thì trả `unauthenticated` với `reason: login_required`. Người chưa đăng nhập vào phòng công khai nhận một cookie httpOnly riêng của phòng đó (`soe_play_*`) và `csrf`: mọi lệnh ghi sau đó (trả lời) phải gửi `csrf` trong header `X-CSRF-Token`. Mã PIN sai tính vào giới hạn 30 lần trong 10 phút cùng một IP; người vào đúng không bị đếm. Tối đa 300 người một phòng. Không qua token, kết nối AI hay automation.",
+    permission: null,
+    aiAllowed: false,
     audit: "none",
-    input: z.object({ pin: z.string().trim().regex(/^\d{6}$/, "Mã PIN gồm 6 chữ số."), nickname: z.string().normalize("NFC").trim().min(1).max(20) }),
-    output: z.object({ room_id: Id, nickname: z.string(), state: z.unknown() }),
-    http: { method: "POST", path: "/game/rooms/join" },
+    input: z.object({
+      pin: z.string().trim().regex(/^\d{6}$/, "Mã PIN gồm 6 chữ số."),
+      nickname: z.string().normalize("NFC").trim().min(1).max(20),
+      info: z.record(z.string().max(30), z.string().max(500)).refine((o) => Object.keys(o).length <= 10, "Quá nhiều ô.").optional(),
+    }),
+    output: z.object({ room_id: Id, nickname: z.string(), player_id: Id, anonymous: z.boolean(), csrf: z.string().nullable(), state: z.unknown() }),
+    http: {
+      method: "POST",
+      path: "/game/rooms/join",
+      respond: (r: unknown, res) => {
+        const { token, ...data } = r as { token?: string | null; room_id: string };
+        if (token) res.setCookie(playCookieName(data.room_id), token, { httpOnly: true, maxAgeSeconds: PLAY_COOKIE_SECONDS });
+        return data;
+      },
+    },
     handler: async (ctx, i) => {
-      const room = await loadRoom(ctx.db, sql`pin = ${i.pin} AND status NOT IN ('ended', 'cancelled')`);
+      const ip = ctx.client?.ip ?? null;
+      assertPinAllowed(ip);
+      if (ctx.actor) assertPlayChannel(ctx.actor);
+      const found = await loadRoom(ctx.db, sql`pin = ${i.pin} AND status NOT IN ('ended', 'cancelled')`);
       // A trial room is joined like a real one (design module14 8a, Dương 18/12).
-      if (!room) throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
-      if (room.hostId === ctx.actor.userId && !room.trial) throw new AppError("conflict", "Bạn đang dẫn phòng này, không vào chơi được.", { reason: "is_host" });
-      const me = (await ctx.db.execute(sql`/*scope:system*/ SELECT nickname, kicked FROM game_players WHERE room_id = ${room.id}::uuid AND user_id = ${ctx.actor.userId}::uuid`)).rows[0] as { nickname: string; kicked: boolean } | undefined;
-      if (me?.kicked) throw new AppError("forbidden", "Bạn đã được mời ra khỏi phòng này.", { reason: "kicked" });
-      if (me) return { room_id: room.id, nickname: me.nickname, state: await publicState(ctx.db, room) };
-      if (room.lockJoin) throw new AppError("conflict", "Phòng đã khoá, không vào thêm được.", { reason: "locked" });
-      const ins = await ctx.db.execute(sql`/*scope:system*/ INSERT INTO game_players (room_id, user_id, nickname) VALUES (${room.id}::uuid, ${ctx.actor.userId}::uuid, ${i.nickname}) ON CONFLICT DO NOTHING RETURNING nickname`);
-      if (!ins.rows[0]) {
-        // Either a parallel join of the same person (fine: read it back) or the nickname belongs to somebody else.
-        const again = (await ctx.db.execute(sql`/*scope:system*/ SELECT nickname FROM game_players WHERE room_id = ${room.id}::uuid AND user_id = ${ctx.actor.userId}::uuid`)).rows[0] as { nickname: string } | undefined;
-        if (!again) throw new AppError("conflict", "Biệt danh này đã có người dùng trong phòng.", { reason: "nickname_taken" });
-        return { room_id: room.id, nickname: again.nickname, state: await publicState(ctx.db, room) };
+      if (!found) {
+        recordPinMiss(ip);
+        throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
       }
-      const count = ((await ctx.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM game_players WHERE room_id = ${room.id}::uuid AND NOT kicked`)).rows[0] as { n: number }).n;
-      await notifyRoom(ctx.db, { room_id: room.id, seq: room.seq, kind: "players", audience: "host", data: { count, nickname: i.nickname, user_id: ctx.actor.userId } });
-      return { room_id: room.id, nickname: i.nickname, state: await publicState(ctx.db, room) };
+      const open = found.settings.access === "public";
+      if (!open && !ctx.actor) {
+        recordPinMiss(ip);
+        throw new AppError("unauthenticated", "Phòng này cần đăng nhập SoE Hub.", { reason: "login_required" });
+      }
+      const out = async (room: RoomRow, p: { id: string; nickname: string; anonymous: boolean; token: string | null }, token: string | null) => ({
+        room_id: room.id,
+        nickname: p.nickname,
+        player_id: p.id,
+        anonymous: p.anonymous,
+        csrf: p.anonymous && p.token ? csrfOfToken(cfg.AUTH_SECRET, p.token) : null,
+        token,
+        state: await publicState(ctx.db, room),
+      });
+      const me = await findPlayer(ctx, found);
+      if (me?.kicked) throw new AppError("forbidden", "Bạn đã được mời ra khỏi phòng này.", { reason: "kicked" });
+      if (me) return out(found, me, null);
+      if (ctx.actor && found.hostId === ctx.actor.userId && !found.trial) throw new AppError("conflict", "Bạn đang dẫn phòng này, không vào chơi được.", { reason: "is_host" });
+      // Joins of one room go one at a time: the cap of people and the unique nickname are checked against a room nobody else is joining.
+      const room = (await loadRoom(ctx.db, sql`id = ${found.id}::uuid`, { lock: true }))!;
+      if (!isLive(room.status)) throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
+      if (room.lockJoin) throw new AppError("conflict", "Phòng đã khoá, không vào thêm được.", { reason: "locked" });
+      const n0 = ((await ctx.db.execute(sql`/*scope:system*/ SELECT count(*)::int AS n FROM game_players WHERE room_id = ${room.id}::uuid AND NOT kicked`)).rows[0] as { n: number }).n;
+      if (n0 >= ROOM_PLAYERS_MAX) throw new AppError("conflict", `Phòng đã đủ ${ROOM_PLAYERS_MAX} người.`, { reason: "room_full" });
+      let account: { full_name: string; email: string } | null = null;
+      if (ctx.actor) account = ((await ctx.db.execute(sql`/*scope:system*/ SELECT full_name, email FROM users WHERE id = ${ctx.actor.userId}::uuid`)).rows[0] as { full_name: string; email: string } | undefined) ?? null;
+      const info = cleanInfo(room.settings.fields, i.info, account);
+      const token = ctx.actor ? null : newPlayToken();
+      const ins = await ctx.db.execute(sql`/*scope:system*/ INSERT INTO game_players (id, room_id, user_id, token_hash, nickname, info)
+        VALUES (${newId()}::uuid, ${room.id}::uuid, ${ctx.actor?.userId ?? null}::uuid, ${token ? hashPlayToken(token) : null}, ${i.nickname}, ${JSON.stringify(info)}::jsonb) ON CONFLICT DO NOTHING RETURNING id`);
+      if (!ins.rows[0]) {
+        // The same signed-in person in two tabs at once is read back as itself; anything else means the nickname is somebody else's.
+        const again = ctx.actor ? await findPlayer(ctx, room) : null;
+        if (!again) throw new AppError("conflict", "Biệt danh này đã có người dùng trong phòng.", { reason: "nickname_taken" });
+        return out(room, again, null);
+      }
+      const id = (ins.rows[0] as { id: string }).id;
+      await notifyRoom(ctx.db, { room_id: room.id, seq: room.seq, kind: "players", audience: "host", data: { count: n0 + 1, nickname: i.nickname, player_id: id } });
+      return out(room, { id, nickname: i.nickname, anonymous: !ctx.actor, token }, token);
     },
   }),
 
   defineQuery({
     name: "game.room.state",
-    summary: "Trạng thái công khai của phòng (host và người chơi). Không có đáp án khi câu còn mở. Host nhận thêm danh sách người chơi và số người đã trả lời. Dùng khi mở lại trang hoặc nối lại luồng.",
-    ...PLAY,
+    summary: "Trạng thái công khai của phòng (host và người chơi, có tài khoản hay không). Không có đáp án khi câu còn mở. Host nhận thêm danh sách người chơi và số người đã trả lời. Dùng khi mở lại trang hoặc nối lại luồng.",
+    description: "Người chưa đăng nhập dùng cookie của phòng (`soe_play_*`); cookie của phòng khác hoặc không có cookie thì `not_found`. `you` là người đang gọi (null với host chưa vào chơi).",
+    permission: null,
+    aiAllowed: false,
     input: RoomId,
-    output: StateOut,
+    output: StateOut.extend({ you: z.object({ player_id: Id, nickname: z.string(), anonymous: z.boolean(), csrf: z.string().nullable() }).nullable() }),
     http: { method: "GET", path: "/game/rooms/:room_id/state" },
     handler: async (ctx, i) => {
       const room = await loadRoom(ctx.db, sql`id = ${i.room_id}::uuid`);
       if (!room) throw new AppError("not_found", "Không tìm thấy phòng.");
-      const role = await roleIn(ctx, room, ctx.actor.userId);
-      return role === "host" ? hostView(ctx, room) : { state: await publicState(ctx.db, room) };
+      const seat = await seatIn({ ...ctx, secret: cfg.AUTH_SECRET }, room);
+      const you = seat.player ? { player_id: seat.player.id, nickname: seat.player.nickname, anonymous: seat.player.anonymous, csrf: seat.player.anonymous && seat.player.token ? csrfOfToken(cfg.AUTH_SECRET, seat.player.token) : null } : null;
+      return seat.role === "host" ? { ...(await hostView(ctx, room)), you } : { state: await publicState(ctx.db, room), you };
     },
   }),
 
@@ -340,15 +434,15 @@ export const roomOperations = [
     name: "game.room.kick",
     summary: "Mời một người chơi ra khỏi phòng. Người đó không vào lại được phòng này.",
     ...HOST,
-    input: RoomId.extend({ user_id: Id, seq: Seq.optional() }),
+    input: RoomId.extend({ player_id: Id.optional(), user_id: Id.optional(), seq: Seq.optional() }).refine((x) => !!x.player_id || !!x.user_id, "Cần player_id."),
     output: StateOut,
     http: { method: "POST", path: "/game/rooms/:room_id/kick" },
     handler: async (ctx, i) => {
       const room = await hostRoom(ctx, i.room_id, i.seq);
-      const r = await ctx.db.execute(sql`/*scope:system*/ UPDATE game_players SET kicked = true WHERE room_id = ${room.id}::uuid AND user_id = ${i.user_id}::uuid RETURNING nickname`);
+      const r = await ctx.db.execute(sql`/*scope:system*/ UPDATE game_players SET kicked = true WHERE room_id = ${room.id}::uuid AND ${i.player_id ? sql`id = ${i.player_id}::uuid` : sql`user_id = ${i.user_id}::uuid`} RETURNING id, nickname`);
       if (!r.rows[0]) throw new AppError("not_found", "Người này không ở trong phòng.");
-      ctx.audit({ type: "game_room", id: room.id, details: { kicked_user_id: i.user_id, nickname: (r.rows[0] as { nickname: string }).nickname } });
-      await notifyRoom(ctx.db, { room_id: room.id, seq: room.seq, kind: "kick", audience: "all", data: { user_id: i.user_id } });
+      ctx.audit({ type: "game_room", id: room.id, details: { kicked_player_id: (r.rows[0] as { id: string }).id, nickname: (r.rows[0] as { nickname: string }).nickname } });
+      await notifyRoom(ctx.db, { room_id: room.id, seq: room.seq, kind: "kick", audience: "all", data: { player_id: (r.rows[0] as { id: string }).id } });
       return hostView(ctx, room);
     },
   }),
@@ -367,7 +461,8 @@ export const roomOperations = [
       return finish(ctx, room, i.cancel ? "cancelled" : "ended");
     },
   }),
-];
+  ];
+}
 
 /** One question of the published game as the room keeps it (defaults filled in). */
 function snapshot(q: Question): SnapQuestion {

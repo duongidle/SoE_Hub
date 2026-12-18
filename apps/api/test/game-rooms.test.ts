@@ -181,9 +181,11 @@ describe("room: open and join", () => {
     expect((await fails(p1("game.room.join", { pin: "12", nickname: "A" }))).code).toBe("validation_error");
     expect((await fails(p1("game.room.join", { pin: "000000", nickname: "A" }))).code).toBe("not_found");
   });
-  it("a Guest cannot play; the host cannot join its own room", async () => {
+  it("a Guest with an account plays an internal room, but does not open or write; the host cannot join its own room", async () => {
     const r = await openRoom();
-    expect((await fails(guest("game.room.join", { pin: r.pin, nickname: "Khách" }))).code).toBe("forbidden");
+    expect((await guest("game.room.join", { pin: r.pin, nickname: "Khách" })).nickname).toBe("Khách");
+    expect((await fails(guest("game.room.start", { room_id: r.id, seq: 0 }))).code).toBe("forbidden");
+    expect((await fails(guest("game.game.list"))).code).toBe("forbidden");
     expect((await fails(host("game.room.join", { pin: r.pin, nickname: "Host" }))).details.reason).toBe("is_host");
   });
   it("at most 10 rooms a host leaves open", async () => {
@@ -331,9 +333,8 @@ describe("room: the flow", () => {
 });
 
 describe("trial room", () => {
-  it("anybody with the PIN gets in (not a guest) and plays it through; the room goes after the grace time, not at once", async () => {
+  it("anybody with the PIN gets in and plays it through; the room goes after the grace time, not at once", async () => {
     const r = await openRoom({ trial: true, blocks: [q("x", "single_select", { options: opts(3), answer: "o1", points_mode: 1000 })] });
-    expect((await fails(guest("game.room.join", { pin: r.pin, nickname: "Khách" }))).code).toBe("forbidden");
     expect((await fails(p1("game.room.join", { pin: "000000", nickname: "A" }))).code).toBe("not_found");
     expect((await p1("game.room.join", { pin: r.pin, nickname: "A" })).nickname).toBe("A");
     expect((await host("game.room.join", { pin: r.pin, nickname: "Thử" })).nickname).toBe("Thử");
@@ -392,7 +393,7 @@ describe("signals (pg_notify soe_game)", () => {
     expect((st.data as { status: string }).status).toBe("intro");
     await host("game.room.kick", { room_id: r.id, user_id: org.userA2.id });
     await waitFor(() => signals.some((s) => s.room_id === r.id && s.kind === "kick"));
-    expect(signals.find((s) => s.room_id === r.id && s.kind === "kick")!.data).toEqual({ user_id: org.userA2.id });
+    expect(signals.find((s) => s.room_id === r.id && s.kind === "kick")!.data).toMatchObject({ player_id: expect.any(String) });
     for (const s of signals.filter((x) => x.room_id === r.id)) {
       expect(JSON.stringify(s)).not.toContain('"answer"');
       expect(JSON.stringify(s)).not.toContain('"correct"');
@@ -423,7 +424,8 @@ describe("stream", () => {
     // Not in the room / a Guest / no login: refused before the stream opens.
     expect((await get(org.userB1.id)).statusCode).toBe(403);
     expect((await get(org.guestData.id)).statusCode).toBe(403);
-    expect((await t.app.inject({ method: "GET", url: `/api/v1/game/rooms/${r.id}/stream` })).statusCode).toBe(401);
+    // Nobody signed in and no cookie of this room: the room is not found (it says nothing about the room).
+    expect((await t.app.inject({ method: "GET", url: `/api/v1/game/rooms/${r.id}/stream` })).statusCode).toBe(404);
     expect((await t.app.inject({ method: "GET", url: `/api/v1/game/rooms/${randomUUID()}/stream`, headers: { "x-dev-actor": org.userA2.id } })).statusCode).toBe(404);
   });
   it("really streams: the player does not get host-only signals, the host does; a kicked player's stream ends; a lost listener tells everybody to reload", async () => {

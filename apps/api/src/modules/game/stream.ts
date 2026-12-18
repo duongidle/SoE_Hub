@@ -1,9 +1,9 @@
 import { sql } from "drizzle-orm";
-import type { FastifyInstance, FastifyRequest } from "fastify";
-import { AppError, type Actor } from "@soe/shared";
+import type { FastifyInstance } from "fastify";
+import { AppError } from "@soe/shared";
 import type { Executor } from "@soe/db";
 import type { SseHub } from "../../http/sse";
-import { roleIn } from "./rooms";
+import { playCredentialsOf, seatIn } from "./identity";
 import { loadRoom, type GameSignal } from "./state";
 
 /**
@@ -12,15 +12,17 @@ import { loadRoom, type GameSignal } from "./state";
  * host only. Signals carry the state (never the right answer while a question is open) and `seq`; a client that sees `seq` jump, or that the
  * stream was lost, calls `game.room.state`. When the database listener of this process reconnects every stream sends `reload`.
  */
-export function registerGameStream(app: FastifyInstance, deps: { sse: SseHub | null; db: Executor; requireAccess: (req: FastifyRequest, permission: string, command: string) => Promise<Actor> }): void {
+export function registerGameStream(app: FastifyInstance, deps: { sse: SseHub | null; db: Executor }): void {
   app.get("/api/v1/game/rooms/:room_id/stream", async (req, reply) => {
-    const actor = await deps.requireAccess(req, "game:room:play", "game.room.stream");
     if (!deps.sse) throw new AppError("unavailable", "Luồng sự kiện chưa bật.");
     const roomId = String((req.params as { room_id?: string }).room_id ?? "");
     if (!/^[0-9a-f-]{36}$/i.test(roomId)) throw new AppError("not_found", "Không tìm thấy phòng.");
     const room = await loadRoom(deps.db, sql`id = ${roomId}::uuid`);
     if (!room) throw new AppError("not_found", "Không tìm thấy phòng.");
-    const role = await roleIn({ db: deps.db }, room, actor.userId);
+    // A person with an account (any role, guests too) or an anonymous player of a public game with the cookie of THIS room; nobody else.
+    const seat = await seatIn({ db: deps.db, actor: req.actor, play: playCredentialsOf(req.headers), secret: "" }, room);
+    const role = seat.role;
+    const myId = seat.player?.id ?? null;
     reply.hijack();
     const res = reply.raw;
     res.writeHead(200, { "content-type": "text/event-stream; charset=utf-8", "cache-control": "no-store, no-transform", connection: "keep-alive", "x-accel-buffering": "no" });
@@ -36,7 +38,7 @@ export function registerGameStream(app: FastifyInstance, deps: { sse: SseHub | n
       if (sig.room_id !== roomId) return;
       if (sig.audience === "host" && role !== "host") return;
       res.write(`id: ${sig.seq}\nevent: ${sig.kind}\ndata: ${JSON.stringify(sig)}\n\n`);
-      if (sig.kind === "kick" && (sig.data as { user_id?: string } | undefined)?.user_id === actor.userId) {
+      if (sig.kind === "kick" && myId !== null && (sig.data as { player_id?: string } | undefined)?.player_id === myId) {
         clearInterval(ping);
         unsubscribe();
         res.end();

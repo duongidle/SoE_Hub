@@ -10,7 +10,7 @@ export { sweepGameRooms } from "./maintenance";
 
 /** Module 14 (Stage 14A): game rooms, players, the live state. */
 export function gameOperations(cfg: Config, storage: StorageDriver) {
-  return [...roomOperations, ...answerOperations(cfg, storage), ...gameExportOperations];
+  return [...roomOperations(cfg), ...answerOperations(cfg, storage), ...gameExportOperations];
 }
 
 for (const t of ["game_rooms", "game_players", "game_answers"]) registerOwnedTable(t);

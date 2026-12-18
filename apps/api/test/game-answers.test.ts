@@ -66,7 +66,7 @@ async function started(players: ReturnType<typeof as>[], blocks?: unknown[]) {
 const open = (id: string, deadline = 10_000) =>
   run(sql`/*scope:system*/ UPDATE game_rooms SET answers_open_at = now() - interval '1 second', deadline = now() + (${deadline}::int * interval '1 millisecond') WHERE id = ${id}::uuid`);
 const setElapsed = (id: string, userId: string, qi: number, ms: number) =>
-  run(sql`/*scope:system*/ UPDATE game_answers SET elapsed_ms = ${ms}::int WHERE room_id = ${id}::uuid AND user_id = ${userId}::uuid AND question_index = ${qi}::int`);
+  run(sql`/*scope:system*/ UPDATE game_answers SET elapsed_ms = ${ms}::int WHERE room_id = ${id}::uuid AND player_id = (SELECT id FROM game_players WHERE room_id = ${id}::uuid AND user_id = ${userId}::uuid) AND question_index = ${qi}::int`);
 const seqOf = async (id: string) => ((await run(sql`/*scope:system*/ SELECT seq FROM game_rooms WHERE id = ${id}::uuid`)).rows[0] as { seq: number }).seq;
 
 describe("points and the judge", () => {
@@ -179,7 +179,7 @@ describe("game.answer.submit and scoring", () => {
     expect((await fails(p2("game.answer.submit", { room_id: id, question_index: 0, answer: "nope" }))).details.reason).toBe("bad_answer");
     expect((await fails(p2("game.answer.submit", { room_id: id, question_index: 0, answer: ["o1", "o2"] }))).details.reason).toBe("bad_answer");
     expect((await fails(as(t, org.userA2.id, "api")("game.answer.submit", { room_id: id, question_index: 0, answer: "o1" }))).details.reason).toBe("game_no_ai");
-    expect((await fails(as(t, org.userA2.id, "mcp")("game.answer.submit", { room_id: id, question_index: 0, answer: "o1" }))).code).toBe("ai_not_allowed");
+    expect((await fails(as(t, org.userA2.id, "mcp")("game.answer.submit", { room_id: id, question_index: 0, answer: "o1" }))).details.reason).toBe("game_no_ai");
     expect((await fails(stranger("game.answer.submit", { room_id: id, question_index: 0, answer: "o1" }))).code).toBe("forbidden");
     expect((await fails(host("game.answer.submit", { room_id: id, question_index: 0, answer: "o1" }))).code).toBe("forbidden");
     // past the deadline and the grace

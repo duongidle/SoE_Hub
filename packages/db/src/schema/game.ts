@@ -53,16 +53,24 @@ export const gameRooms = pgTable(
   ],
 );
 
+/**
+ * A person in a room. `id` is the player code every game query uses. `user_id` is the account of a signed-in player; an anonymous player of a public
+ * game has none (design module14 14.3) and a secret in a cookie instead: only its SHA-256 is kept (`token_hash`). `info` holds what the player filled
+ * in at the door (design module14 14.1): never sent to a player screen, a signal, the audit log or the AI.
+ */
 export const gamePlayers = pgTable(
   "game_players",
   {
+    id: uuid("id").primaryKey().$defaultFn(newId),
     roomId: uuid("room_id")
       .notNull()
       .references(() => gameRooms.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
-      .notNull()
-      .references(() => users.id),
+    userId: uuid("user_id").references(() => users.id),
+    tokenHash: text("token_hash"),
     nickname: text("nickname").notNull(),
+    info: jsonb("info")
+      .notNull()
+      .default(sql`'{}'::jsonb`),
     score: integer("score").notNull().default(0),
     streak: integer("streak").notNull().default(0),
     correctCount: integer("correct_count").notNull().default(0),
@@ -70,7 +78,12 @@ export const gamePlayers = pgTable(
     lastSeenAt: timestamp("last_seen_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     kicked: boolean("kicked").notNull().default(false),
   },
-  (t) => [primaryKey({ columns: [t.roomId, t.userId] }), uniqueIndex("game_players_nickname_uq").on(t.roomId, sql`lower(${t.nickname})`), index("game_players_rank_idx").on(t.roomId, t.score.desc())],
+  (t) => [
+    uniqueIndex("game_players_user_uq").on(t.roomId, t.userId).where(sql`user_id IS NOT NULL`),
+    uniqueIndex("game_players_token_uq").on(t.roomId, t.tokenHash).where(sql`token_hash IS NOT NULL`),
+    uniqueIndex("game_players_nickname_uq").on(t.roomId, sql`lower(${t.nickname})`),
+    index("game_players_rank_idx").on(t.roomId, t.score.desc()),
+  ],
 );
 
 /** One answer of one player to one question. The primary key stops a second answer (design module14 5). */
@@ -81,9 +94,9 @@ export const gameAnswers = pgTable(
       .notNull()
       .references(() => gameRooms.id, { onDelete: "cascade" }),
     questionIndex: integer("question_index").notNull(),
-    userId: uuid("user_id")
+    playerId: uuid("player_id")
       .notNull()
-      .references(() => users.id),
+      .references(() => gamePlayers.id, { onDelete: "cascade" }),
     answer: jsonb("answer").notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     elapsedMs: integer("elapsed_ms").notNull().default(0),
@@ -91,5 +104,5 @@ export const gameAnswers = pgTable(
     correct: boolean("correct"),
     points: integer("points").notNull().default(0),
   },
-  (t) => [primaryKey({ columns: [t.roomId, t.questionIndex, t.userId] })],
+  (t) => [primaryKey({ columns: [t.roomId, t.questionIndex, t.playerId] })],
 );
