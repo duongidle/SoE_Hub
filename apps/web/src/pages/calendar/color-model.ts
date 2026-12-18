@@ -115,7 +115,7 @@ export const inkOn = (color: string): string => { const p = Math.round(inkShare(
 export const inkHex = (color: string, theme: 0 | 1): string => toHex(mixRgb(parse(color) ?? [0, 0, 0], THEMES[theme]!.fg, inkShare(color)));
 export const themeCard = (theme: 0 | 1): string => THEMES[theme]!.card;
 /** Outline block: the card behind, the frame and the text in the colour of the calendar. */
-export const outlined = (c: string): { backgroundColor: string; color: string; boxShadow: string } => ({ backgroundColor: "var(--card)", color: inkOn(c), boxShadow: `inset 0 0 0 1.5px ${c}, 0 0 0 1px var(--card)` });
+export const outlined = (c: string): { backgroundColor: string; color: string; boxShadow: string } => ({ backgroundColor: "var(--card)", color: inkOn(c), boxShadow: `inset 0 0 0 1px ${c}, 0 0 0 1px var(--card)` });
 /** A thin ring of the card colour around a solid block, so blocks stacked over each other stay apart. */
 export const SEPARATOR_SHADOW = "0 0 0 1px var(--card)";
 export type Answer = "needsAction" | "declined" | "tentative" | "accepted" | null | undefined;

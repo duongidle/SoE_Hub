@@ -83,7 +83,7 @@ describe("calendar colours", () => {
       expect(isOutlined(r)).toBe(true);
       const s = blockStyle("#039BE5", r);
       expect(s.backgroundColor).toBe("var(--card)");
-      expect(s.boxShadow).toContain("inset 0 0 0 1.5px #039BE5");
+      expect(s.boxShadow).toContain("inset 0 0 0 1px #039BE5");
     }
     for (const r of ["accepted", null, undefined] as const) {
       expect(isOutlined(r)).toBe(false);
