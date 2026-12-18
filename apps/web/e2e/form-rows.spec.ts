@@ -220,6 +220,74 @@ test.describe("7S-1 trình soạn", () => {
   });
 });
 
+test.describe("7S-1 cả hàng", () => {
+  test("tay nắm của hàng kéo cả hàng, menu của hàng và của khối trong hàng, thanh công cụ không đè tay nắm, chỉ một khối viền chọn", async () => {
+    test.setTimeout(180_000);
+    const page = mgr.page;
+    await page.setViewportSize({ width: 1280, height: 1200 });
+    const f = await makeForm("Hàng cột cả hàng", [q("top", "Câu đầu"), row("r", [[q("a", "Công ty")], [q("b", "Địa chỉ liên hệ"), q("b2", "Ghi chú")]], { ratio: "1-2" }), q("mid", "Câu giữa"), q("end", "Câu cuối")]);
+    await page.goto(`/form/${f.id}`);
+    await expect(card(page, "end")).toBeVisible();
+
+    // the toolbar of the chosen block in the narrow column: not over the handle, not over the title
+    await card(page, "a").getByTestId("block-select").click();
+    const bar = await box(card(page, "a").getByRole("toolbar"));
+    const grip = await box(card(page, "a").getByTestId("block-drag"));
+    const face = await box(card(page, "a").getByTestId("block-select"));
+    const hit = (x: typeof bar, y: typeof bar) => x.x < y.x + y.width && y.x < x.x + x.width && x.y < y.y + y.height && y.y < x.y + x.height;
+    expect(hit(bar, grip)).toBe(false);
+    expect(hit(bar, face)).toBe(false);
+    const cardBox = await box(card(page, "a"));
+    expect(bar.x + bar.width).toBeLessThanOrEqual(cardBox.x + cardBox.width + 0.5);
+    // only the chosen block has the chosen border; the one under the mouse has a paler one
+    const color = (id: string) => card(page, id).evaluate((e) => getComputedStyle(e).borderTopColor);
+    await card(page, "b").hover();
+    await page.waitForTimeout(400);
+    const [ca, cb, cm] = [await color("a"), await color("b"), await color("mid")];
+    expect(cb).not.toBe(ca);
+    expect(cm).not.toBe(ca);
+    const same = await page.evaluate(() => { const ref = getComputedStyle(document.querySelector('[data-block="a"]')!).borderTopColor; return [...document.querySelectorAll("[data-block]")].filter((e) => getComputedStyle(e).borderTopColor === ref).map((e) => e.getAttribute("data-block")); });
+    expect(same).toEqual(["a"]);
+    await shot(page, "7s1-editor.png");
+
+    // the handle of the row, drag the whole row under "Câu giữa"
+    await rows(page).hover();
+    const h = await box(page.getByTestId("row-drag"));
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2 + 10, h.y + h.height / 2 + 14, { steps: 4 });
+    const mid = await box(card(page, "mid"));
+    await page.mouse.move(mid.x + mid.width / 2, mid.y + mid.height - 6, { steps: 14 });
+    await expect(page.getByTestId("drop-mark")).toHaveAttribute("data-mark", "after:mid");
+    await shot(page, "7s1-drag.png");
+    await page.mouse.up();
+    expect(await order(page)).toEqual(["top", "mid", "a", "b", "b2", "end"]);
+    await expect(rows(page)).toHaveAttribute("data-ratio", "1-2");
+
+    // over a column of its own row or onto the edge of a block: no place that breaks a rule, the row stays
+    // the menu of a block in the row: whole row up, then down
+    await menu(page, "b", "Đưa cả hàng lên");
+    expect(await order(page)).toEqual(["top", "a", "b", "b2", "mid", "end"]);
+    await menu(page, "a", "Đưa cả hàng xuống");
+    expect(await order(page)).toEqual(["top", "mid", "a", "b", "b2", "end"]);
+    // the menu of the row: up, copy, delete
+    await rows(page).hover();
+    await page.getByTestId("row-more").click();
+    await page.getByTestId("row-menu-up").click();
+    expect(await order(page)).toEqual(["top", "a", "b", "b2", "mid", "end"]);
+    await rows(page).hover();
+    await page.getByTestId("row-more").click();
+    await page.getByTestId("row-menu-clone").click();
+    await expect(rows(page)).toHaveCount(2);
+    await rows(page).last().hover();
+    await page.getByTestId("row-more").last().click();
+    await page.getByTestId("row-menu-delete").click();
+    await expect(rows(page)).toHaveCount(1);
+    expect(await order(page)).toEqual(["top", "a", "b", "b2", "mid", "end"]);
+    await saved(page);
+  });
+});
+
 test.describe("7S-1 trang điền", () => {
   const KINDS = [{ id: "oa", label: "Doanh nghiệp" }, { id: "ob", label: "Cá nhân" }];
   const blocks = () => [

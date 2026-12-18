@@ -87,31 +87,31 @@ function Face({ b }: { b: Block }) {
 const ICON_BTN = "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:size-11";
 
 /** A line of the "•••" menu of a block: moves that put the block beside another or into another column (design module7 7S-1). */
-export interface BlockMenuItem { key: string; label: string; icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; target: DropTarget }
+export interface BlockMenuItem { key: string; label: string; icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; target: DropTarget; /** The block that moves when it is not the chosen one (the whole row). */ move?: string }
 
 /**
  * One block on the sheet. The chosen one shows its tools (copy, move, "•••", delete); the handle at the top left (shown on hover, when chosen and always on a touch screen)
  * drags it. A group holds its children below its own title. `compact` is a block inside a column of a row: a narrower card, the tools float over its border.
  */
 export function BlockCard({ b, selected, issue, canUp, canDown, compact, menu, onMenu, onSelect, onMove, onClone, onDelete, children }: {
-  b: Block; selected: boolean; issue: boolean; canUp: boolean; canDown: boolean; compact?: boolean; menu?: BlockMenuItem[]; onMenu?: (t: DropTarget) => void;
+  b: Block; selected: boolean; issue: boolean; canUp: boolean; canDown: boolean; compact?: boolean; menu?: BlockMenuItem[]; onMenu?: (m: BlockMenuItem) => void;
   onSelect: () => void; onMove: (d: -1 | 1) => void; onClone: () => void; onDelete: () => void; children?: React.ReactNode;
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: b.id });
   return (
-    <div data-block={b.id} data-item={b.id} data-kind={b.type} data-testid="canvas-block" className={cn("group/card relative rounded-[14px] border transition-colors", compact ? "px-3 py-3" : "px-5 py-4", isDragging && "opacity-40", selected ? "border-primary bg-primary-soft/40 shadow-sm" : issue ? "border-bad" : "border-transparent hover:border-primary-border hover:bg-primary-soft/30")}>
-      <button type="button" ref={setNodeRef} {...attributes} {...listeners} aria-label="Kéo để đổi chỗ khối" data-testid="block-drag"
-        className={cn("absolute -top-2.5 left-3 z-10 inline-flex h-5 w-8 cursor-grab touch-none items-center justify-center rounded-md border border-border bg-card text-muted-foreground shadow-xs transition-opacity hover:text-primary focus-visible:opacity-100 active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100", selected ? "opacity-100" : "opacity-0 group-hover/card:opacity-100")}>
+    <div data-block={b.id} data-item={b.id} data-kind={b.type} data-testid="canvas-block" className={cn("group/card relative rounded-[14px] border transition-colors", compact ? "px-3 py-3" : "px-5 py-4", isDragging && "opacity-40", selected ? "border-primary bg-primary-soft/40 shadow-sm" : issue ? "border-bad" : "border-transparent [&:hover:not(:has([data-block]:hover))]:border-border", "[&:hover:not(:has([data-block]:hover))>[data-handle]]:opacity-100")}>
+      <button type="button" ref={setNodeRef} {...attributes} {...listeners} aria-label="Kéo để đổi chỗ khối" data-testid="block-drag" data-handle
+        className={cn("absolute -top-2.5 left-3 z-10 inline-flex h-5 w-8 cursor-grab touch-none items-center justify-center rounded-md border border-border bg-card text-muted-foreground shadow-xs transition-opacity hover:text-primary focus-visible:opacity-100 active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100", selected ? "opacity-100" : "opacity-0")}>
         <GripHorizontal size={14} aria-hidden />
       </button>
       {selected && (
-        <div className={cn("absolute z-10 flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5 shadow-xs", compact ? "-top-3.5 right-2" : "right-3 top-2.5")} role="toolbar" aria-label="Thao tác với khối đang chọn">
+        <div className={cn("z-10 flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5 shadow-xs", compact ? "mb-2 ml-auto w-fit max-w-full flex-wrap justify-end" : "absolute right-3 top-2.5")} role="toolbar" aria-label="Thao tác với khối đang chọn">
           <button type="button" className={ICON_BTN} aria-label="Nhân bản" onClick={onClone} data-testid="block-clone"><Copy size={13} aria-hidden /></button>
           <button type="button" className={ICON_BTN} aria-label="Lên" disabled={!canUp} onClick={() => onMove(-1)} data-testid="block-up"><ArrowUp size={13} aria-hidden /></button>
           <button type="button" className={ICON_BTN} aria-label="Xuống" disabled={!canDown} onClick={() => onMove(1)} data-testid="block-down"><ArrowDown size={13} aria-hidden /></button>
           {menu && menu.length > 0 && (
             <Menu trigger={<button type="button" className={ICON_BTN} aria-label="Thêm thao tác" data-testid="block-more"><MoreHorizontal size={13} aria-hidden /></button>}>
-              {menu.map((m) => <MenuItem key={m.key} data-testid={`block-menu-${m.key}`} onSelect={() => onMenu?.(m.target)}><m.icon size={14} aria-hidden />{m.label}</MenuItem>)}
+              {menu.map((m) => <MenuItem key={m.key} data-testid={`block-menu-${m.key}`} onSelect={() => onMenu?.(m)}><m.icon size={14} aria-hidden />{m.label}</MenuItem>)}
             </Menu>
           )}
           <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />

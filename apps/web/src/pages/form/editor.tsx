@@ -5,7 +5,7 @@ import { TopAction } from "@/components/ui/top-action";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReportSave } from "@/lib/save-status";
 import { useParams, useSearch } from "@tanstack/react-router";
-import { ArrowLeftToLine, ArrowRightToLine, Check, Columns2, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, Unlink } from "lucide-react";
+import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Check, Columns2, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, Unlink } from "lucide-react";
 import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { FilterCard } from "@/components/ui/filter-bar";
@@ -15,7 +15,7 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { type Block, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, WIDTHS, ACCENTS } from "./model";
+import { type Block, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, shiftTarget, WIDTHS, ACCENTS } from "./model";
 import { FormDnd } from "./drag";
 import { EditorRow } from "./row-view";
 import { editorKeys, type EditorList } from "./co-editors";
@@ -152,18 +152,20 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
     const next = placeBlock(cfg, id, target);
     if (!next) return;
     change(next);
-    setSelected(id);
-    setSide("props");
+    if (flat(cfg.blocks).find((f) => f.block.id === id)?.block.type !== "row") { setSelected(id); setSide("props"); }
   };
   /** The lines of the "•••" menu of the chosen block: only the moves that can be done now. */
   const menuOf = (b: Block): BlockMenuItem[] => {
-    const lines: [string, string, BlockMenuItem["icon"], DropTarget | null][] = [
+    const rowId = flat(cfg.blocks).find((f) => f.block.id === b.id)?.parent;
+    const whole = rowId?.type === "row" ? rowId.id : null;
+    const lines: [string, string, BlockMenuItem["icon"], DropTarget | null, string?][] = [
       ["join", "Đưa vào cạnh khối trên", Columns2, joinAboveTarget(cfg, b.id)],
       ["leave", "Tách khỏi hàng", Unlink, leaveRowTarget(cfg, b.id)],
       ["left", "Sang cột trái", ArrowLeftToLine, shiftColumnTarget(cfg, b.id, -1)],
       ["right", "Sang cột phải", ArrowRightToLine, shiftColumnTarget(cfg, b.id, 1)],
+      ...(whole ? [["rowup", "Đưa cả hàng lên", ArrowUp, shiftTarget(cfg, whole, -1), whole], ["rowdown", "Đưa cả hàng xuống", ArrowDown, shiftTarget(cfg, whole, 1), whole]] as typeof lines : []),
     ];
-    return lines.flatMap(([key, label, icon, target]) => (target && placeBlock(cfg, b.id, target) ? [{ key, label, icon, target }] : []));
+    return lines.flatMap(([key, label, icon, target, move]) => (target && placeBlock(cfg, move ?? b.id, target) ? [{ key, label, icon, target, ...(move ? { move } : {}) }] : []));
   };
 
   /** A list of blocks with the "+" line before each one and after the last (the root, a group, or a column of a row). On a touch screen the last line of the form is left out: the "Thêm câu hỏi" button right under it does the same. */
@@ -173,9 +175,12 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
         <Fragment key={b.id}>
           <InsertBar inGroup={!!parentId && !inColumn} inColumn={inColumn} testid={`insert-${parentId ?? "root"}-${i}`} onPick={(t) => addAt(t, parentId, i)} />
           {b.type === "row" ? (
-            <EditorRow row={b} list={(bl, colId) => list(bl, colId, true)} onRatio={(id, r) => change(setRatio(cfg, id, r))} />
+            <EditorRow row={b} list={(bl, colId) => list(bl, colId, true)} onRatio={(id, r) => change(setRatio(cfg, id, r))}
+              onUp={shiftTarget(cfg, b.id, -1) ? () => moveTo(b.id, shiftTarget(cfg, b.id, -1)!) : null} onDown={shiftTarget(cfg, b.id, 1) ? () => moveTo(b.id, shiftTarget(cfg, b.id, 1)!) : null}
+              onClone={() => change(insertBlock(cfg, cloneBlock(b), b.id))}
+              onDelete={() => { change(removeBlock(cfg, b.id)); if (selected && flat([b]).some((f) => f.block.id === selected)) setSelected(null); }} />
           ) : (
-            <BlockCard b={b} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1} compact={inColumn} menu={selected === b.id ? menuOf(b) : undefined} onMenu={(t) => moveTo(b.id, t)}
+            <BlockCard b={b} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1} compact={inColumn} menu={selected === b.id ? menuOf(b) : undefined} onMenu={(m) => moveTo(m.move ?? b.id, m.target)}
               onSelect={() => { setSelected(b.id); setSide("props"); }} onMove={(dir) => change(moveBlock(cfg, b.id, dir))} onClone={() => clone(b)} onDelete={() => { change(removeBlock(cfg, b.id)); if (selected === b.id) setSelected(null); }}>
               {b.type === "group" && (
                 <div className="mt-3 flex flex-col border-t border-dashed border-border pt-1" data-list={b.id} data-group={b.id}>

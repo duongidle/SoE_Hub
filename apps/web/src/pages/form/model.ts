@@ -270,6 +270,16 @@ export function joinAboveTarget(cfg: FormConfig, id: string): DropTarget | null 
   const target: DropTarget | null = last && columnable(last) ? { kind: "right", id: last.id } : null;
   return target && placeBlock(cfg, id, target) ? target : null;
 }
+/** The target of "Đưa cả hàng lên/xuống" (and of the arrows of a row): before the block above, or after the block below, in the list that holds `id`; null at the end of the list. */
+export function shiftTarget(cfg: FormConfig, id: string, dir: -1 | 1): DropTarget | null {
+  const f = flat(cfg.blocks).find((x) => x.block.id === id);
+  if (!f) return null;
+  const list = f.parent ? childLists(f.parent)[f.col ?? 0]! : cfg.blocks;
+  const sib = list[f.index + dir];
+  if (!sib) return null;
+  const t: DropTarget = { kind: dir < 0 ? "before" : "after", id: sib.id };
+  return placeBlock(cfg, id, t) ? t : null;
+}
 /** The target of "Tách khỏi hàng": right after the row that holds the block. */
 export function leaveRowTarget(cfg: FormConfig, id: string): DropTarget | null {
   const f = flat(cfg.blocks).find((x) => x.block.id === id);

@@ -5,7 +5,7 @@
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, type DragMoveEvent, type DragStartEvent } from "@dnd-kit/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { type Block, columnable, type DropTarget, flat, type FormConfig, placeBlock } from "./model";
+import { type Block, childLists, columnable, type DropTarget, flat, type FormConfig, placeBlock } from "./model";
 import { questionTitle } from "./names";
 import { BLOCK_NAME } from "./kinds";
 
@@ -33,6 +33,20 @@ function markOf(t: DropTarget): Mark | null {
 
 /** Where the pointer is, as a drop (or null): the deepest list under it, then the block under it, its edge or its upper or lower half. */
 function hitTest(cfg: FormConfig, activeId: string, x: number, y: number): Hit | null {
+  const hit = hitIn(cfg, activeId, x, y);
+  if (hit) return hit;
+  // a block that does not go into a column (a row, a group) over a column: next to the row that holds the column
+  const col = [...document.querySelectorAll<HTMLElement>("[data-column]")].filter((c) => inside(c.getBoundingClientRect(), x, y) && !c.closest(`[data-item="${CSS.escape(activeId)}"]`)).at(-1);
+  const rowEl = col?.closest<HTMLElement>("[data-kind=row]");
+  if (!rowEl) return null;
+  const r = rowEl.getBoundingClientRect();
+  const id = rowEl.dataset.item!;
+  for (const t of y < r.top + r.height / 2 ? ["before", "after"] as const : ["after", "before"] as const) {
+    if (placeBlock(cfg, activeId, { kind: t, id })) { const target: DropTarget = { kind: t, id }; const mark = markOf(target); if (mark) return { target, mark }; }
+  }
+  return null;
+}
+function hitIn(cfg: FormConfig, activeId: string, x: number, y: number): Hit | null {
   const ok = (t: DropTarget) => placeBlock(cfg, activeId, t) !== null;
   const lists = [...document.querySelectorAll<HTMLElement>("[data-list]")].filter((l) => !l.closest(`[data-item="${CSS.escape(activeId)}"]`));
   let best: HTMLElement | null = null;
@@ -136,7 +150,7 @@ export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (i
     stop();
     if (id && t) onMove(id, t);
   };
-  const title = active ? (active.type === "question" ? questionTitle(active as unknown as { label?: string }) : String(active.title ?? active.text ?? "") || BLOCK_NAME[active.type] || "Khối") : "";
+  const title = active ? (active.type === "row" ? `Hàng ${childLists(active).length} cột` : active.type === "question" ? questionTitle(active as unknown as { label?: string }) : String(active.title ?? active.text ?? "") || BLOCK_NAME[active.type] || "Khối") : "";
 
   return (
     <DndContext sensors={sensors} onDragStart={dragStart} onDragMove={dragMove} onDragEnd={dragEnd} onDragCancel={stop}>
