@@ -28,3 +28,12 @@ export function dropHints(t: MatrixTask | null, me: string, today: string, urgen
   for (const c of ["q1", "q2", "q3", "q4"] as const) out[c] = dropHint(decideMatrixDrop(t, { cell: t.cell, overridden: t.overridden }, c, me, today, urgentDays));
   return out;
 }
+
+/** Tint, number and the line of advice of each cell (the colour follows the meaning: red now, amber plan, blue quick, grey later). */
+export const CELL_LOOK: Record<MatrixCellId, { no: string; hint: string; box: string; tag: string }> = {
+  q1: { no: "I", hint: "Làm ngay", box: "bg-bad-bg/60", tag: "text-bad" },
+  q2: { no: "II", hint: "Xếp lịch để làm", box: "bg-warn-bg/60", tag: "text-warn" },
+  q3: { no: "III", hint: "Làm nhanh hoặc nhờ người khác", box: "bg-info-bg/60", tag: "text-info" },
+  q4: { no: "IV", hint: "Để sau", box: "bg-workspace", tag: "text-gray" },
+};
+

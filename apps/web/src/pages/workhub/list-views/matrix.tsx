@@ -10,7 +10,7 @@ import { dueText, isOpenStatus } from "../model";
 import { PersonChip, PriorityRing } from "./chips";
 import type { MatrixData, MatrixTask } from "../types";
 import { MATRIX_CELLS, MATRIX_LABEL, type MatrixCellId } from "./drag-rules";
-import { dropHints, matrixCells } from "./matrix-model";
+import { CELL_LOOK, dropHints, matrixCells } from "./matrix-model";
 import type { TaskMoves } from "./moves";
 
 /** `list`: Việc của tôi shows the name of the list on a card where a list shows who receives it (a task with no list shows nothing there). */
@@ -35,14 +35,6 @@ function Card({ task, today, move, show, onOpen, onClear }: { task: MatrixTask; 
     </div>
   );
 }
-
-/** Tint, number and the line of advice of each cell (the colour follows the meaning: red now, amber plan, blue quick, grey later). */
-const CELL_LOOK: Record<MatrixCellId, { no: string; hint: string; box: string; tag: string }> = {
-  q1: { no: "I", hint: "Làm ngay", box: "bg-bad-bg/60", tag: "text-bad" },
-  q2: { no: "II", hint: "Xếp lịch để làm", box: "bg-warn-bg/60", tag: "text-warn" },
-  q3: { no: "III", hint: "Làm nhanh hoặc nhờ người khác", box: "bg-info-bg/60", tag: "text-info" },
-  q4: { no: "IV", hint: "Để sau", box: "bg-workspace", tag: "text-gray" },
-};
 
 /** `drop`: what a drop here does while a card is dragged (null: nothing is dragged, or this is the cell it came from); `ok: false` is a cell the card may not go to, with the reason. */
 function Cell({ id, count, drop, children }: { id: MatrixCellId; count: number; drop: { ok: boolean; text: string } | null; children: React.ReactNode }) {
