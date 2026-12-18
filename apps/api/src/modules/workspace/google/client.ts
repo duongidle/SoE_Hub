@@ -92,6 +92,24 @@ export interface EventWrite {
 export type SendUpdates = "all" | "externalOnly" | "none";
 /** An instance of a series, as listed by Google. */
 export interface SeriesInstance { id: string; start: EventWhen; originalStart: EventWhen }
+/** A cell of a sheet as the Sheets API gives it with `UNFORMATTED_VALUE` + `FORMATTED_STRING`: numbers and booleans as they are, text and dates as the text people see (design module13 16.3). */
+export type SheetCell = string | number | boolean | null;
+export interface SheetTab { sheetId: number; title: string; rowCount: number; columnCount: number }
+/** A spreadsheet file: its name and its tabs (grid tabs only). */
+export interface SheetMeta { id: string; name: string; tabs: SheetTab[] }
+/**
+ * The error of a Sheets call. `reason`: `sheet_gone` (file or right gone: 403/404), `sheet_range` (the range does not exist: the tab was deleted or renamed), `sheet_busy` (429, 503 or a 403
+ * "too fast": Google refused and nothing was written, a second try is safe), `sheet_network` (a read that did not reach Google), `sheet_write_unknown` (a WRITE that may or may not have reached
+ * Google: never tried again by itself), `google_error` (any other).
+ */
+export function sheetFailure(status: number, bodyText: string, what: string, write: boolean): AppError {
+  const rate = status === 403 && /"reason"\s*:\s*"(rateLimitExceeded|userRateLimitExceeded)"/.test(bodyText);
+  if (status === 429 || status === 503 || rate) return new AppError("internal_error", `Google đang giới hạn tốc độ (${what}). Thử lại sau.`, { reason: "sheet_busy", status });
+  if (status === 403 || status === 404) return new AppError("conflict", "Không mở được file Google Sheet này (file đã xoá hoặc người chọn file mất quyền).", { reason: "sheet_gone", status });
+  if (status === 400 && /Unable to parse range|Requested entity was not found|exceeds grid limits/i.test(bodyText)) return new AppError("conflict", "Trang tính không còn (đã xoá hoặc đổi chỗ).", { reason: "sheet_range", status });
+  if (write && status >= 500) return new AppError("internal_error", `Không rõ Google đã ghi chưa (${what}). Kiểm tra trang tính trước khi chạy lại.`, { reason: "sheet_write_unknown", status });
+  return new AppError("internal_error", `Google trả lỗi ${status} khi ${what}.`, { reason: "google_error", status });
+}
 export interface DriveMeta { id: string; name: string; mimeType: string; iconLink: string | null }
 export interface TokenSet { accessToken: string; refreshToken: string | null; scope: string; email: string | null; expiresIn: number }
 
@@ -142,6 +160,15 @@ export interface GoogleApi {
   listPeerEvents(accessToken: string, calendarId: string, timeMin: Date, timeMax: Date): Promise<PeerEvent[] | null>;
   /** Free/busy blocks of up to 50 calendars in one call. */
   freeBusy(accessToken: string, emails: string[], timeMin: Date, timeMax: Date): Promise<FreeBusyResult[]>;
+  // ---- Google Sheet (13K-S1, design module13 16): `drive.file` covers all four calls for a file the person picked --------------------------------------
+  /** The name and tabs of a file; `null` when it is gone or not shared with this app (403, 404). */
+  sheetMeta(accessToken: string, fileId: string): Promise<SheetMeta | null>;
+  /** Several ranges (A1, tab title quoted) in one call, rows as they are in the sheet (a blank row inside is `[]`, rows after the last one with data are left out). Never writes. */
+  sheetRead(accessToken: string, fileId: string, ranges: string[]): Promise<SheetCell[][][]>;
+  /** Adds the rows after the last row with data of the table at `range` (Google finds the row at the moment of the write, so two writers never share one) and gives the range written, e.g. `'Tab'!A5:C5`. */
+  sheetAppend(accessToken: string, fileId: string, range: string, rows: SheetCell[][]): Promise<{ updatedRange: string }>;
+  /** Writes each block at its range (one call). Text that looks like a number, a date or a formula is written as text by the caller (the input is `USER_ENTERED`). */
+  sheetWrite(accessToken: string, fileId: string, data: { range: string; values: SheetCell[][] }[]): Promise<void>;
 }
 
 export const googleConfigured = (cfg: Config): boolean => !!cfg.GOOGLE_CLIENT_ID && !!cfg.GOOGLE_CLIENT_SECRET;
@@ -175,6 +202,8 @@ function guardWrites(api: GoogleApi, cfg: Config): GoogleApi {
     modifyEvent: blocked("không sửa sự kiện trên Google Calendar"),
     removeEvent: blocked("không xoá sự kiện trên Google Calendar"),
     respondEvent: blocked("không trả lời lời mời trên Google Calendar"),
+    sheetAppend: blocked("không thêm dòng vào Google Sheet"),
+    sheetWrite: blocked("không sửa dòng trong Google Sheet"),
   };
 }
 export function googleApi(cfg: Config): GoogleApi {
@@ -425,6 +454,54 @@ function realApi(cfg: Config): GoogleApi {
         const c = r.calendars?.[email];
         return { email, ok: !!c && !(c.errors && c.errors.length > 0), busy: c?.busy ?? [] };
       });
+    },
+    async sheetMeta(t, fileId) {
+      const u = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(fileId)}`);
+      u.search = new URLSearchParams({ fields: "spreadsheetId,properties.title,sheets.properties(sheetId,title,sheetType,gridProperties(rowCount,columnCount))" }).toString();
+      const res = await fetch(u, auth(t));
+      if (res.status === 403 || res.status === 404) return null;
+      if (!res.ok) throw sheetFailure(res.status, await res.text().catch(() => ""), "đọc file Google Sheet", false);
+      type R = { spreadsheetId: string; properties?: { title?: string }; sheets?: { properties?: { sheetId?: number; title?: string; sheetType?: string; gridProperties?: { rowCount?: number; columnCount?: number } } }[] };
+      const r = (await res.json()) as R;
+      const tabs = (r.sheets ?? []).map((s) => s.properties).filter((p): p is NonNullable<typeof p> => !!p && p.sheetId !== undefined && p.title !== undefined && (!p.sheetType || p.sheetType === "GRID"));
+      return { id: r.spreadsheetId, name: r.properties?.title ?? "", tabs: tabs.map((p) => ({ sheetId: p.sheetId!, title: p.title!, rowCount: p.gridProperties?.rowCount ?? 0, columnCount: p.gridProperties?.columnCount ?? 0 })) };
+    },
+    async sheetRead(t, fileId, ranges) {
+      const u = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(fileId)}/values:batchGet`);
+      const q = new URLSearchParams({ valueRenderOption: "UNFORMATTED_VALUE", dateTimeRenderOption: "FORMATTED_STRING", majorDimension: "ROWS" });
+      for (const r of ranges) q.append("ranges", r);
+      u.search = q.toString();
+      let res: Response;
+      try {
+        res = await fetch(u, auth(t));
+      } catch {
+        throw new AppError("internal_error", "Không nối được tới Google khi đọc Google Sheet.", { reason: "sheet_network" });
+      }
+      if (!res.ok) throw sheetFailure(res.status, await res.text().catch(() => ""), "đọc Google Sheet", false);
+      const r = (await res.json()) as { valueRanges?: { values?: SheetCell[][] }[] };
+      return ranges.map((_, i) => r.valueRanges?.[i]?.values ?? []);
+    },
+    async sheetAppend(t, fileId, range, rows) {
+      const u = new URL(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(fileId)}/values/${encodeURIComponent(range)}:append`);
+      u.search = new URLSearchParams({ valueInputOption: "USER_ENTERED", insertDataOption: "INSERT_ROWS" }).toString();
+      let res: Response;
+      try {
+        res = await fetch(u, send(t, "POST", { majorDimension: "ROWS", values: rows }));
+      } catch {
+        throw new AppError("internal_error", "Mất kết nối khi thêm dòng, không rõ Google đã ghi chưa.", { reason: "sheet_write_unknown" });
+      }
+      if (!res.ok) throw sheetFailure(res.status, await res.text().catch(() => ""), "thêm dòng vào Google Sheet", true);
+      const r = (await res.json()) as { updates?: { updatedRange?: string } };
+      return { updatedRange: r.updates?.updatedRange ?? "" };
+    },
+    async sheetWrite(t, fileId, data) {
+      let res: Response;
+      try {
+        res = await fetch(`https://sheets.googleapis.com/v4/spreadsheets/${encodeURIComponent(fileId)}/values:batchUpdate`, send(t, "POST", { valueInputOption: "USER_ENTERED", data: data.map((x) => ({ range: x.range, majorDimension: "ROWS", values: x.values })) }));
+      } catch {
+        throw new AppError("internal_error", "Mất kết nối khi sửa dòng, không rõ Google đã ghi chưa.", { reason: "sheet_write_unknown" });
+      }
+      if (!res.ok) throw sheetFailure(res.status, await res.text().catch(() => ""), "sửa dòng trong Google Sheet", true);
     },
     async driveFile(t, fileId) {
       const res = await fetch(`https://www.googleapis.com/drive/v3/files/${encodeURIComponent(fileId)}?supportsAllDrives=true&fields=id,name,mimeType,iconLink`, auth(t));

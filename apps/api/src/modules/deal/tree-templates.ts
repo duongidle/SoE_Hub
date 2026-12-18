@@ -10,7 +10,7 @@ import { loadTemplate, systemCtx, workerEmit, type Emit } from "../datahub/templ
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { writeSetting } from "../notification/due-engine";
 import { ensureDealDashboardForTree, patchForecastMatchForAllTrees } from "./default-dashboard";
-import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, KPI_DATA_COLUMN, KPI_TONG, DOANH_THU_TEAM, DOANH_THU_TEAM_DESCRIPTION, LEDGER_COM, LEGACY_FORMULAS, TI_LE_COM_SALE, TRAN_COM, type DefaultTable, type DefaultTableSchema } from "./default-templates";
+import { BUILTIN_DEFAULT_SET, DefaultColumnSchema, DefaultSetSchema, EXTERNAL_ID_COLUMN, KPI_DATA_COLUMN, KPI_TONG, DOANH_THU_TEAM, DOANH_THU_TEAM_DESCRIPTION, DOANH_THU_CA_NHAN, REVENUE_DEAL_TYPE, LEDGER_COM, LEGACY_FORMULAS, TI_LE_COM_SALE, TRAN_COM, type DefaultTable, type DefaultTableSchema } from "./default-templates";
 import { COM_CAP_ROLE, COM_FIXED_ROLE, COM_MIN_ROLE, COM_REQUEST_ROLE, COM_WARN_ROLE } from "./com-cap";
 import { displayConfig, OwnerIndex } from "../datahub/computed";
 import { updateColumn } from "../datahub/columns";
@@ -362,7 +362,7 @@ export async function ensureExpectedRevenueRoleForAllTrees(db: Db, only?: string
 // The com rules of 13/12/2026 for trees that exist (module4 4.1 mục 17e-17f, 4.5, 6, 9): the Deals columns, the formulas, the KPI Data column
 // ------------------------------------------------------------------------------------------------
 
-const comRulesMarker = (tableId: string): string => `deal.com_rules_v3:${tableId}`;
+const comRulesMarker = (tableId: string): string => `deal.com_rules_v4:${tableId}`;
 const squash = (s: string): string => s.replace(/\s+/g, "");
 
 interface TplRef {
@@ -395,11 +395,19 @@ async function addMissingColumns(ctx: Ctx, managerId: string, ref: TplRef, roleS
   return added.length;
 }
 
+/** `legacyFormula`: one old formula of the set, or the list of every old generation a tree may still have. */
+interface PatchChange {
+  legacyFormula?: string | string[];
+  formula?: string;
+  legacyDescription?: string;
+  description?: string;
+}
+
 /**
  * Changes the formula or the description of a column of a template table ONLY when it is still what the set had before (a formula the Manager edited stays).
  * `find` picks the column by role or by name. Returns true when it changed something.
  */
-async function patchColumn(ctx: Ctx, ref: TplRef, find: { role?: string; name?: string }, change: { legacyFormula?: string; formula?: string; legacyDescription?: string; description?: string }): Promise<boolean> {
+async function patchColumn(ctx: Ctx, ref: TplRef, find: { role?: string; name?: string }, change: PatchChange): Promise<boolean> {
   const tpl = (await loadTemplate(ctx.db, ref.id))!;
   const acc = await masterAccess(ctx, tpl);
   const schema = await TableSchema.load(ctx.db, acc);
@@ -420,11 +428,11 @@ async function patchColumn(ctx: Ctx, ref: TplRef, find: { role?: string; name?: 
 }
 
 /** One column: the formula changes only when it is still the old one of the set; the description likewise. */
-async function patchOne(ctx: Ctx, acc: Awaited<ReturnType<typeof masterAccess>>, col: DhColumn, change: { legacyFormula?: string; formula?: string; legacyDescription?: string; description?: string }): Promise<boolean> {
+async function patchOne(ctx: Ctx, acc: Awaited<ReturnType<typeof masterAccess>>, col: DhColumn, change: PatchChange): Promise<boolean> {
   const input: { config?: Record<string, unknown>; description?: string } = {};
   if (change.formula && change.legacyFormula && col.type === "formula") {
     const shown = displayConfig(col, await OwnerIndex.load(ctx.db, acc.datahub.ownerId)).formula;
-    if (typeof shown === "string" && squash(shown) === squash(change.legacyFormula)) input.config = { formula: change.formula, result_type: col.config.result_type };
+    if (typeof shown === "string" && [change.legacyFormula].flat().some((l) => squash(shown) === squash(l))) input.config = { formula: change.formula, result_type: col.config.result_type };
   }
   if (change.description && (col.description ?? "") === (change.legacyDescription ?? "")) input.description = change.description;
   if (!input.config && input.description === undefined) return false;
@@ -459,6 +467,9 @@ export async function ensureComRulesForTree(ctx: Ctx, managerId: string): Promis
   }
   const index = await tplOfRoleSet(ctx.db, managerId, "index");
   if (index) {
+    // the lookup `Loại deal` of the revenue table comes first: the personal revenue columns (and "Doanh thu Data" below) read it
+    const rev = await tplOfRoleSet(ctx.db, managerId, "revenue");
+    if (rev) columns += await addMissingColumns(ctx, managerId, rev, "revenue", [DefaultColumnSchema.parse(REVENUE_DEAL_TYPE)]);
     const col = BUILTIN_DEFAULT_SET.find((t) => t.role_set === "index")!.late_columns?.find((c) => c.name === "Doanh thu Data");
     if (col) columns += await addMissingColumns(ctx, managerId, index, "index", [DefaultColumnSchema.parse(col)]);
     // "Doanh thu Tổng" includes Data, like "KPI tổng" (Opus 13/12/2026)
@@ -467,6 +478,10 @@ export async function ensureComRulesForTree(ctx: Ctx, managerId: string): Promis
     if (await tplOfRoleSet(ctx.db, managerId, "revenue")) {
       const changed = await patchColumn(ctx, index, { name: "Doanh thu Tổng (team)" }, { legacyFormula: LEGACY_FORMULAS.doanhThuTeam(), formula: DOANH_THU_TEAM, legacyDescription: LEGACY_FORMULAS.doanhThuTeamDescription, description: DOANH_THU_TEAM_DESCRIPTION });
       if (changed) formulas++;
+      // Personal revenue reads the same table (Dương 18/12/2026): the groups and Tổng (a column the owner edited stays, in the master and in each copy); the lookup `Loại deal` was added above.
+      for (const c of DOANH_THU_CA_NHAN) {
+        if (await patchColumn(ctx, index, { name: c.name }, { legacyFormula: LEGACY_FORMULAS.doanhThuCaNhan(c.name), formula: c.formula })) formulas++;
+      }
     }
   }
   return { columns, formulas };
@@ -490,7 +505,7 @@ async function patchAttrCap(ctx: Ctx, ref: TplRef): Promise<boolean> {
 /** Every Deals template not caught up yet gets the com rules once, then the marker is set (a column the Manager removed later does not come back). Returns the trees touched. */
 export async function ensureComRulesForAllTrees(db: Db, only?: string): Promise<number> {
   const res = await db.execute(sql`SELECT t.manager_id, t.master_table_id FROM dh_templates t /*scope:system*/ WHERE t.scope = 'tree' AND t.role_set = 'deals' AND t.deleted_at IS NULL AND t.master_table_id IS NOT NULL ${only ? sql`AND t.manager_id = ${only}::uuid` : sql``}
-    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.com_rules_v3:' || t.master_table_id::text)`);
+    AND NOT EXISTS (SELECT 1 FROM system_settings s WHERE s.key = 'deal.com_rules_v4:' || t.master_table_id::text)`);
   let n = 0;
   for (const r of res.rows as { manager_id: string; master_table_id: string }[]) {
     await columnTx(db, async (tx) => {

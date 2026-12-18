@@ -302,6 +302,12 @@ describe("Index team: revenue of the people (Doanh thu theo người), Dương 1
     expect(m["Doanh thu Tổng (team)"]).toBe(50_000_000); // the tree: each deal once, the unconfirmed 20M not counted
     // UserA2 (no Leader) earned the other 20M: LeaderA's team + UserA2 = the tree
     expect((l["Doanh thu Tổng (team)"] as number) + 20_000_000).toBe(m["Doanh thu Tổng (team)"]);
+    // personal Index reads the same table (Dương 18/12/2026): 60/40 of the confirmed instalment only; the people add up to the tree, the groups add up to Tổng
+    const [a1, a2] = [await idx(userA1), await idx(userA2)];
+    expect(a1["Doanh thu Tổng"]).toBe(30_000_000);
+    expect(a2["Doanh thu Tổng"]).toBe(20_000_000);
+    expect((a1["Doanh thu Tổng"] as number) + (a2["Doanh thu Tổng"] as number)).toBe(m["Doanh thu Tổng (team)"]);
+    for (const r of [a1, a2]) expect((r["Doanh thu POD"] as number) + (r["Doanh thu PS"] as number) + (r["Doanh thu POD Express"] as number) + (r["Doanh thu Data"] as number)).toBe(r["Doanh thu Tổng"]);
   });
 });
 

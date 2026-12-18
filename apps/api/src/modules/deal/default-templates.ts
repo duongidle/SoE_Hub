@@ -110,6 +110,14 @@ export const LEGACY_FORMULAS = {
   doanhThuTeam: (): string => `=SUMIFS(${DOT("Số tiền về (chưa VAT)")},${DOT_MONTH("Ngày tiền về")})`,
   doanhThuTeamDescription: "Tiền về của mọi deal bạn thấy, mỗi deal một lần (không nhân % chia).",
   doanhThuTongNew: (): string => "=" + sumTypes([...GROUPS[0]!.types, "Data"], "Doanh thu tính cho tôi", "Ngày tiền về"),
+  /** The personal revenue columns before 18/12/2026 (read "Đợt thanh toán"), by column name: every generation a tree may still have. */
+  doanhThuCaNhan: (name: string): string[] => {
+    const g = GROUPS.find((x) => `Doanh thu ${x.name}` === name);
+    if (name === "Doanh thu Data") return ["=" + sumTypes(["Data"], "Doanh thu tính cho tôi", "Ngày tiền về")];
+    if (!g) return [];
+    if (g.name !== "Tổng") return ["=" + sumTypes(g.types, "Doanh thu tính cho tôi", "Ngày tiền về")];
+    return [LEGACY_FORMULAS.doanhThuTong(), LEGACY_FORMULAS.doanhThuTongNew()];
+  },
 };
 export const TI_LE_COM_SALE =
   `=IF(OR([Loại deal]="POD bán mới",[Loại deal]="POD CSM",[Loại deal]="Data"),IF(OR([Nguồn lead]="",[Level BC]="",[Performance BC]=""),"",` +
@@ -315,10 +323,18 @@ const DOT = (col: string) => `[Đợt thanh toán].[${col}]`;
 const DOT_MONTH = (col: string) => `${DOT(col)},">="&[Tháng],${DOT(col)},"<"&EDATE([Tháng],1)`;
 const QUARTER_START = "DATE(YEAR([Tháng]),(QUARTER([Tháng])-1)*3+1,1)";
 const QUARTER_RANGE = (col: string) => `[Deals].[${col}],">="&${QUARTER_START},[Deals].[${col}],"<"&EDATE(${QUARTER_START},3)`;
+const REVENUE_OF_PEOPLE = (col: string) => `[Doanh thu theo người].[${col}]`;
+/** Personal revenue (Dương 18/12/2026): the rows of "Doanh thu theo người" of the reader (the owner of the Index), by deal type and the day the money arrived: the same source as the team figure, so an unconfirmed instalment is not counted. */
+const sumPeople = (types: string[]): string =>
+  types.map((t) => `SUMIFS(${REVENUE_OF_PEOPLE("Doanh thu")},${REVENUE_OF_PEOPLE("Người")},ME(),${REVENUE_OF_PEOPLE("Loại deal")},"${t}",${REVENUE_OF_PEOPLE("Ngày tiền về")},">="&[Tháng],${REVENUE_OF_PEOPLE("Ngày tiền về")},"<"&EDATE([Tháng],1))`).join("+");
+/** The groups of the personal revenue columns: "Tổng" includes Data (same definition as "KPI tổng"), the groups add up to Tổng. */
+export const DOANH_THU_CA_NHAN: { name: string; formula: string }[] = [
+  ...[ "Tổng", "POD", "PS", "POD Express"].map((n) => ({ name: `Doanh thu ${n}`, formula: "=" + sumPeople(n === "Tổng" ? [...GROUPS[0]!.types, "Data"] : GROUPS.find((g) => g.name === n)!.types) })),
+  { name: "Doanh thu Data", formula: "=" + sumPeople(["Data"]) },
+];
 const sumTypes = (types: string[], valueCol: string, dateCol: string): string => types.map((t) => `SUMIFS(${DOT(valueCol)},${DOT("Loại deal")},"${t}",${DOT_MONTH(dateCol)})`).join("+");
 /** Index columns that read the payments (made after every table of the set exists, so they are late columns): revenue by the day the money arrived, forecast, Winrate of the quarter. */
 /** The revenue of the people of the team in the month, from the table of the people (Dương 14/12/2026): the same source as `Đã đạt` of Probation KPI. A deal split between two teams counts once in the tree; an instalment not confirmed yet has no row, so it is not counted. */
-const REVENUE_OF_PEOPLE = (col: string) => `[Doanh thu theo người].[${col}]`;
 export const DOANH_THU_TEAM = `=SUMIFS(${REVENUE_OF_PEOPLE("Doanh thu")},${REVENUE_OF_PEOPLE("Ngày tiền về")},">="&[Tháng],${REVENUE_OF_PEOPLE("Ngày tiền về")},"<"&EDATE([Tháng],1))`;
 export const DOANH_THU_TEAM_DESCRIPTION = "Doanh thu của những người bạn thấy (team của Leader, cả cây của Manager) theo ngày tiền về, từ bảng Doanh thu theo người. Đợt chưa xác nhận chưa tính.";
 function indexLateColumns(): DefaultColumn[] {
@@ -328,11 +344,11 @@ function indexLateColumns(): DefaultColumn[] {
   };
   const sumOf = sumTypes;
   // "Doanh thu Tổng" has the same definition as "KPI tổng": Data is a group of it (Opus 13/12/2026). The counts of deals (Nhận, Won, winrate) still leave Data out.
-  for (const g of GROUPS) f(`Doanh thu ${g.name}`, sumOf(g.name === "Tổng" ? [...g.types, "Data"] : g.types, "Doanh thu tính cho tôi", "Ngày tiền về"), "number");
+  for (const g of GROUPS) f(`Doanh thu ${g.name}`, DOANH_THU_CA_NHAN.find((x) => x.name === `Doanh thu ${g.name}`)!.formula.slice(1), "number");
   const pod = GROUPS[0]!.types;
   f("Forecast đã ký", sumOf(pod, "Chờ về tính cho tôi", "Hạn"), "number", { description: "Đợt chưa về có hạn trong tháng của deal đã có lịch, phần của mình (module4 11)." });
   f("Forecast chưa ký", pod.map((t) => `SUMIFS([Deals].[Dự kiến chưa ký tính cho tôi],[Deals].[Loại deal],"${t}",${MONTH("Ngày dự kiến chốt")})`).join("+"), "number", { description: "Doanh thu dự kiến của deal đang mở chưa có lịch, có Ngày dự kiến chốt trong tháng (module4 11)." });
-  f("Doanh thu Data", sumOf(["Data"], "Doanh thu tính cho tôi", "Ngày tiền về"), "number", { description: "Doanh thu Data (phí dịch vụ Data thuần) theo ngày tiền về. Doanh thu Tổng đã gồm Data (cùng định nghĩa với KPI tổng)." });
+  f("Doanh thu Data", DOANH_THU_CA_NHAN.find((x) => x.name === "Doanh thu Data")!.formula.slice(1), "number", { description: "Doanh thu Data (phí dịch vụ Data thuần) theo ngày tiền về. Doanh thu Tổng đã gồm Data (cùng định nghĩa với KPI tổng)." });
   f("Forecast Tổng", "[Forecast đã ký]+[Forecast chưa ký]", "number");
   const qn = (status: string | null, dateCol: string) => pod.map((t) => `COUNTIFS([Deals].[Loại deal],"${t}",${QUARTER_RANGE(dateCol)}${status ? `,[Deals].[Status],"${status}"` : ""},[Deals].[Tính vào số deal của tôi],TRUE)`).join("+");
   f("Winrate quý", `IF((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})=0,"",(${qn("Won", "Closing date")})/((${qn(null, "Start date")})-(${qn("Disqualified", "Start date")})))`, "percent", { description: "Won đóng trong quý ÷ Qualified nhận trong quý (như sheet Index)." });
@@ -517,6 +533,7 @@ const LEDGER: DefaultTable = {
  * of the Index are per reader, so they cannot say "the revenue of Nam" on Nam's Probation KPI row when a Manager reads it. Rows are written by `payment.confirm`
  * (one per person with `% doanh thu` > 0) and removed by `payment.unconfirm`. The paid amount and the date are looked up from the instalment, so a frozen period freezes them.
  */
+export const REVENUE_DEAL_TYPE: DefaultColumn = { name: "Loại deal", type: "lookup", config: { relation: "Deal", target_column: "Loại deal" }, hidden: true, description: "Loại deal của deal (để Index cá nhân chia doanh thu theo nhóm)." };
 const REVENUE: DefaultTable = {
   name: "Doanh thu theo người",
   kind: "shared",
@@ -527,6 +544,7 @@ const REVENUE: DefaultTable = {
     { name: "Người", type: "user", role: "nguoi", required: true },
     { name: "Đợt", type: "relation", config: { target_table: DOT_TABLE, multiple: false }, role: "dot", required: true },
     { name: "Deal", type: "relation", config: { target_table: "Deals", multiple: false }, role: "deal" },
+    REVENUE_DEAL_TYPE,
     { name: "Ngày tiền về", type: "lookup", config: { relation: "Đợt", target_column: "Ngày tiền về" }, role: "ngay_tien_ve" },
     { name: "Số tiền về", type: "lookup", config: { relation: "Đợt", target_column: "Số tiền về (chưa VAT)" } },
     { name: "% doanh thu", type: "percent", role: "ty_le_dt", description: "Phần doanh thu của người trong đợt, chép từ Người tham gia lúc xác nhận tiền về." },

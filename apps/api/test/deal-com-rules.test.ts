@@ -209,9 +209,13 @@ describe("a tree built before gets the com rules", () => {
     for (const tb of old) {
       tb.columns = tb.columns.filter((c) => !(c.role && drop.has(c.role)) && c.name !== "KPI Data");
       tb.late_columns = tb.late_columns?.filter((c) => c.name !== "Doanh thu Data");
+      if (tb.role_set === "revenue") tb.columns = tb.columns.filter((c) => c.name !== "Loại deal");
       for (const c of tb.late_columns ?? []) {
         const L = (await import("../src/modules/deal/default-templates")).LEGACY_FORMULAS;
         if (tb.role_set === "index" && c.name === "Doanh thu Tổng") (c.config as { formula: string }).formula = L.doanhThuTong();
+        // before 18/12/2026 the personal groups read "Đợt thanh toán"; the owner of the tree edited "Doanh thu POD Express", which must stay
+        if (tb.role_set === "index" && (c.name === "Doanh thu POD" || c.name === "Doanh thu PS")) (c.config as { formula: string }).formula = L.doanhThuCaNhan(c.name)[0]!;
+        if (tb.role_set === "index" && c.name === "Doanh thu POD Express") (c.config as { formula: string }).formula = "=1+1";
         if (tb.role_set === "index" && c.name === "Doanh thu Tổng (team)") {
           (c.config as { formula: string }).formula = L.doanhThuTeam();
           c.description = L.doanhThuTeamDescription;
@@ -234,8 +238,8 @@ describe("a tree built before gets the com rules", () => {
     expect(before["Com cố định"]).toBeUndefined();
     const ctx = systemCtx(t.c.db.db, workerEmit(t.c.db.db), org.mgrB.id);
     const first = await ensureComRulesForTree(ctx, org.mgrB.id);
-    expect(first.columns).toBe(6); // four on Deals, KPI Data, Doanh thu Data
-    expect(first.formulas).toBe(6); // Trần % com, Tỉ lệ com sale, Com (Sổ com), KPI tổng, Doanh thu Tổng và Doanh thu Tổng (team) (Index)
+    expect(first.columns).toBe(7); // four on Deals, KPI Data, Doanh thu Data, Loại deal of Doanh thu theo người
+    expect(first.formulas).toBe(9); // Trần % com, Tỉ lệ com sale, Com (Sổ com), KPI tổng, Doanh thu Tổng (twice: with Data, then from the people) và (team) (Index), Doanh thu POD và PS (personal)
     await drainOutbox(t);
     const dealsB = (await tplOf(mgrB, "Deals")).master_table_id;
     const after = await keys(mgrB, dealsB);
@@ -250,6 +254,9 @@ describe("a tree built before gets the com rules", () => {
     const cc = (await as(t, org.userB1.id)("datahub.table.get", { table_id: idxCopy })).columns as { name: string; config: { formula?: string } }[];
     expect(cc.find((c) => c.name === "Doanh thu Tổng")!.config.formula).toContain('"Data"');
     expect(cc.find((c) => c.name === "Doanh thu Tổng (team)")?.config.formula ?? "").toContain("Doanh thu theo người");
+    // personal revenue reads "Doanh thu theo người" (18/12/2026): the master and the copy; the edited column stays
+    for (const n of ["Doanh thu Tổng", "Doanh thu POD", "Doanh thu PS", "Doanh thu Data"]) expect(cc.find((c) => c.name === n)!.config.formula, n).toContain("Doanh thu theo người");
+    expect(cc.find((c) => c.name === "Doanh thu POD Express")!.config.formula).toBe("=1+1");
     // a second run changes nothing (columns are not doubled, formulas are already the new ones)
     expect(await ensureComRulesForTree(ctx, org.mgrB.id)).toEqual({ columns: 0, formulas: 0 });
   });
