@@ -88,9 +88,9 @@ async function overlapped(id: string, who: ReturnType<typeof as>[], answer: (i: 
   await owner.connect();
   try {
     await owner.query(`CREATE SCHEMA IF NOT EXISTS gate_test; GRANT USAGE ON SCHEMA gate_test TO PUBLIC;
-      CREATE OR REPLACE FUNCTION gate_test.wait(k bigint) RETURNS void AS $ BEGIN PERFORM pg_advisory_xact_lock_shared(k); END $ LANGUAGE plpgsql;
-      CREATE OR REPLACE FUNCTION gate_test.on_insert() RETURNS trigger AS $ BEGIN PERFORM gate_test.wait(${GATE_INSERT}); RETURN NEW; END $ LANGUAGE plpgsql;
-      CREATE OR REPLACE FUNCTION gate_test.on_commit() RETURNS trigger AS $ BEGIN PERFORM gate_test.wait(${GATE_COMMIT}); RETURN NEW; END $ LANGUAGE plpgsql;
+      CREATE OR REPLACE FUNCTION gate_test.wait(k bigint) RETURNS void AS $$ BEGIN PERFORM pg_advisory_xact_lock_shared(k); END $$ LANGUAGE plpgsql;
+      CREATE OR REPLACE FUNCTION gate_test.on_insert() RETURNS trigger AS $$ BEGIN PERFORM gate_test.wait(${GATE_INSERT}); RETURN NEW; END $$ LANGUAGE plpgsql;
+      CREATE OR REPLACE FUNCTION gate_test.on_commit() RETURNS trigger AS $$ BEGIN PERFORM gate_test.wait(${GATE_COMMIT}); RETURN NEW; END $$ LANGUAGE plpgsql;
       DROP TRIGGER IF EXISTS game_test_gate_insert ON game_answers; DROP TRIGGER IF EXISTS game_test_gate_commit ON game_answers;
       CREATE TRIGGER game_test_gate_insert AFTER INSERT ON game_answers FOR EACH ROW EXECUTE FUNCTION gate_test.on_insert();
       CREATE CONSTRAINT TRIGGER game_test_gate_commit AFTER INSERT ON game_answers DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION gate_test.on_commit();`);

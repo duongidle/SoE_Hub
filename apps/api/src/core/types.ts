@@ -45,6 +45,12 @@ export interface HandlerCtx<A = Actor> {
   log: Logger;
   /** Writes an event to the outbox in the same transaction. Only events declared in `emits`. Commands only. */
   emit(event: string, input: EmitInput): Promise<void>;
+  /**
+   * Queues work that runs AFTER this command's transaction has committed (never when it rolls back, never when an idempotent replay answers, never in a trial run nested in
+   * another transaction). Use it when the work must see what this command wrote and what concurrent commands committed (a count over rows many callers insert at once).
+   * A failure is logged and does not undo or fail the command; if the process dies between the commit and this work, it is not redone. Commands only.
+   */
+  afterCommit(fn: () => Promise<void>): void;
   /** Sets the object and details recorded in the audit log for this call (also on failure). */
   audit(target: AuditTarget): void;
   /** Permissions, roles and data scopes of the actor (design module1 section 10). */

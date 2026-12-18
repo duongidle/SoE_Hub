@@ -58,14 +58,22 @@ function formatIssues(err: z.ZodError) {
  * Pipeline: find -> validate -> authenticate/authorize -> AI check -> run (transaction for commands)
  *           -> events (outbox) -> audit -> idempotent result.
  */
+/** What one call collects while it runs. */
+interface CallState {
+  target: AuditTarget | null;
+  /** Work queued by `ctx.afterCommit`, run once the transaction has committed. */
+  after: (() => Promise<void>)[];
+}
+
 export class OperationExecutor {
   /** Per-connection call counters (module5 5). */
   private readonly aiLimiter = new AiRateLimiter();
-  constructor(private readonly deps: ExecutorDeps) {}
+  constructor(private readonly deps: ExecutorDeps, private readonly nested = false) {}
 
   /** The same executor on another database handle: a trial run of an automation runs every step inside one transaction it rolls back (design module13 8.5). */
   withDb(db: Db): OperationExecutor {
-    return new OperationExecutor({ ...this.deps, db });
+    // Nested in a transaction somebody else owns (and rolls back): what the steps queued with `afterCommit` never commits here, so it is dropped.
+    return new OperationExecutor({ ...this.deps, db }, true);
   }
 
   async execute(name: string, rawInput: unknown, opts: ExecuteOptions): Promise<ExecuteResult> {
@@ -89,7 +97,7 @@ export class OperationExecutor {
     }
 
     const log = logger.child({ op: op.name, requestId: opts.requestId });
-    const state = { target: null as AuditTarget | null };
+    const state: CallState = { target: null, after: [] };
     try {
       return op.kind === "command"
         ? await this.runCommand(op, input, opts, key, log, state)
@@ -137,7 +145,7 @@ export class OperationExecutor {
     }
   }
 
-  private makeCtx(op: Operation, opts: ExecuteOptions, ex: Executor, log: Logger, state: { target: AuditTarget | null }, canEmit: boolean): HandlerCtx<Actor | null> {
+  private makeCtx(op: Operation, opts: ExecuteOptions, ex: Executor, log: Logger, state: CallState, canEmit: boolean): HandlerCtx<Actor | null> {
     const { events } = this.deps;
     return {
       actor: opts.actor,
@@ -150,6 +158,10 @@ export class OperationExecutor {
       client: opts.client ? { via: String(opts.client.via ?? ""), ip: opts.client.ip ?? null, userAgent: opts.client.userAgent ?? null } : undefined,
       audit: (t) => {
         state.target = t;
+      },
+      afterCommit: (fn) => {
+        if (!canEmit) throw new Error(`${op.name}: query không được đăng ký việc sau commit.`);
+        state.after.push(fn);
       },
       emit: async (event, input) => {
         if (!canEmit) throw new Error(`${op.name}: query không được phát sự kiện.`);
@@ -180,7 +192,7 @@ export class OperationExecutor {
     if (!r.success) throw new Error(`${op.name}: kết quả không khớp output schema: ${JSON.stringify(formatIssues(r.error))}`);
   }
 
-  private async runQuery(op: Operation, input: unknown, opts: ExecuteOptions, log: Logger, state: { target: AuditTarget | null }): Promise<ExecuteResult> {
+  private async runQuery(op: Operation, input: unknown, opts: ExecuteOptions, log: Logger, state: CallState): Promise<ExecuteResult> {
     const ctx = this.makeCtx(op, opts, this.deps.db, log, state, false);
     const result = await op.handler(ctx, input);
     this.checkOutput(op, result);
@@ -193,8 +205,9 @@ export class OperationExecutor {
     return { result, status: op.http.status, replayed: false };
   }
 
-  private async runCommand(op: Operation, input: unknown, opts: ExecuteOptions, key: string | null, log: Logger, state: { target: AuditTarget | null }): Promise<ExecuteResult> {
-    return columnTx(this.deps.db, async (tx) => {
+  private async runCommand(op: Operation, input: unknown, opts: ExecuteOptions, key: string | null, log: Logger, state: CallState): Promise<ExecuteResult> {
+    const out = await columnTx(this.deps.db, async (tx) => {
+      state.after.length = 0; // the transaction may run again (deadlock): only the last run counts
       let idemId: string | null = null;
       if (key !== null) {
         const s = await beginIdempotent(tx, {
@@ -218,6 +231,18 @@ export class OperationExecutor {
       if (idemId) await finishIdempotent(tx, idemId, op.http.status, result);
       return { result, status: op.http.status, replayed: false };
     });
+    // Only here, after the commit: the work that must see what this call wrote. A failure is logged and does not undo or fail what was written.
+    const after = state.after.splice(0);
+    if (!this.nested) {
+      for (const fn of after) {
+        try {
+          await fn();
+        } catch (err) {
+          log.error({ err, op: op.name }, "after-commit work failed");
+        }
+      }
+    }
+    return out;
   }
 
   private async auditFailure(op: Operation, opts: ExecuteOptions, err: unknown, target: AuditTarget | null): Promise<void> {

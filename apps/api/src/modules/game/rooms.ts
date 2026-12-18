@@ -2,7 +2,7 @@ import { randomInt } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
-import { newId } from "@soe/db";
+import { newId, type Db } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { GAME_DEFAULTS, GAME_FIELD_VALUE_MAX, emptyConfig, gameKindOf, gameQuestions, gameSettingsOf, type GameField, type Question } from "../form/config";
@@ -14,7 +14,7 @@ import { assertPinAllowed, recordPinMiss } from "./pin-guard";
 import { Id, loadFormRow, versionConfig } from "../form/shared";
 import { scoreQuestion } from "./scoring";
 import {
-  INTRO_MS, LIVE_ROOMS_PER_HOST, effective, hostExtras, isLive, loadRoom, notifyRoom, publicState, roomFromDb, type HostExtras, type PublicState, type RoomRow, type SnapQuestion,
+  INTRO_MS, LIVE_ROOMS_PER_HOST, effective, GAME_CHANNEL, hostExtras, isLive, loadRoom, notifyRoom, publicState, roomFromDb, type HostExtras, type PublicState, type RoomRow, type SnapQuestion,
 } from "./state";
 
 type Ctx = HandlerCtx;
@@ -82,6 +82,31 @@ function introPatch(room: RoomRow, index: number, nowMs: number): Patch {
 export async function revealRoom(ctx: Pick<Ctx, "db">, room: RoomRow): Promise<RoomRow> {
   await scoreQuestion(ctx, room, room.currentIndex);
   return move(ctx, room, { status: "reveal", deadline: new Date(Math.min(room.deadline?.getTime() ?? Infinity, Date.now())) });
+}
+
+/**
+ * Runs AFTER the command that changed who has answered has committed (`ctx.afterCommit`): counts the answers of the open question, tells the host, and reveals
+ * by itself when everybody who is still in the room has answered. Counting before the commit is wrong: answers that commit at the same moment each see only
+ * their own, so nobody sees all of them. Here every answer of a caller that finished before is committed, so the LAST one to commit always sees everybody.
+ * The room is locked only when everybody answered, and read again under the lock: a host who revealed a moment ago, or another answer of this same instant, wins and
+ * this does nothing (never two reveals). `index` is the question the caller meant (null: whichever is open). Returns true when this call revealed.
+ */
+export async function settleAnswers(db: Db, roomId: string, index: number | null): Promise<boolean> {
+  const room = await loadRoom(db, sql`id = ${roomId}::uuid`);
+  if (!room || (index !== null && room.currentIndex !== index) || effective(room, Date.now()).status !== "question") return false;
+  // The count and the signal in one statement, so a later count is not announced before an earlier one.
+  const payload = (a: ReturnType<typeof sql>) => sql`json_build_object('room_id', ${room.id}::text, 'seq', ${room.seq}::int, 'kind', 'answered', 'audience', 'host', 'data', json_build_object('answered', ${a}, 'players', p.n))::text`;
+  const counted = await db.execute(sql`/*scope:system*/ SELECT a.n AS answered, p.n AS players, pg_notify(${GAME_CHANNEL}, ${payload(sql`a.n`)}) FROM
+      (SELECT count(*)::int AS n FROM game_answers x JOIN game_players y ON y.id = x.player_id WHERE x.room_id = ${room.id}::uuid AND x.question_index = ${room.currentIndex}::int AND NOT y.kicked) a,
+      (SELECT count(*)::int AS n FROM game_players WHERE room_id = ${room.id}::uuid AND NOT kicked) p`);
+  const n = counted.rows[0] as { answered: number; players: number };
+  if (n.players === 0 || n.answered < n.players) return false;
+  return db.transaction(async (tx) => {
+    const fresh = await loadRoom(tx, sql`id = ${room.id}::uuid`, { lock: true });
+    if (!fresh || fresh.currentIndex !== room.currentIndex || effective(fresh, Date.now()).status !== "question") return false;
+    await revealRoom({ db: tx }, fresh);
+    return true;
+  });
 }
 
 /**
@@ -441,6 +466,8 @@ export function roomOperations(cfg: Pick<Config, "AUTH_SECRET">) {
       if (!r.rows[0]) throw new AppError("not_found", "Người này không ở trong phòng.");
       ctx.audit({ type: "game_room", id: room.id, details: { kicked_player_id: (r.rows[0] as { id: string }).id, nickname: (r.rows[0] as { nickname: string }).nickname } });
       await notifyRoom(ctx.db, { room_id: room.id, seq: room.seq, kind: "kick", audience: "all", data: { player_id: (r.rows[0] as { id: string }).id } });
+      // Sending out the last one who had not answered completes the question: after the commit, count again.
+      ctx.afterCommit(async () => void (await settleAnswers(ctx.outside, room.id, room.currentIndex)));
       return hostView(ctx, room);
     },
   }),

@@ -1,7 +1,6 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import { AppError } from "@soe/shared";
-import type { Executor } from "@soe/db";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { HandlerCtx } from "../../core/types";
 import { GAME_MUSIC_SLOTS, gameQuestions, gameSettingsOf, type FormConfig } from "../form/config";
@@ -11,8 +10,8 @@ import { Id } from "../form/shared";
 import { assertFileDownload } from "../system/file-gate";
 import type { Config } from "../../config";
 import type { StorageDriver } from "../../storage/types";
-import { effective, loadRoom, notifyRoom, type RoomRow, type SnapQuestion } from "./state";
-import { revealRoom } from "./rooms";
+import { effective, loadRoom, type RoomRow, type SnapQuestion } from "./state";
+import { settleAnswers } from "./rooms";
 import { isRoomHost, manages, seatIn } from "./identity";
 
 type Ctx = HandlerCtx;
@@ -39,14 +38,6 @@ function cleanAnswer(q: SnapQuestion, raw: string | string[]): string | string[]
   const text = (Array.isArray(raw) ? "" : raw).replace(/\s+/g, " ").trim();
   if (!text || text.length > ANSWER_TEXT_MAX) throw bad(`Đáp án gồm 1-${ANSWER_TEXT_MAX} ký tự.`);
   return text;
-}
-
-/** How many players (not sent out) answered the question, and how many there are. */
-async function answerCount(db: Executor, roomId: string, index: number): Promise<{ answered: number; players: number }> {
-  const r = await db.execute(sql`/*scope:system*/ SELECT
-      (SELECT count(*)::int FROM game_answers a JOIN game_players p ON p.id = a.player_id WHERE a.room_id = ${roomId}::uuid AND a.question_index = ${index}::int AND NOT p.kicked) AS answered,
-      (SELECT count(*)::int FROM game_players WHERE room_id = ${roomId}::uuid AND NOT kicked) AS players`);
-  return r.rows[0] as { answered: number; players: number };
 }
 
 const LastOut = z.object({ question_index: z.number().int(), answered: z.boolean(), correct: z.boolean().nullable(), points: z.number().int() });
@@ -77,18 +68,12 @@ export function answerOperations(cfg: Config, storage: StorageDriver) {
         const ins = await ctx.db.execute(sql`/*scope:system*/ INSERT INTO game_answers (room_id, question_index, player_id, answer, received_at, elapsed_ms)
           VALUES (${room.id}::uuid, ${i.question_index}::int, ${player.id}::uuid, ${JSON.stringify(answer)}::jsonb, ${new Date(now)}, ${Math.round(elapsed)}::int) ON CONFLICT DO NOTHING RETURNING player_id`);
         if (ins.rows.length === 0) return { accepted: true, already_answered: true, revealed: false };
-        const n = await answerCount(ctx.db, room.id, i.question_index);
-        await notifyRoom(ctx.db, { room_id: room.id, seq: room.seq, kind: "answered", audience: "host", data: { answered: n.answered, players: n.players } });
-        let revealed = false;
-        if (n.answered >= n.players) {
-          // Everybody answered: show the answer now. The room is locked and read again: a host who revealed a moment ago (or the next answer of this same instant) wins and this does nothing.
-          const fresh = await loadRoom(ctx.db, sql`id = ${room.id}::uuid`, { lock: true });
-          if (fresh && fresh.currentIndex === i.question_index && effective(fresh, Date.now()).status === "question") {
-            await revealRoom(ctx, fresh);
-            revealed = true;
-          }
-        }
-        return { accepted: true, already_answered: false, revealed };
+        // The count, the host's signal and the automatic reveal run once this answer (and the ones before it) have committed: see `settleAnswers`.
+        const out = { accepted: true, already_answered: false, revealed: false };
+        ctx.afterCommit(async () => {
+          out.revealed = await settleAnswers(ctx.outside, room.id, i.question_index);
+        });
+        return out;
       },
     }),
 
