@@ -42,12 +42,14 @@ afterAll(async () => {
 });
 
 describe("tools/list", () => {
-  it("the six tools follow the workspace menu: read has three, write has six, no menu has none; the whole list stays under 30", async () => {
+  it("the six tools follow the workspace menu: read has three, write has six, no menu has none; the selective tools stay within 30 and the generic ones are all there", async () => {
     expect((await (await connect(org.userA1.id, WS_READ)).list()).filter((n) => WS_TOOLS.includes(n)).sort()).toEqual(["task_get", "tasks_list", "ws_find"]);
     expect((await userA1.list()).filter((n) => WS_TOOLS.includes(n)).sort()).toEqual([...WS_TOOLS].sort());
     expect((await (await connect(org.userA1.id, { datahub: "write" })).list()).filter((n) => WS_TOOLS.includes(n))).toEqual([]);
     const all = await (await connect(org.userA1.id, { deal: "write", datahub: "write", form: "write", knowledge: "write", aihub: "write", workspace: "write", notify: "write", feedback: "write" })).list();
-    expect(all.length).toBeLessThanOrEqual(30);
+    // Module 5 4.1: up to 30 selective tools, besides the generic soe_* ones.
+    expect(all.filter((n) => !n.startsWith("soe_")).length).toBeLessThanOrEqual(30);
+    expect(all).toEqual(expect.arrayContaining(["soe_whoami", "soe_operations", "soe_describe", "soe_call"]));
   });
 });
 
