@@ -1,7 +1,8 @@
-import { Check, ArrowUpRight, Flag } from "lucide-react";
+import { Check, ArrowUpRight, ChevronDown, Flag } from "lucide-react";
 import { useContext, useState } from "react";
 import { cn } from "@/lib/utils";
-import { CP_STATUS, CP_TONE, KIND_LABEL, OpenTaskContext, KIND_TONE, OPS, Pill, dayLabel, fmtDate, fmtNum, todayVn, useJustPassed, type CondResult, type FlatOcc, type PlanFull, type ProgressCp } from "./common";
+import { ScrollFrame, useCap, useWide } from "./scroll-list";
+import { CP_STATUS, CP_TONE, KIND_LABEL, OpenTaskContext, KIND_TONE, OPS, Pill, dayLabel, fmtDate, fmtNum, todayVn, useJustPassed, type CondResult, type FlatOcc, isPassed, type PlanFull, type ProgressCp } from "./common";
 
 export function ProgressBar({ ratio, tone = "primary", className }: { ratio: number; tone?: "primary" | "ok" | "warn"; className?: string }) {
   const pct = Math.round(Math.max(0, Math.min(1, ratio)) * 100);
@@ -49,14 +50,15 @@ export function TaskRow({ f, canTick, onTick, showDate }: { f: FlatOcc; canTick:
 }
 
 /** Occurrences grouped by day (Thứ Hai 01/12), earliest first, deadline order inside a day. `limit` shows that many tasks first, then "Xem thêm". */
-export function DayGroups({ list, canTick, onTick, limit, boxed }: { list: FlatOcc[]; canTick: boolean; onTick: (id: string, done: boolean) => void; limit?: number; boxed?: boolean }) {
+export function DayGroups({ list, canTick, onTick, limit, boxed, framed }: { list: FlatOcc[]; canTick: boolean; onTick: (id: string, done: boolean) => void; limit?: number; boxed?: boolean; /** In a card of the page: from lg up it scrolls inside a box (no "Xem thêm"); below lg it shows 5 rows then "Xem tất cả (n)". */ framed?: boolean }) {
   const [all, setAll] = useState(false);
+  const wide = useWide();
   const days = [...new Set(list.map((f) => f.occ.on_date))].sort();
-  const cap = !limit || all ? Infinity : limit;
+  const cap = framed ? (wide || all ? Infinity : 5) : !limit || all ? Infinity : limit;
   const sorted = days.map((d) => ({ d, rows: list.filter((f) => f.occ.on_date === d).sort((a, b) => (a.item.due_time ?? "99").localeCompare(b.item.due_time ?? "99")) }));
   const shown = sorted.map((g, i) => ({ ...g, rows: g.rows.slice(0, Math.max(0, cap - sorted.slice(0, i).reduce((n, x) => n + x.rows.length, 0))) })).filter((g) => g.rows.length > 0);
   const hidden = list.length - shown.reduce((n, g) => n + g.rows.length, 0);
-  return (
+  const body = (
     <div className={cn("flex flex-col", boxed ? "gap-3" : "divide-y divide-border-soft")}>
       {shown.map(({ d, rows }) => (
         <div key={d} className={boxed ? "rounded-lg border border-border-soft bg-workspace px-3 py-2" : "px-4 py-2"} data-testid="onb-day">
@@ -64,9 +66,10 @@ export function DayGroups({ list, canTick, onTick, limit, boxed }: { list: FlatO
           <ul>{rows.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>
         </div>
       ))}
-      {hidden > 0 && <button type="button" onClick={() => setAll(true)} className={cn("text-left text-xs font-medium text-primary hover:bg-primary-soft", boxed ? "rounded-lg px-3 py-2" : "px-4 py-2.5")} data-testid="onb-more">Xem thêm {hidden} việc</button>}
+      {hidden > 0 && <button type="button" onClick={() => setAll(true)} className={cn("text-left text-xs font-medium text-primary hover:bg-primary-soft", boxed ? "rounded-lg px-3 py-2" : "px-4 py-2.5")} data-testid="onb-more">{framed ? `Xem tất cả (${list.length})` : `Xem thêm ${hidden} việc`}</button>}
     </div>
   );
+  return framed ? <ScrollFrame max={360} label="Việc trong tuần">{body}</ScrollFrame> : body;
 }
 
 const AGG_LABEL: Record<string, string> = { count: "Số bản ghi đã nộp", sum: "Tổng", avg: "Trung bình", max: "Cao nhất", min: "Thấp nhất" };
@@ -106,16 +109,16 @@ export function cpLinks(plan: PlanFull, cpId: string): { code: string; label: st
 }
 
 /** A checkpoint of a week in the side column: name, status, every condition against its threshold, and the links to do it. */
-export function CpWeekCard({ cp, plan, flash }: { cp: ProgressCp; plan: PlanFull; flash?: boolean }) {
+export function CpWeekCard({ cp, plan, flash, headless }: { cp: ProgressCp; plan: PlanFull; flash?: boolean; /** Only the conditions and the links (the row above already shows the name and the status). */ headless?: boolean }) {
   const pop = useJustPassed(cp.status);
   const links = cpLinks(plan, cp.id);
   return (
     <div className={cn("rounded-md", (pop || flash) && "onb-pop")} data-testid="onb-cp-week">
-      <div className="mb-2 flex flex-wrap items-center gap-2">
+      {!headless && <div className="mb-2 flex flex-wrap items-center gap-2">
         <Flag size={14} aria-hidden className="text-muted-foreground" />
         <span className="min-w-0 text-sm font-medium [overflow-wrap:anywhere]">{cp.name}</span>
         <Pill tone={CP_TONE[cp.status] ?? "neutral"}>{(CP_STATUS[cp.status] ?? CP_STATUS.not_yet!).label}</Pill>
-      </div>
+      </div>}
       <div className="flex flex-col gap-3">
         {cp.conditions.length === 0 && <p className="text-xs text-muted-foreground">Chưa tới tuần này, giá trị hiện khi tuần bắt đầu.</p>}
         {cp.conditions.map((c, i) => <CondBar key={i} c={c} />)}
@@ -126,5 +129,40 @@ export function CpWeekCard({ cp, plan, flash }: { cp: ProgressCp; plan: PlanFull
         </div>
       )}
     </div>
+  );
+}
+
+/** Conditions met out of all, for the row of a checkpoint. */
+export const metOf = (cp: ProgressCp): string => `đạt ${cp.conditions.filter((c) => c.met).length}/${cp.conditions.length} điều kiện`;
+
+/** A checkpoint as a folding row: name (2 lines at most), status and "đạt x/y điều kiện"; open it for the conditions and the links. */
+export function CpFold({ cp, plan, open, onToggle }: { cp: ProgressCp; plan: PlanFull; open: boolean; onToggle: () => void }) {
+  return (
+    <div className="rounded-lg border border-border-soft bg-workspace" data-testid="onb-cp-fold" data-open={open}>
+      <button type="button" aria-expanded={open} onClick={onToggle} className="flex w-full items-start gap-2 px-3 py-2 text-left">
+        <ChevronDown size={14} aria-hidden className={cn("mt-1 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+        <span className="min-w-0 flex-1">
+          <span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]" title={cp.name}>{cp.name}</span>
+          {cp.conditions.length > 0 && <span className="num block text-[11px] text-muted-foreground">{metOf(cp)}</span>}
+        </span>
+        <Pill tone={CP_TONE[cp.status] ?? "neutral"} className="shrink-0">{(CP_STATUS[cp.status] ?? CP_STATUS.not_yet!).label}</Pill>
+      </button>
+      {open && <div className="border-t border-border-soft px-3 py-2.5"><CpWeekCard cp={cp} plan={plan} headless /></div>}
+    </div>
+  );
+}
+
+/** The checkpoints of a week: one shows whole; several fold, the ones not passed first, the first of them open; the list scrolls inside a box. */
+export function CpFoldList({ cps, plan }: { cps: ProgressCp[]; plan: PlanFull }) {
+  const sorted = [...cps].sort((a, b) => Number(isPassed(a.status)) - Number(isPassed(b.status)));
+  const [open, setOpen] = useState<Set<string>>(() => new Set(sorted.length > 1 && sorted[0] && !isPassed(sorted[0].status) ? [sorted[0].id] : []));
+  const { shown, button } = useCap(sorted);
+  if (sorted.length === 1) return <CpWeekCard cp={sorted[0]!} plan={plan} />;
+  const toggle = (id: string) => setOpen((s) => { const n = new Set(s); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  return (
+    <>
+      <ScrollFrame max={360} label="Checkpoint tuần"><div className="flex flex-col gap-2">{shown.map((c) => <CpFold key={c.id} cp={c} plan={plan} open={open.has(c.id)} onToggle={() => toggle(c.id)} />)}</div></ScrollFrame>
+      {button}
+    </>
   );
 }

@@ -5,9 +5,11 @@ import { createPortal } from "react-dom";
 import { Button, Input } from "@/components/ui/form";
 import { Avatar } from "@/components/ui/person";
 import { Drawer } from "@/components/ui/drawer";
+import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { CP_STATUS, CP_TONE, OPS, Pill, fmtDate, fmtNum, isPassed, buildWeeks, flatten, todayVn, type FlatOcc, type PlanFull, type Progress, type ProgressCp, type WeekInfo } from "./common";
-import { CpWeekCard, DayGroups, ProgressBar, condLabel } from "./parts";
+import { CpFoldList, CpWeekCard, DayGroups, ProgressBar, condLabel } from "./parts";
+import { ScrollFrame, useCap } from "./scroll-list";
 
 const S_MIN = 54;
 const PAD = 48;
@@ -33,7 +35,7 @@ const BADGE_RANK: Record<string, number> = { failed: 3, running: 2, not_yet: 1, 
 const BADGE_TONE: Record<string, string> = { failed: "warn", running: "info", not_yet: "neutral", passed: "ok", passed_late: "ok" };
 const worstCp = (list: ProgressCp[]) => list.reduce((w, c) => ((BADGE_RANK[c.status] ?? 1) > (BADGE_RANK[w.status] ?? 1) ? c : w), list[0]!);
 
-/** The road: one node per week along a curve, phases as background bands, a small flag badge on a week with checkpoints, "you are here" on the current week. */
+/** The road: one node per week along a curve, phases split by thin dashed lines, a small flag badge on a week with checkpoints, "you are here" on the current week. */
 function Road({ weeks, cps, curNo, who, self, onOpen }: { weeks: WeekInfo[]; cps: ProgressCp[]; curNo: number | null; who: string; self: boolean; onOpen: (no: number) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [cw, setCw] = useState(0);
@@ -59,8 +61,18 @@ function Road({ weeks, cps, curNo, who, self, onOpen }: { weeks: WeekInfo[]; cps
     if (pts[i]) el.scrollLeft = Math.max(0, pts[i]![0] - el.clientWidth / 2);
   }, [curIdx, cw, pts, weeks]);
   const reached = (() => { let last = -1; weeks.forEach((w, i) => { if (w.state !== "future") last = i; }); return last; })();
-  const stages = [...new Set(weeks.map((w) => w.stage))];
-  const stageName = (si: number) => weeks.find((w) => w.stage === si)?.w;
+  // One dashed line half way between the last week of a phase and the first week of the next; the label of a phase sits at its left edge.
+  const seg = useMemo(() => {
+    const stages = [...new Set(weeks.map((w) => w.stage))];
+    const first = (si: number) => weeks.findIndex((w) => w.stage === si);
+    const last = (si: number) => weeks.map((w) => w.stage).lastIndexOf(si);
+    const edge = Math.min(26, n > 1 ? step / 2 : 26);
+    return stages.map((si, k) => {
+      const a = pts[first(si)]![0], b = pts[last(si)]![0];
+      const prev = k > 0 ? pts[last(stages[k - 1]!)]![0] : null, next = k < stages.length - 1 ? pts[first(stages[k + 1]!)]![0] : null;
+      return { si, xa: prev === null ? a - edge : (prev + a) / 2, xb: next === null ? b + edge : (b + next) / 2 };
+    });
+  }, [weeks, pts, n, step]);
   // Checkpoints of each week (the final one counts for the last week).
   const byWeek = useMemo(() => {
     const m = new Map<number, ProgressCp[]>();
@@ -75,21 +87,12 @@ function Road({ weeks, cps, curNo, who, self, onOpen }: { weeks: WeekInfo[]; cps
     <div ref={box} className="overflow-x-auto contain-scroll" data-testid="onb-road">
       <div className="relative" style={{ width: W, height: H }}>
         <svg width={W} height={H} className="absolute inset-0" aria-hidden>
-          {stages.map((si, k) => {
-            const idx = weeks.map((w, i) => (w.stage === si ? i : -1)).filter((i) => i >= 0);
-            const xa = pts[idx[0]!]![0] - (n > 1 ? Math.min(26, step / 2) : 26), xb = pts[idx[idx.length - 1]!]![0] + (n > 1 ? Math.min(26, step / 2) : 26);
-            return <rect key={si} x={xa} y={4} width={xb - xa} height={H - 8} rx={12} strokeWidth={1} style={{ fill: k % 2 ? "var(--background)" : "var(--workspace)", stroke: "var(--border-soft)" }} />;
-          })}
+          {seg.slice(1).map((s, k) => <line key={k} x1={s.xa} x2={s.xa} y1={0} y2={H} strokeWidth={1} strokeDasharray="3 5" strokeLinecap="round" style={{ stroke: "var(--border)" }} />)}
           {n > 1 && <path d={smooth(pts)} fill="none" strokeWidth={8} strokeLinecap="round" style={{ stroke: "var(--border)" }} />}
           {n > 1 && <path d={smooth(pts)} fill="none" strokeWidth={2} strokeDasharray="2 8" strokeLinecap="round" style={{ stroke: "var(--card)" }} />}
           {reached >= 1 && <path d={smooth(pts.slice(0, reached + 1))} fill="none" strokeWidth={8} strokeLinecap="round" style={{ stroke: "var(--primary)", opacity: 0.85 }} />}
         </svg>
-        {stages.map((si) => {
-          const idx = weeks.map((w, i) => (w.stage === si ? i : -1)).filter((i) => i >= 0);
-          const xa = pts[idx[0]!]![0] - (n > 1 ? Math.min(26, step / 2) : 26);
-          const xb = pts[idx[idx.length - 1]!]![0] + (n > 1 ? Math.min(26, step / 2) : 26);
-          return <div key={si} className="absolute truncate text-[11px] font-medium text-muted-foreground" style={{ left: xa + 8, top: 10, maxWidth: Math.max(40, xb - xa - 16) }} title={stageName(si) ? `Giai đoạn ${si + 1}` : undefined}>GIAI ĐOẠN {si + 1}</div>;
-        })}
+        {seg.map((s) => <div key={s.si} className="pointer-events-none absolute truncate text-[11px] font-medium text-muted-foreground" style={{ left: s.xa + 8, top: 10, maxWidth: Math.max(24, s.xb - s.xa - 12) }} title={`Giai đoạn ${s.si + 1}`}>{s.xb - s.xa < 84 ? `GĐ ${s.si + 1}` : `GIAI ĐOẠN ${s.si + 1}`}</div>)}
         {weeks.map((w, i) => {
           const [x, y] = pts[i]!;
           const cur = w.no === curNo;
@@ -175,14 +178,69 @@ function WeekDrawer({ info, plan, cps, canTick, canBreak, breakBusy, onBreak, on
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const ICON = (kind: string, name: string) => (kind === "on_job" ? NotebookPen : /q&a|hỏi/i.test(name) ? MessagesSquare : /báo cáo/i.test(name) ? CalendarCheck : Table2);
 
+const PAST_ROWS = 6;
+/** The milestones passed, the newest first, in a box of about six rows that scrolls inside; the filter shows only when there are more than six. */
+function PastList({ past }: { past: ProgressCp[] }) {
+  const [q, setQ] = useState("");
+  const text = (c: ProgressCp) => `${c.week_no ? `T${c.week_no} · ` : ""}${c.name}`;
+  const list = q.trim() ? past.filter((c) => text(c).toLowerCase().includes(q.trim().toLowerCase())) : past;
+  const { shown, button } = useCap(list);
+  return (
+    <>
+      {past.length > PAST_ROWS && (
+        <div className="relative mt-3">
+          <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
+          <Input className="pl-8 sm:text-xs" aria-label="Lọc mốc đã qua" placeholder="Lọc nhanh mốc đã qua (VD: T1, Q&A, Test...)" value={q} onChange={(e) => setQ(e.target.value)} data-testid="onb-past-q" />
+        </div>
+      )}
+      {list.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Không có mốc khớp.</p> : (
+        <ScrollFrame max={PAST_ROWS * 37 + 4} label="Các mốc đã qua" className="mt-2">
+          <ul className="divide-y divide-border-soft text-sm">
+            {shown.map((c) => (
+              <li key={c.id} className="flex h-9 items-center justify-between gap-2" data-testid="onb-past-row">
+                <Tip label={text(c)}><span tabIndex={0} className="min-w-0 flex-1 truncate rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-primary/40">{text(c)}</span></Tip>
+                <Pill tone={CP_TONE[c.status] ?? "neutral"} className="shrink-0">{CP_STATUS[c.status]?.label}</Pill>
+              </li>
+            ))}
+          </ul>
+        </ScrollFrame>
+      )}
+      {button}
+    </>
+  );
+}
+
+interface Shortcut { name: string; dh: string; table: string; kind: string; itemName: string; done: number; total: number }
+/** The shortcuts to the tables: two columns, in a box that scrolls inside when there are many. */
+function ShortcutList({ shortcuts }: { shortcuts: Shortcut[] }) {
+  const { shown, button } = useCap(shortcuts);
+  return (
+    <div className="mt-3">
+      <ScrollFrame max={360} label="Lối tắt hạng mục">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {shown.map((t) => {
+            const I = ICON(t.kind, t.itemName);
+            return (
+              <Link key={t.table} to="/datahub/bang/$tableId" params={{ tableId: t.table }} className="flex min-h-11 items-center gap-3 rounded-xl border border-border-soft bg-workspace px-3 py-2.5 transition-colors hover:border-primary-border hover:bg-primary-soft">
+                <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><I size={16} /></span>
+                <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold" title={t.name}>{t.name}</span><span className="num block text-[11px] text-muted-foreground">đã xong {t.done}/{t.total} việc</span></span>
+                <ChevronRight size={16} aria-hidden className="shrink-0 text-faint" />
+              </Link>
+            );
+          })}
+        </div>
+      </ScrollFrame>
+      {button}
+    </div>
+  );
+}
+
 export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, onBreak, onTick, goToday, who }: {
   plan: PlanFull; prog: Progress | undefined; manage: boolean; canTick: boolean; canBreak: boolean; breakBusy: boolean; onBreak: (no: number, isBreak: boolean) => void; onTick: (id: string, done: boolean) => void; goToday: () => void; who: string;
 }) {
   const today = todayVn();
   const weeks = useMemo(() => buildWeeks(plan, today), [plan, today]);
   const [open, setOpen] = useState<number | null>(null);
-  const [pastAll, setPastAll] = useState(false);
-  const [pastQ, setPastQ] = useState("");
   const flat = useMemo(() => flatten(plan), [plan]);
   const cps: ProgressCp[] = prog?.checkpoints ?? plan.checkpoints.map((c) => ({ id: c.id ?? "", week_no: c.week_no ?? null, name: c.name, is_final: c.is_final, group: c.group ?? "", status: "not_yet", conditions: [], confirmed_at: c.confirmed_at ?? null }));
   const N = weeks.length;
@@ -207,7 +265,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
 
   const weekOcc = flat.filter((f) => f.week === focusNo);
   const focusCps = cps.filter((c) => c.week_no === focusNo && !c.is_final);
-  const past = cps.filter((c) => c.status === "passed" || c.status === "passed_late" || c.status === "failed").sort((a, b) => (a.week_no ?? 99) - (b.week_no ?? 99));
+  const past = cps.filter((c) => c.status === "passed" || c.status === "passed_late" || c.status === "failed").sort((a, b) => (b.week_no ?? 99) - (a.week_no ?? 99));
   const tables = new Map<string, { name: string; dh: string; table: string; kind: string; itemName: string; done: number; total: number }>();
   for (const f of flat) {
     const it = f.item;
@@ -222,11 +280,6 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
 
   if (N === 0) return <p className="rounded-card bg-card p-6 text-sm text-muted-foreground shadow-surface" data-testid="onb-journey">Lộ trình chưa có tuần nào.</p>;
   const passedAll = cps.filter((c) => isPassed(c.status)).length;
-  const pastShown = (() => {
-    const q = pastQ.trim().toLowerCase();
-    const list = q ? past.filter((c) => `${c.week_no ? `T${c.week_no} · ` : ""}${c.name}`.toLowerCase().includes(q)) : past;
-    return { list: pastAll || q ? list : list.slice(0, 5), more: !pastAll && !q ? Math.max(0, list.length - 5) : 0, none: q && list.length === 0 };
-  })();
   const shortcuts = [...tables.values()];
   const shortcutsDone = shortcuts.filter((t) => t.done >= t.total).length;
   const weekDone = weekOcc.filter((f) => f.occ.done_at).length;
@@ -287,7 +340,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
               {weekOcc.length > 0 && <Pill tone="info" className="num">{weekDone}/{weekOcc.length} việc</Pill>}
             </div>
             <div className="mt-3">
-              {weekOcc.length === 0 ? <p className="rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">{focus?.w.is_break ? "Tuần nghỉ, không có việc." : "Tuần này chưa có việc nào."}</p> : <DayGroups list={weekOcc} canTick={canTick} onTick={onTick} limit={6} boxed />}
+              {weekOcc.length === 0 ? <p className="rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">{focus?.w.is_break ? "Tuần nghỉ, không có việc." : "Tuần này chưa có việc nào."}</p> : <DayGroups list={weekOcc} canTick={canTick} onTick={onTick} boxed framed />}
             </div>
           </section>
 
@@ -297,18 +350,7 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
                 <h2 className="text-[15px] font-semibold">Lối tắt hạng mục</h2>
                 <Pill tone={shortcutsDone === shortcuts.length ? "ok" : "info"} className="num">{shortcutsDone}/{shortcuts.length} hoàn tất</Pill>
               </div>
-              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                {shortcuts.map((t) => {
-                  const I = ICON(t.kind, t.itemName);
-                  return (
-                    <Link key={t.table} to="/datahub/bang/$tableId" params={{ tableId: t.table }} className="flex min-h-11 items-center gap-3 rounded-xl border border-border-soft bg-workspace px-3 py-2.5 transition-colors hover:border-primary-border hover:bg-primary-soft">
-                      <span aria-hidden className="grid size-8 shrink-0 place-items-center rounded-lg bg-primary-soft text-primary"><I size={16} /></span>
-                      <span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-semibold" title={t.name}>{t.name}</span><span className="num block text-[11px] text-muted-foreground">đã xong {t.done}/{t.total} việc</span></span>
-                      <ChevronRight size={16} aria-hidden className="shrink-0 text-faint" />
-                    </Link>
-                  );
-                })}
-              </div>
+              <ShortcutList shortcuts={shortcuts} />
             </section>
           )}
         </div>
@@ -316,27 +358,14 @@ export function JourneyTab({ plan, prog, manage, canTick, canBreak, breakBusy, o
         <div className="flex flex-col gap-4 lg:col-span-5">
           <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface">
             <div className="flex items-center justify-between gap-3"><h2 className="text-[15px] font-semibold">Checkpoint tuần {focusNo}</h2><span className="num text-[11px] text-muted-foreground">{focusCps.length} mốc</span></div>
-            {focusCps.length === 0 ? <p className="mt-3 rounded-lg border border-border-soft bg-workspace px-3 py-3 text-xs text-muted-foreground">Tuần này không có checkpoint.</p> : <div className="mt-3 flex flex-col gap-4">{focusCps.map((c) => <CpWeekCard key={c.id} cp={c} plan={plan} />)}</div>}
+            {focusCps.length === 0 ? <p className="mt-3 rounded-lg border border-border-soft bg-workspace px-3 py-3 text-xs text-muted-foreground">Tuần này không có checkpoint.</p> : <div className="mt-3"><CpFoldList key={focusNo} cps={focusCps} plan={plan} /></div>}
           </section>
           <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface" data-testid="onb-past">
             <div className="flex items-center justify-between gap-3">
               <h2 className="text-[15px] font-semibold">Các mốc đã qua</h2>
               {past.length > 0 && <Pill tone={past.every((c) => isPassed(c.status)) ? "ok" : "info"} className="num">{past.filter((c) => isPassed(c.status)).length}/{past.length} Đạt</Pill>}
             </div>
-            {past.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Chưa có mốc nào.</p> : (
-              <>
-                <div className="relative mt-3">
-                  <Search size={14} aria-hidden className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-faint" />
-                  <Input className="pl-8 sm:text-xs" aria-label="Lọc mốc đã qua" placeholder="Lọc nhanh mốc đã qua (VD: T1, Q&A, Test...)" value={pastQ} onChange={(e) => setPastQ(e.target.value)} data-testid="onb-past-q" />
-                </div>
-                {pastShown.none ? <p className="mt-3 text-sm text-muted-foreground">Không có mốc khớp.</p> : (
-                  <ul className="mt-2 divide-y divide-border-soft text-sm">
-                    {pastShown.list.map((c) => <li key={c.id} className="flex min-h-9 items-center justify-between gap-2 py-1.5"><span className="min-w-0 [overflow-wrap:anywhere]">{c.week_no ? `T${c.week_no} · ` : ""}{c.name}</span><Pill tone={CP_TONE[c.status] ?? "neutral"}>{CP_STATUS[c.status]?.label}</Pill></li>)}
-                  </ul>
-                )}
-                {pastShown.more > 0 && <button type="button" onClick={() => setPastAll(true)} className="mt-2 h-9 w-full rounded-[10px] bg-workspace text-xs font-semibold text-primary transition-colors hover:bg-primary-soft" data-testid="onb-past-more">Xem thêm {pastShown.more} mốc khác</button>}
-              </>
-            )}
+            {past.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Chưa có mốc nào.</p> : <PastList past={past} />}
           </section>
         </div>
       </div>

@@ -1,9 +1,9 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { createPortal } from "react-dom";
-import { ArrowLeft, Ban, CalendarDays, CheckCircle2, CircleStop, ListChecks } from "lucide-react";
+import { ArrowLeft, Ban, CalendarDays, CheckCircle2, ChevronDown, CircleStop, ListChecks } from "lucide-react";
 import { idToPath } from "@soe/shared";
-import { lazy, Suspense, useLayoutEffect, useState } from "react";
+import { lazy, Suspense, useId, useLayoutEffect, useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select, Textarea } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { PeopleField } from "@/components/ui/people-field";
@@ -17,13 +17,14 @@ import { SubBarTabs } from "@/components/ui/sub-bar";
 import { PageActionBar } from "@/components/ui/page-actions";
 import { usePageChrome } from "@/lib/page-chrome";
 import type { PageAction } from "@/lib/page-actions";
-import { CP_TONE, OPS, OpenTaskContext, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
+import { CP_TONE, OPS, OpenTaskContext, PLAN_STATUS, Pill, buildWeeks, flatten, fmtDate, fmtNum, isPassed, planKey, progressKey, todayVn, usePlan, useProgress, useJustPassed, type CondResult, type FlatOcc, type Item, type PlanFull, type Progress, type ProgressCp, type Tone } from "./common";
 import { JourneyTab } from "./journey";
 import { SubmissionsTab } from "./submissions";
 import { FormRequiredDialog, formNeededOf, type FormNeeded } from "../workhub/form-required";
 // The Workhub task drawer: the same component Workhub opens (module10 5.2). Loaded when a task is opened.
 const TaskPanel = lazy(() => import("../workhub/task-panel").then((m) => ({ default: m.TaskPanel })));
-import { ProgressBar, TaskRow, condLabel, cpLinks } from "./parts";
+import { ProgressBar, TaskRow, condLabel, cpLinks, metOf } from "./parts";
+import { ScrollFrame, useCap } from "./scroll-list";
 
 function useRefresh(planId: string) {
   const qc = useQueryClient();
@@ -66,12 +67,87 @@ function CpCard({ cp, plan, manual, canConfirm, onConfirm, busy }: { cp: Progres
   );
 }
 
+/** A checkpoint as a compact row: name (2 lines at most), week, "đạt x/y điều kiện", status and, for a manual one, the confirm button on the row itself; a click opens the conditions and the links. */
+function CpRow({ cp, plan, manual, canConfirm, onConfirm, busy }: { cp: ProgressCp; plan: PlanFull; manual: boolean; canConfirm: boolean; onConfirm: () => void; busy: boolean }) {
+  const pop = useJustPassed(cp.status);
+  const links = cpLinks(plan, cp.id);
+  const [open, setOpen] = useState(false);
+  const body = useId();
+  return (
+    <li className={cn("rounded-lg border border-border-soft bg-workspace", pop && "onb-pop")} data-testid="onb-cp">
+      <div className="flex flex-wrap items-start gap-2 px-3 py-2">
+        <button type="button" aria-expanded={open} aria-controls={body} onClick={() => setOpen((o) => !o)} className="flex min-w-0 flex-1 basis-60 items-start gap-2 text-left" data-testid="onb-cp-toggle">
+          <ChevronDown size={14} aria-hidden className={cn("mt-1 shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+          <span className="min-w-0 flex-1">
+            <span className="line-clamp-2 text-sm font-medium [overflow-wrap:anywhere]" title={cp.name}>{cp.name}</span>
+            <span className="num block text-[11px] text-muted-foreground">{[cp.week_no ? `Tuần ${cp.week_no}` : "", cp.conditions.length > 0 ? metOf(cp) : ""].filter(Boolean).join(" · ")}</span>
+          </span>
+          <Pill tone={CP_TONE[cp.status] ?? "neutral"} className="shrink-0">{cp.status === "passed" ? "Đạt" : cp.status === "passed_late" ? "Đạt muộn" : cp.status === "failed" ? "Chưa đạt" : cp.status === "running" ? "Đang chạy" : "Chưa tới"}</Pill>
+        </button>
+        {manual && canConfirm && <Button variant="secondary" className="shrink-0" loading={busy} onClick={onConfirm} data-testid="cp-confirm">{cp.confirmed_at ? "Bỏ xác nhận" : "Xác nhận"}</Button>}
+      </div>
+      <div id={body} hidden={!open} className="border-t border-border-soft px-3 py-2.5">
+        <ul className="flex flex-col gap-2">
+          {cp.conditions.length === 0 && <li className="text-sm text-muted-foreground">Chưa tới tuần này.</li>}
+          {cp.conditions.map((c, i) => <CondLine key={i} c={c} />)}
+        </ul>
+        {manual && cp.confirmed_at && <p className="mt-1 text-sm text-ok">Leader đã xác nhận.</p>}
+        {links.length > 0 && <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">{links.map((l) => <a key={l.code} href={`/f/${l.code}`} target="_blank" rel="noreferrer" className="inline-flex min-h-6 items-center text-sm font-medium text-primary">{l.label}: {l.name}</a>)}</div>}
+      </div>
+    </li>
+  );
+}
+
+interface StageRow { si: number | null; name: string; from: number | null; to: number | null; score: number | null; status: { tone: Tone; label: string } | null; cps: ProgressCp[] }
+
+/** The checkpoints of a stage: rows in a box that scrolls inside (below lg: five, then "Xem tất cả"). */
+function StageBody({ cps, render }: { cps: ProgressCp[]; render: (c: ProgressCp) => React.ReactNode }) {
+  const { shown, button } = useCap(cps);
+  return (
+    <>
+      <ScrollFrame max={360} label="Checkpoint của giai đoạn"><ul className="flex flex-col gap-2">{shown.map(render)}</ul></ScrollFrame>
+      {button}
+    </>
+  );
+}
+
+/** A stage as a folding row: name, weeks, average score, status, "đạt x/y mốc", and a mark when a checkpoint waits for the person who confirms. */
+function StageFold({ s, open, onToggle, pending, render }: { s: StageRow; open: boolean; onToggle: () => void; pending: number; render: (c: ProgressCp) => React.ReactNode }) {
+  const body = useId();
+  const passed = s.cps.filter((c) => isPassed(c.status)).length;
+  return (
+    <li className="rounded-lg border border-border-soft" data-testid="onb-stage">
+      <button type="button" aria-expanded={open} aria-controls={body} onClick={onToggle} className="flex w-full flex-wrap items-center gap-x-3 gap-y-1 px-3 py-2.5 text-left text-[13px]" data-testid="onb-stage-toggle">
+        <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", !open && "-rotate-90")} />
+        <span className="min-w-0 flex-1 basis-56 [overflow-wrap:anywhere]">
+          <b className="font-semibold">{s.si === null ? "Khác" : `Giai đoạn ${s.si + 1}`}</b>{s.from !== null && <span className="num text-muted-foreground"> (Tuần {s.from} – Tuần {s.to})</span>}{s.name && <span className="text-muted-foreground">: {s.name}</span>}
+        </span>
+        {pending > 0 && !open && <Pill tone="warn" className="num">Chờ xác nhận {pending}</Pill>}
+        <span className="num text-xs text-muted-foreground">đạt {passed}/{s.cps.length} mốc</span>
+        {s.status && <Pill tone={s.status.tone} className="num">{s.score !== null ? `${fmtNum(s.score)} / 100 · ` : ""}{s.status.label}</Pill>}
+      </button>
+      <div id={body} hidden={!open} className="border-t border-border-soft p-2.5">
+        {s.cps.length === 0 ? <p className="px-1 py-1 text-sm text-muted-foreground">Giai đoạn này chưa có checkpoint.</p> : <StageBody cps={s.cps} render={render} />}
+      </div>
+    </li>
+  );
+}
+
+/** The two cards of "Hôm nay" fit what is left of the screen (never less than about 6 rows). */
+const TODAY_MAX = "max(15rem, calc(100dvh - 17rem))";
+
 function TodayTab({ plan, canTick, onTick, goJourney, self }: { plan: PlanFull; canTick: boolean; onTick: (id: string, done: boolean) => void; goJourney: () => void; self: boolean }) {
   const today = todayVn();
   const all = flatten(plan);
-  const now = all.filter((f) => f.occ.on_date === today).sort((a, b) => (a.item.due_time ?? "99").localeCompare(b.item.due_time ?? "99"));
+  const byDue = (a: FlatOcc, b: FlatOcc) => (a.item.due_time ?? "99").localeCompare(b.item.due_time ?? "99");
+  const todayAll = all.filter((f) => f.occ.on_date === today).sort(byDue);
+  // Not done first, done after; the order is fixed when the tab opens, so a tick never moves the row from under the pointer.
+  const [order] = useState(() => new Map([...todayAll].sort((a, b) => Number(!!a.occ.done_at) - Number(!!b.occ.done_at) || byDue(a, b)).map((f, i) => [f.occ.id, i])));
+  const now = [...todayAll].sort((a, b) => (order.get(a.occ.id) ?? 1e6) - (order.get(b.occ.id) ?? 1e6) || byDue(a, b));
   const late = all.filter((f) => f.occ.on_date < today && !f.occ.done_at).sort((a, b) => a.occ.on_date.localeCompare(b.occ.on_date));
   const doneNow = now.filter((f) => f.occ.done_at).length;
+  const capNow = useCap(now);
+  const capLate = useCap(late);
   if (now.length === 0 && late.length === 0) {
     const done = all.filter((f) => f.occ.done_at).length;
     return (
@@ -96,32 +172,47 @@ function TodayTab({ plan, canTick, onTick, goJourney, self }: { plan: PlanFull; 
         </div>
         {now.length === 0 ? (
           <div className="mt-3 flex flex-col items-start gap-2 rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground"><p>Hôm nay không có việc.</p><button type="button" className="font-medium text-primary" onClick={goJourney}>Xem hành trình để biết việc tuần này</button></div>
-        ) : <ul className="mt-3 divide-y divide-border-soft rounded-lg border border-border-soft bg-workspace px-3">{now.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
+        ) : <div className="mt-3"><ScrollFrame max={TODAY_MAX} label="Việc hôm nay"><ul className="divide-y divide-border-soft rounded-lg border border-border-soft bg-workspace px-3">{capNow.shown.map((f) => <TaskRow key={f.occ.id} f={f} canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul></ScrollFrame>{capNow.button}</div>}
       </section>
       <section className={cn("rounded-card bg-card p-4 shadow-surface sm:p-5", late.length && "ring-1 ring-bad-border")} data-testid={late.length ? "onb-late" : undefined}>
         <h2 className={cn("text-[15px] font-semibold", late.length > 0 && "text-bad")}>Việc trễ ({late.length})</h2>
-        {late.length === 0 ? <p className="mt-3 rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">Không có việc trễ.</p> : <ul className="mt-3 divide-y divide-border-soft rounded-lg border border-border-soft bg-workspace px-3">{late.map((f) => <TaskRow key={f.occ.id} f={f} showDate canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul>}
+        {late.length === 0 ? <p className="mt-3 rounded-lg border border-border-soft bg-workspace px-3 py-4 text-sm text-muted-foreground">Không có việc trễ.</p> : <div className="mt-3"><ScrollFrame max={TODAY_MAX} label="Việc trễ"><ul className="divide-y divide-border-soft rounded-lg border border-border-soft bg-workspace px-3">{capLate.shown.map((f) => <TaskRow key={f.occ.id} f={f} showDate canTick={canTick} onTick={(done) => onTick(f.occ.id, done)} />)}</ul></ScrollFrame>{capLate.button}</div>}
       </section>
     </div>
   );
 }
 
+/** The tables of the person: at most about six rows in view, the rest scrolls inside. */
+function TableLinks({ tables }: { tables: { name: string; table: string }[] }) {
+  const { shown, button } = useCap(tables);
+  return (
+    <>
+      <ScrollFrame max={6 * 30} label="Bảng"><ul className="flex flex-col text-sm">{shown.map((t) => <li key={t.table} className="flex h-[30px] items-center"><Link className="truncate text-primary underline" to="/datahub/bang/$tableId" params={{ tableId: t.table }}>{t.name}</Link></li>)}</ul></ScrollFrame>
+      {button}
+    </>
+  );
+}
+
 function MockupLinks({ plan }: { plan: PlanFull }) {
   const items = plan.stages.flatMap((s) => s.weeks.flatMap((w, wi) => w.items.filter((i) => i.kind === "mockup" && i.form_code).map((i) => ({ w, i, no: w.week_no ?? wi + 1 }))));
+  const { shown, button } = useCap(items);
   if (items.length === 0 || !plan.staff_id) return null;
   const url = (it: Item) => `${window.location.origin}/f/${it.form_code}?nguoi_duoc_cham=${plan.staff_id}&buoi=${encodeURIComponent(it.name)}`;
   return (
     <section data-testid="onb-mockup-links">
       <h2 className="mb-2 text-[15px] font-semibold">Link chấm mockup</h2>
-      <ul className="flex flex-col gap-2">
-        {items.map(({ i, no }) => (
-          <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-card bg-card p-3 text-sm shadow-surface">
-            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Tuần {no}: {i.name}</span>
-            <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(url(i)).then(() => notify.ok("Đã sao chép link chấm."), () => notify.error("Không sao chép được."))}>Sao chép link</Button>
-            <a className="text-primary underline" href={url(i)} target="_blank" rel="noreferrer">Mở</a>
-          </li>
-        ))}
-      </ul>
+      <ScrollFrame max={6 * 56} label="Link chấm mockup">
+        <ul className="flex flex-col gap-2">
+          {shown.map(({ i, no }) => (
+            <li key={i.id} className="flex flex-wrap items-center gap-2 rounded-card bg-card p-3 text-sm shadow-surface">
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">Tuần {no}: {i.name}</span>
+              <Button variant="secondary" onClick={() => void navigator.clipboard.writeText(url(i)).then(() => notify.ok("Đã sao chép link chấm."), () => notify.error("Không sao chép được."))}>Sao chép link</Button>
+              <a className="text-primary underline" href={url(i)} target="_blank" rel="noreferrer">Mở</a>
+            </li>
+          ))}
+        </ul>
+      </ScrollFrame>
+      {button}
     </section>
   );
 }
@@ -142,7 +233,7 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
   const passedN = (prog?.checkpoints ?? []).filter((c) => isPassed(c.status)).length;
   const kinds = Object.values(prog?.items_by_kind ?? {});
   const total = kinds.reduce((a, k) => a + k.total, 0), done = kinds.reduce((a, k) => a + k.done, 0);
-  const render = (c: ProgressCp) => <CpCard key={c.id} cp={c} plan={plan} manual={manualIds.has(c.id)} canConfirm={manage && plan.can_edit && plan.status === "active"} busy={busyId === c.id && confirm.isPending} onConfirm={() => { setBusyId(c.id); confirm.mutate({ id: c.id, confirmed: !c.confirmed_at }); }} />;
+  const renderFinal = (c: ProgressCp) => <CpCard key={c.id} cp={c} plan={plan} manual={manualIds.has(c.id)} canConfirm={manage && plan.can_edit && plan.status === "active"} busy={busyId === c.id && confirm.isPending} onConfirm={() => { setBusyId(c.id); confirm.mutate({ id: c.id, confirmed: !c.confirmed_at }); }} />;
   const tests = (prog?.checkpoints ?? []).filter((c) => c.group === "test" && !c.is_final).map((c) => ({ week: c.week_no, v: c.conditions[0]?.type === "metric" ? c.conditions[0].value : null })).filter((t): t is { week: number | null; v: number } => t.v !== null);
   const avg = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
   const testAvg = avg(tests.map((t) => t.v));
@@ -151,8 +242,20 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
     const score = avg(tests.filter((t) => t.week !== null && t.week >= s.from && t.week <= s.to).map((t) => t.v));
     const weeks = buildWeeks(plan, todayVn()).filter((w) => w.no >= s.from && w.no <= s.to);
     const status: { tone: Tone; label: string } = cps.length === 0 ? (weeks.every((w) => w.state === "done") ? { tone: "ok", label: "Hoàn thành" } : weeks.some((w) => w.state === "future") && weeks.every((w) => w.state === "future") ? { tone: "neutral", label: "Chưa tới" } : { tone: "info", label: "Đang chạy" }) : cps.every((c) => isPassed(c.status)) ? { tone: "ok", label: "Đạt" } : cps.some((c) => c.status === "failed") ? { tone: "bad", label: "Chưa đạt" } : cps.some((c) => c.status === "running" || isPassed(c.status)) ? { tone: "info", label: "Đang chạy" } : { tone: "neutral", label: "Chưa tới" };
-    return { ...s, name: plan.stages[s.si]?.name ?? "", score, status };
+    return { si: s.si as number | null, from: s.from as number | null, to: s.to as number | null, name: plan.stages[s.si]?.name ?? "", score, status: status as StageRow["status"], cps };
   });
+  const placed = new Set(stageRows.flatMap((s) => s.cps.map((c) => c.id)));
+  const rest = regular.filter((c) => !placed.has(c.id));
+  const rows: StageRow[] = rest.length > 0 ? [...stageRows, { si: null, from: null, to: null, name: "", score: null, status: null, cps: rest }] : stageRows;
+  // Open by default: the stage that is running, else the first one with a checkpoint not passed; all passed: all folded.
+  const firstOpen = rows.findIndex((s) => s.status?.label === "Đang chạy");
+  const firstTodo = rows.findIndex((s) => s.cps.some((c) => !isPassed(c.status)));
+  const [opened, setOpened] = useState<Set<number> | null>(null);
+  const openSet = opened ?? new Set(firstOpen >= 0 ? [firstOpen] : firstTodo >= 0 ? [firstTodo] : []);
+  const toggleStage = (i: number) => { const n = new Set(openSet); if (n.has(i)) n.delete(i); else n.add(i); setOpened(n); };
+  const canConfirm = manage && plan.can_edit && plan.status === "active";
+  const pendingOf = (s: StageRow) => (canConfirm ? s.cps.filter((c) => manualIds.has(c.id) && !c.confirmed_at && !isPassed(c.status)).length : 0);
+  const renderRow = (c: ProgressCp) => <CpRow key={c.id} cp={c} plan={plan} manual={manualIds.has(c.id)} canConfirm={canConfirm} busy={busyId === c.id && confirm.isPending} onConfirm={() => { setBusyId(c.id); confirm.mutate({ id: c.id, confirmed: !c.confirmed_at }); }} />;
   const stat = (label: string, value: string, unit: string, tone?: string) => <div className="rounded-card bg-card p-4 shadow-surface"><div className="text-xs font-medium text-muted-foreground">{label}</div><div className={cn("num mt-1 text-2xl font-bold", tone)}>{value} <span className="text-xs font-medium text-muted-foreground">{unit}</span></div></div>;
   return (
     <div className="flex flex-col gap-5" data-testid="onb-results">
@@ -161,22 +264,11 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
         {stat("Checkpoint vượt qua", `${passedN} / ${prog?.checkpoints.length ?? 0}`, "mốc đạt", "text-ok")}
         {stat("Điểm trung bình các bài Test", testAvg === null ? "-" : fmtNum(testAvg), testAvg === null ? "chưa có bài test" : "/ 100 điểm")}
       </section>
-      {stageRows.length > 0 && (
-        <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface" data-testid="onb-stage-scores">
-          <h2 className="text-[15px] font-semibold">Bảng điểm theo giai đoạn</h2>
-          <ul className="mt-2 divide-y divide-border-soft text-[13px]">
-            {stageRows.map((s) => (
-              <li key={s.si} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-3">
-                <div className="min-w-0 [overflow-wrap:anywhere]"><b className="font-semibold">Giai đoạn {s.si + 1} (Tuần {s.from} – Tuần {s.to}):</b> <span className="text-muted-foreground">{s.name}</span></div>
-                <Pill tone={s.status.tone} className="num">{s.score !== null ? `${fmtNum(s.score)} / 100 · ` : ""}{s.status.label}</Pill>
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <section>
-        <h2 className="mb-2 text-[15px] font-semibold">Checkpoint</h2>
-        {regular.length === 0 ? <p className="text-sm text-muted-foreground">Lộ trình chưa có checkpoint.</p> : <ul className="grid gap-3 lg:grid-cols-2">{regular.map(render)}</ul>}
+      <section className="rounded-card bg-card p-4 sm:p-5 shadow-surface" data-testid="onb-stage-scores">
+        <h2 className="text-[15px] font-semibold">Bảng điểm và checkpoint theo giai đoạn</h2>
+        {regular.length === 0 && rows.length === 0 ? <p className="mt-2 text-sm text-muted-foreground">Lộ trình chưa có checkpoint.</p> : (
+          <ul className="mt-3 flex flex-col gap-2">{rows.map((s, i) => <StageFold key={s.si ?? "x"} s={s} open={openSet.has(i)} onToggle={() => toggleStage(i)} pending={pendingOf(s)} render={renderRow} />)}</ul>
+        )}
       </section>
       <section data-testid="onb-final">
         <h2 className="mb-2 text-[15px] font-semibold">Đánh giá cuối</h2>
@@ -184,12 +276,12 @@ function ResultsTab({ plan, prog, manage, refresh }: { plan: PlanFull; prog: Pro
           <p>{final.result === "passed" ? <Pill tone="ok" className="h-7 text-sm">Đạt</Pill> : final.result === "failed" ? <Pill tone="bad" className="h-7 text-sm">Không đạt</Pill> : <span className="text-muted-foreground">Chưa chốt. Leader chốt sau khi qua các mốc.</span>}</p>
           {final.result && final.note && <p className="mt-2 [overflow-wrap:anywhere]">{final.note}</p>}
         </div>
-        {finals.length > 0 && <ul className="mt-3 grid gap-3 lg:grid-cols-2">{finals.map(render)}</ul>}
+        {finals.length > 0 && <ul className="mt-3 grid gap-3 lg:grid-cols-2">{finals.map(renderFinal)}</ul>}
       </section>
       {tables.size > 0 && (
         <section data-testid="onb-tables">
           <h2 className="mb-2 text-[15px] font-semibold">{manage ? "Bảng của nhân sự" : "Bảng của tôi"}</h2>
-          <ul className="flex flex-col gap-1 text-sm">{[...tables.values()].map((t) => <li key={t.table}><Link className="text-primary underline" to="/datahub/bang/$tableId" params={{ tableId: t.table }}>{t.name}</Link></li>)}</ul>
+          <TableLinks tables={[...tables.values()]} />
         </section>
       )}
       {manage && <MockupLinks plan={plan} />}
