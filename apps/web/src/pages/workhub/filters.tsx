@@ -1,5 +1,5 @@
 import type { FilterNode } from "@soe/shared";
-import { Filter, Plus, Trash2, X } from "lucide-react";
+import { Filter, Trash2, X } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input, Select } from "@/components/ui/form";
@@ -19,6 +19,11 @@ import type { FieldOut } from "./types";
 
 type Change = (id: string, fn: (n: DraftCond | DraftGroup) => DraftCond | DraftGroup | null) => void;
 
+/** A small text button of the filter box (add a condition, add a group, switch to the expression). */
+const LINK_BTN = "!min-h-7 !px-2 text-[13px] !font-normal text-primary";
+/** The box is small: 32px fields, 13px text (from the small screens up; the phone keeps its bigger touch size). */
+const COMPACT = "text-[13px] sm:[&_select]:!min-h-8 sm:[&_select]:!h-8 sm:[&_select]:!text-[13px] sm:[&_input:not([type=checkbox])]:!min-h-8 sm:[&_input:not([type=checkbox])]:!h-8 sm:[&_input:not([type=checkbox])]:!text-[13px] sm:[&_button]:!min-h-8";
+
 const DATE_HINTS = ["hôm nay", "mai", "hôm qua", "7d", "-7d", "2w"];
 
 /** The box(es) of the value of one condition, by the kind of its column. People are chosen from the tree ("Tôi" is stored as "me", so a saved filter stays mine), lists, folders and tags from what the person sees. */
@@ -30,7 +35,7 @@ function ValueBoxes({ col, cond, set, meId, names }: { col: AdvColumn; cond: Dra
   if (need === 0) return null;
   const v = cond.values;
   const text = (i: number, ph: string, mode?: "decimal") => (
-    <Input key={i} aria-label={need === 2 ? (i === 0 ? "Từ" : "Đến") : "Giá trị"} className="!w-40 max-w-full" inputMode={mode} placeholder={ph} value={v[i] ?? ""} autoComplete="off"
+    <Input key={i} aria-label={need === 2 ? (i === 0 ? "Từ" : "Đến") : "Giá trị"} className="!w-32 max-w-full" inputMode={mode} placeholder={ph} value={v[i] ?? ""} autoComplete="off"
       list={col.kind === "date" ? "adv-date-hints" : undefined} onChange={(e) => { const n = [...v]; n[i] = e.target.value; while (n.length < (need === "many" ? 1 : need)) n.push(""); set(n); }} />
   );
   if (col.kind === "bool") return <Select aria-label="Giá trị" className="!w-28" value={v[0] === "false" ? "false" : "true"} onChange={(e) => set([e.target.value])}><option value="true">Có</option><option value="false">Không</option></Select>;
@@ -38,7 +43,7 @@ function ValueBoxes({ col, cond, set, meId, names }: { col: AdvColumn; cond: Dra
     const id = v[0];
     return (
       <PersonSelect label="Chọn người" meId={meId} onPick={(p) => set(p ? [p.id === meId ? "me" : p.id] : [])}
-        trigger={<Button variant="secondary" className="max-w-56 !justify-start" aria-label="Chọn người"><span className="truncate">{id ? (id === "me" ? "Tôi" : (names.get(id) ?? id)) : "Chọn người"}</span></Button>} />
+        trigger={<Button variant="secondary" className="max-w-44 !justify-start" aria-label="Chọn người"><span className="truncate">{id ? (id === "me" ? "Tôi" : (names.get(id) ?? id)) : "Chọn người"}</span></Button>} />
     );
   }
   const optionsOf = (): { value: string; label: string }[] =>
@@ -60,7 +65,7 @@ function ValueBoxes({ col, cond, set, meId, names }: { col: AdvColumn; cond: Dra
       );
     }
     return (
-      <Select aria-label="Giá trị" className="!w-48 max-w-full" value={v[0] ?? ""} onChange={(e) => set(e.target.value ? [e.target.value] : [])}>
+      <Select aria-label="Giá trị" className="!w-32 max-w-full" value={v[0] ?? ""} onChange={(e) => set(e.target.value ? [e.target.value] : [])}>
         <option value="">Chọn…</option>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </Select>
@@ -79,12 +84,12 @@ function CondRow({ cond, cols, onChange, meId, names }: { cond: DraftCond; cols:
   return (
     <div className="flex flex-col gap-1" data-testid="adv-cond">
       <div className="flex flex-wrap items-center gap-2">
-        <Select aria-label="Cột" className={cn("!w-44 max-w-full", dead && "border-bad text-bad")} value={cond.field} onChange={(e) => pick(e.target.value)}>
+        <Select aria-label="Cột" className={cn("!w-32 max-w-full", dead && "border-bad text-bad")} value={cond.field} onChange={(e) => pick(e.target.value)}>
           {dead && <option value={cond.field}>Cột đã bị xoá</option>}
           {cols.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </Select>
         {col && (
-          <Select aria-label="Điều kiện" className="!w-44 max-w-full" value={cond.op} onChange={(e) => {
+          <Select aria-label="Điều kiện" className="!w-32 max-w-full" value={cond.op} onChange={(e) => {
             const op = e.target.value as AdvOp;
             const w = wantedValues(op);
             set({ op, values: w === 0 ? [] : w === "many" ? cond.values : cond.values.slice(0, w) });
@@ -100,21 +105,27 @@ function CondRow({ cond, cols, onChange, meId, names }: { cond: DraftCond; cols:
   );
 }
 
-function GroupBox({ node, depth, cols, onChange, meId, names }: { node: DraftGroup; depth: number; cols: AdvColumn[]; onChange: Change; meId: string; names: Map<string, string> }) {
+function GroupBox({ node, depth, cols, onChange, meId, names, trailing }: { node: DraftGroup; depth: number; cols: AdvColumn[]; onChange: Change; meId: string; names: Map<string, string>; /** At the end of the row of add buttons (the switch to the typed expression). */ trailing?: React.ReactNode }) {
   const add = (child: DraftCond | DraftGroup) => onChange(node.id, (n) => ({ ...(n as DraftGroup), items: [...(n as DraftGroup).items, child] }));
   return (
     <div className={cn("flex flex-col gap-2", depth > 0 && "rounded-lg border border-border-soft p-2")} data-testid={depth > 0 ? "adv-subgroup" : "adv-group"}>
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-muted-foreground">Thoả</span>
-        <Segmented label="Cách ghép các điều kiện" role="radio" value={node.mode} onChange={(m) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: m }))} items={[{ value: "and", label: "tất cả" }, { value: "or", label: "một trong" }]} />
-        <span className="text-muted-foreground">các điều kiện sau</span>
-        {depth > 0 && <Button variant="ghost" className="ml-auto !px-2" aria-label="Xoá nhóm điều kiện" onClick={() => onChange(node.id, () => null)}><Trash2 size={16} aria-hidden /></Button>}
-      </div>
-      {node.items.length === 0 && <p className="text-muted-foreground">Chưa có điều kiện nào.</p>}
+      {node.items.length >= 2 && (
+        <div className="flex flex-wrap items-center gap-2">
+          {node.items.length >= 2 && (
+            <>
+              <span className="text-muted-foreground">Thoả</span>
+              <Segmented label="Cách ghép các điều kiện" role="radio" value={node.mode} onChange={(m) => onChange(node.id, (n) => ({ ...(n as DraftGroup), mode: m }))} items={[{ value: "and", label: "tất cả" }, { value: "or", label: "một trong" }]} />
+              <span className="text-muted-foreground">các điều kiện sau</span>
+            </>
+          )}
+        </div>
+      )}
       {node.items.map((c) => (c.kind === "group" ? <GroupBox key={c.id} node={c} depth={depth + 1} cols={cols} onChange={onChange} meId={meId} names={names} /> : <CondRow key={c.id} cond={c} cols={cols} onChange={onChange} meId={meId} names={names} />))}
-      <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" onClick={() => add(newCond(cols[0]!))}><Plus size={16} aria-hidden /> Thêm điều kiện</Button>
-        {depth === 0 && <Button variant="secondary" onClick={() => add({ kind: "group", id: draftId(), mode: node.mode === "and" ? "or" : "and", items: [newCond(cols[0]!)] })}><Plus size={16} aria-hidden /> Thêm nhóm</Button>}
+      <div className="flex flex-wrap items-center gap-1">
+        <Button variant="ghost" className={LINK_BTN} aria-label="Thêm điều kiện" onClick={() => add(newCond(cols[0]!))}>+ Điều kiện</Button>
+        {depth === 0 && <Button variant="ghost" className={LINK_BTN} aria-label="Thêm nhóm" onClick={() => add({ kind: "group", id: draftId(), mode: node.mode === "and" ? "or" : "and", items: [newCond(cols[0]!)] })}>+ Nhóm</Button>}
+        {trailing && <span className="ml-auto">{trailing}</span>}
+        {depth > 0 && <Button variant="ghost" className="ml-auto !px-2" aria-label="Xoá nhóm điều kiện" onClick={() => onChange(node.id, () => null)}><Trash2 size={16} aria-hidden /></Button>}
       </div>
     </div>
   );
@@ -188,29 +199,29 @@ export function AdvancedFilter({ value, onChange, fields, listId, status = "open
   const used = countConds(value);
 
   return (
-    <Popover label="Bộ lọc nâng cao" open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }} width="w-[min(39rem,calc(100vw-1rem))]" modal
+    <Popover label="Bộ lọc nâng cao" open={open} onOpenChange={(o) => { if (o) reset(); setOpen(o); }} width={mode === "expr" || draft.items.length > 0 ? "w-[min(32.5rem,calc(100vw-1rem))]" : "w-[min(22.5rem,calc(100vw-1rem))]"} modal
       trigger={iconOnly
         ? <Button variant="ghost" className="relative !px-2 text-muted-foreground" aria-label="Bộ lọc nâng cao" title="Lọc việc" data-testid="adv-filter-btn"><PathIcon d={PATHS.filter} size={16} stroke={2} />{(used > 0 || otherActive) && <span aria-hidden className="absolute right-1 top-1 size-2 rounded-full bg-primary" />}</Button>
         : <Button variant="secondary" data-testid="adv-filter-btn"><Filter size={15} aria-hidden /> Bộ lọc nâng cao{used > 0 && <Badge tone="primary" className="ml-1 tabular-nums">{used}</Badge>}</Button>}>
-      <div className="flex flex-col gap-3" data-testid="adv-filter">
-        {head && <div className="flex flex-wrap items-center gap-2 border-b border-border-soft pb-3" data-testid="screen-tools">{head}</div>}
-        <Segmented label="Cách soạn bộ lọc" role="tab" value={mode} onChange={(m) => { if (m === mode) return; if (m === "expr") void toExpr(); else toTree(); }} items={[{ value: "tree", label: "Điều kiện", testid: "adv-tab-tree" }, { value: "expr", label: "Biểu thức", testid: "adv-tab-expr" }]} className="self-start" />
+      <div className={cn("flex flex-col gap-2.5", COMPACT)} data-testid="adv-filter">
+        {head && <div className="grid grid-cols-2 items-center gap-2 border-b border-border-soft pb-2.5 [&>*:first-child]:col-span-2 [&>*:first-child]:!w-full [&>*:first-child]:!max-w-none" data-testid="screen-tools">{head}</div>}
         {mode === "tree" ? (
-          <GroupBox node={draft} depth={0} cols={cols} onChange={change} meId={meId} names={names} />
+          <GroupBox node={draft} depth={0} cols={cols} onChange={change} meId={meId} names={names} trailing={<Button variant="ghost" className={LINK_BTN} onClick={() => void toExpr()} data-testid="adv-tab-expr">Biểu thức</Button>} />
         ) : (
           <div className="flex flex-col gap-2">
+            <Button variant="ghost" className={cn(LINK_BTN, "self-end")} onClick={() => toTree()} data-testid="adv-tab-tree">Điều kiện</Button>
             <Input aria-label="Biểu thức lọc" data-testid="adv-expr" value={expr} onChange={(e) => setExpr(e.target.value)} placeholder="ưu tiên = Cao AND (tag ~ khách OR hạn < 7d)" autoComplete="off" spellCheck={false} />
             {parsed && !parsed.ok && parsed.error && <ExprError expr={expr} error={parsed.error} />}
             <p className="text-xs text-muted-foreground">Nối bằng AND, OR và ngoặc. Phép: = != &lt; &lt;= &gt; &gt;= ~ in between. Người: tên hoặc tôi. Ngày: hôm nay, mai, 7d, 31/12.</p>
           </div>
         )}
         {problem && <p role="alert" className="text-xs text-bad">{problem}</p>}
-        <div className="flex flex-wrap items-center gap-2 border-t border-border-soft pt-3">
+        <div className="flex flex-wrap items-center gap-2 border-t border-border-soft pt-2.5">
           <span className="text-sm tabular-nums text-muted-foreground" data-testid="adv-count" aria-live="polite">{count.data === undefined ? (count.isError ? "Không đếm được" : "…") : `${count.data} việc khớp`}</span>
           <span className="ml-auto flex flex-wrap gap-2">
-            {onSave && <Button variant="ghost" disabled={!node} onClick={() => { if (node) { setOpen(false); onSave(node); } }}>Lưu thành bộ lọc…</Button>}
-            <Button variant="ghost" onClick={() => { onChange(undefined); setOpen(false); }} disabled={!value && !node}>Xoá bộ lọc</Button>
-            <Button onClick={apply} disabled={mode === "expr" && !!expr.trim() && !parsed?.ok} data-testid="adv-apply">Áp dụng</Button>
+            {onSave && node && <Button variant="ghost" className={LINK_BTN} onClick={() => { setOpen(false); onSave(node); }}>Lưu thành bộ lọc…</Button>}
+            {(value || node) && <Button variant="ghost" className={LINK_BTN} onClick={() => { onChange(undefined); setOpen(false); }}>Xoá bộ lọc</Button>}
+            <Button className="!min-h-8 !px-3 text-[13px]" onClick={apply} disabled={mode === "expr" && !!expr.trim() && !parsed?.ok} data-testid="adv-apply">Áp dụng</Button>
           </span>
         </div>
       </div>
