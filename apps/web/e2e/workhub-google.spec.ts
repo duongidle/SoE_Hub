@@ -26,7 +26,7 @@ let taskId = "";
 let dealTable = "";
 let dealRow = "";
 
-interface G { configured: boolean; picker_configured: boolean; linked: boolean; email: string | null; calendar_on: boolean; drive_on: boolean; calendar_ids: string[]; status: "ok" | "revoked" | null; last_error: string | null; last_sync_at: string | null }
+interface G { configured: boolean; picker_configured: boolean; linked: boolean; email: string | null; calendar_on: boolean; drive_on: boolean; calendar_ids: string[]; status: "ok" | "revoked" | null; last_error: string | null; last_sync_at: string | null; tasks_auto?: boolean; tasks_auto_calendar_id?: string | null; tasks_auto_visibility?: "default" | "private"; calendar_write?: boolean }
 const OFF: G = { configured: false, picker_configured: false, linked: false, email: null, calendar_on: false, drive_on: false, calendar_ids: [], status: null, last_error: null, last_sync_at: null };
 const ON: G = { configured: true, picker_configured: true, linked: true, email: "lead@congty.vn", calendar_on: true, drive_on: true, calendar_ids: [], status: "ok", last_error: null, last_sync_at: "2026-12-14T03:00:00Z" };
 

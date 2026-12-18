@@ -68,9 +68,14 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   const qc = useQueryClient();
   // The notice of a new response opens the Phản hồi step (`?buoc=phan-hoi`), for the owner, the only one who has that step.
   const wanted = (useSearch({ strict: false }) as { buoc?: unknown }).buoc;
-  const [step, setStep] = useState<Step>(owner && wanted === "phan-hoi" ? "responses" : "design");
-  // Already in the editor when the notice is clicked: the page stays mounted, the link only changes the address.
-  useEffect(() => { if (owner && wanted === "phan-hoi") setStep("responses"); }, [owner, wanted]);
+  const wantResponses = owner && wanted === "phan-hoi";
+  const [step, setStep] = useState<Step>(wantResponses ? "responses" : "design");
+  // Already in the editor when the notice is clicked: the page stays mounted, the link only changes the address. The step follows the address when it changes (compared at render), and the person can leave the tab afterwards.
+  const [lastWant, setLastWant] = useState(wantResponses);
+  if (wantResponses !== lastWant) {
+    setLastWant(wantResponses);
+    if (wantResponses) setStep("responses");
+  }
   const [view, setView] = useState<"desktop" | "phone">("desktop");
   const [previewOpen, setPreviewOpen] = useState(false);
   const [cfg, setCfg] = useState<FormConfig>(d.draft);

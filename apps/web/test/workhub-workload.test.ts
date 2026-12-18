@@ -6,7 +6,6 @@ import { checkQuiet } from "../src/pages/notify/quiet-model";
 import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, dayNote, overText, privateText, stillSuggested, stripDates, stuckText, suggestionText } from "../src/pages/workhub/workload/workload-model";
 
 const LUNCH = { start: "12:00", end: "13:30" };
-const SHIFT = { start: "08:30", end: "18:00" };
 
 describe("workload strip", () => {
   it("shows hours and the tone of a day", () => {
