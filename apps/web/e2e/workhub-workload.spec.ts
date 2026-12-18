@@ -91,7 +91,7 @@ test("Workload của tôi: dải 14 ngày, ngày quá tải, chi tiết ngày k�
   await userS.shot("workload-me");
 });
 
-test("biểu đồ: xếp từ đáy lên (không xếp được nữa, họp, việc); phần việc nhô qua vạch sức chứa đúng bằng số giờ thiếu", async () => {
+test("biểu đồ: xếp từ đáy lên (việc, họp, không xếp được nữa); phần nhô qua vạch sức chứa đúng bằng số giờ thiếu", async () => {
   const page = userS.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/workhub?v=workload");
@@ -104,18 +104,21 @@ test("biểu đồ: xếp từ đáy lên (không xếp được nữa, họp, v
   const line = (await day.getByTestId("workload-capacity-line").boundingBox())!;
   // nothing under the task block on a future day with no meeting: the task block sits on the floor of the column
   expect(Math.abs(task.y + task.height - (col.y + col.height))).toBeLessThanOrEqual(1.5);
-  const over = line.y + line.height - task.y; // px above the capacity line
+  const mt = await day.getByTestId("workload-bar-meeting").boundingBox();
+  const topY = mt && mt.height > 0 ? Math.min(task.y, mt.y) : task.y; // the top of the stack of work
+  const over = line.y + line.height - topY; // px above the capacity line
   const scale = task.height / d.planned_min;
   expect(Math.abs(over / scale - d.over_min)).toBeLessThanOrEqual(d.over_min * 0.06 + 3);
-  // today: the grey block (hours that cannot be planned any more) is the floor, the task block above it
+  // today: the striped block (hours that cannot be planned any more) is on TOP of the stack, the task block is the floor
   const today = wl.days.find((x) => x.elapsed_min > 0);
   if (today) {
     const t = page.getByTestId(`workload-day-${today.date}`);
     const c2 = (await t.locator("span.relative").boundingBox())!;
     const g = (await t.getByTestId("workload-elapsed").boundingBox())!;
-    expect(Math.abs(g.y + g.height - (c2.y + c2.height))).toBeLessThanOrEqual(1.5);
     const tb = await t.getByTestId("workload-bar-task").boundingBox();
-    if (tb && tb.height > 0) expect(tb.y + tb.height).toBeLessThanOrEqual(g.y + 1.5);
+    const mb = await t.getByTestId("workload-bar-meeting").boundingBox();
+    if (tb && tb.height > 0) expect(Math.abs(tb.y + tb.height - (c2.y + c2.height))).toBeLessThanOrEqual(1.5);
+    for (const b of [tb, mb]) if (b && b.height > 0) expect(g.y + g.height).toBeLessThanOrEqual(b.y + 1.5);
   }
 });
 
@@ -287,3 +290,17 @@ async function drag(page: Page, from: ReturnType<Page["locator"]>, to: ReturnTyp
   await page.waitForTimeout(150);
   await page.mouse.up();
 }
+
+test("ảnh biểu đồ: hôm nay đủ ba phần và thiếu giờ, ngày kế có Họp + Việc", async () => {
+  const page = userS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  let nx = 1; // the next working day (Saturday and Sunday are not in the chart)
+  while ([0, 6].includes(new Date(`${vnDay(nx)}T12:00:00+07:00`).getDay())) nx++;
+  for (const n of ["1", "2"]) await lead.call("POST", "/workspace/tasks", { name: T(`Ảnh việc ${n}`), assignee_id: userId, list_id: listId, due_date: vnDay(0), estimate_min: 240, priority: "high" });
+  await lead.call("POST", "/workspace/tasks", { name: T("Ảnh họp nay"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${vnDay(0)}T16:00:00+07:00`, plan_end: `${vnDay(0)}T17:00:00+07:00` });
+  await lead.call("POST", "/workspace/tasks", { name: T("Ảnh họp mai"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${vnDay(nx)}T10:00:00+07:00`, plan_end: `${vnDay(nx)}T12:00:00+07:00` });
+  await lead.call("POST", "/workspace/tasks", { name: T("Ảnh việc mai"), assignee_id: userId, list_id: listId, due_date: vnDay(nx), estimate_min: 180, priority: "medium" });
+  await page.goto("/workhub?v=workload");
+  await expect(page.getByTestId("workload-chart")).toBeVisible();
+  await userS.shot("h-workload-cot");
+});

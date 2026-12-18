@@ -62,6 +62,8 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
 const HEAD = 20; // the height of the line with the weekday over a column (px): the capacity label of the row is placed from it
 /** Meetings: a medium indigo, tasks: the accent itself, the hours already gone: a very pale grey. All from the accent colour, so they follow the one the user picked and read on a light and a dark background. */
 const FILL = { meeting: "color-mix(in srgb, var(--primary) 42%, var(--card))", task: "var(--primary)" } as const;
+/** Hours that can no longer be planned: pale with thin diagonal stripes like the lunch block of the Lịch grid, so it reads as "not usable", not as one more kind of work. */
+const GONE = { backgroundColor: "color-mix(in srgb, var(--foreground) 5%, transparent)", backgroundImage: "repeating-linear-gradient(135deg, color-mix(in srgb, var(--foreground) 24%, transparent) 0 1px, transparent 1px 6px)" } as const;
 const DASH = "repeating-linear-gradient(90deg, #1e1b3a 0 5px, transparent 5px 9px)"; // dark dashes with a white halo: seen on the pale column, on the pale and the dark blocks, in both themes
 
 /** The text under a column, from what the server said (free, over, overloaded): "Trống 7h", "Vừa đủ" or "Thiếu 1h30". */
@@ -71,7 +73,7 @@ function columnNote(d: WDay): { text: string; bad: boolean } {
 }
 
 /**
- * The hours of each working day as a column filled from the bottom, in the order of the day: the hours already gone (today only, very pale), the meetings, then the tasks. The dashed line is the capacity
+ * The hours of each working day as a column filled from the bottom: the tasks (dark), the meetings (pale), then on top the hours that can no longer be planned (today only, pale with thin stripes). The dashed line is the capacity
  * of a day (`capacity_hours` of the settings, labelled once at the start of the row, drawn over the blocks); the column is taller than it, so a day with too much simply rises above the line. The note
  * under a column and its title say the same from the server's numbers. Saturday and Sunday are left out.
  */
@@ -86,9 +88,9 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
   return (
     <div className="flex flex-col gap-1" data-testid="workload-chart">
       <ul className="flex justify-end gap-3 text-xs text-muted-foreground" aria-label="Chú thích màu">
-        {anyPast && <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-foreground/10" />Không xếp được nữa</li>}
-        <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: FILL.meeting }} />Họp</li>
         <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: FILL.task }} />Việc</li>
+        <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: FILL.meeting }} />Họp</li>
+        {anyPast && <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm border border-border" style={GONE} />Không xếp được nữa</li>}
       </ul>
       <div className="relative pl-9">
         <span className="absolute left-0 text-xs tabular-nums text-muted-foreground" style={{ top: HEAD + 8 + H - y(cap), transform: "translateY(-50%)" }} data-testid="workload-capacity-label">{hoursText(cap)}</span>
@@ -97,16 +99,16 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
             const tone = dayTone(d);
             const l = dayLabel(d.date);
             const note = columnNote(d);
-            const title = `${l.weekday} ${l.dm}: ${d.elapsed_min > 0 ? `không xếp được nữa: ${hoursText(d.elapsed_min)} đã qua, ` : ""}họp ${hoursText(d.meeting_min)}, việc ${hoursText(d.planned_min)}, ${d.overloaded ? `thiếu ${hoursText(d.over_min)}` : d.free_min > 0 ? `trống ${hoursText(d.free_min)}` : "vừa đủ"}`;
+            const title = `${l.weekday} ${l.dm}: việc ${hoursText(d.planned_min)}, họp ${hoursText(d.meeting_min)}, ${d.elapsed_min > 0 ? `không xếp được nữa ${hoursText(d.elapsed_min)} (đã qua), ` : ""}${d.overloaded ? `thiếu ${hoursText(d.over_min)}` : d.free_min > 0 ? `trống ${hoursText(d.free_min)}` : "vừa đủ"}`;
             return (
               <li key={d.date} className="min-w-0 flex-1">
                 <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={title} title={title} data-testid={`workload-day-${d.date}`} data-tone={tone}
                   className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
                   <span className={cn("flex items-center justify-center text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")} style={{ height: HEAD }}>{l.weekday} {l.dm}</span>
                   <span className="relative flex flex-col-reverse justify-start overflow-hidden rounded-xl bg-muted/60" style={{ height: H }}>
-                    {d.elapsed_min > 0 && <span className="block w-full bg-foreground/10" style={{ height: y(d.elapsed_min) }} title="Không xếp được nữa" data-testid="workload-elapsed" />}
-                    <span className="block w-full" style={{ height: y(d.meeting_min), background: FILL.meeting }} data-testid="workload-bar-meeting" />
                     <span className="block w-full" style={{ height: y(d.planned_min), background: FILL.task }} data-testid="workload-bar-task" />
+                    <span className="block w-full" style={{ height: y(d.meeting_min), background: FILL.meeting }} data-testid="workload-bar-meeting" />
+                    {d.elapsed_min > 0 && <span className="block w-full" style={{ height: y(d.elapsed_min), ...GONE }} title="Không xếp được nữa" data-testid="workload-elapsed" />}
                     <span aria-hidden className="pointer-events-none absolute inset-x-0 z-[1] h-0.5 [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#fff)]" style={{ bottom: y(cap) - 1, background: DASH }} data-testid="workload-capacity-line" />
                     {selected === d.date && <span aria-hidden className="absolute inset-0 z-[2] rounded-xl ring-2 ring-inset ring-primary" />}
                   </span>
