@@ -1,6 +1,6 @@
 import { DndContext, DragOverlay, KeyboardSensor, MouseSensor, TouchSensor, pointerWithin, useDraggable, useDroppable, useSensor, useSensors, type DragEndEvent } from "@dnd-kit/core";
 import { useMemo, useState } from "react";
-import { ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Check, ChevronDown, SlidersHorizontal } from "lucide-react";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { cn } from "@/lib/utils";
 import { useRegisterOrder, useTaskActions, withMenu } from "../actions-context";
@@ -69,7 +69,7 @@ function Col({ col, hint, children }: { col: Column; hint?: string; children: Re
   const { setNodeRef, isOver } = useDroppable({ id: col.id, disabled: !col.drop });
   return (
     <section ref={setNodeRef} aria-label={col.label} data-testid={`col-${col.id}`} className={cn("flex min-h-0 min-w-0 flex-col rounded-[14px] bg-lane px-2 py-2.5", hint && "bg-bad-bg outline-dashed outline-[1.5px] -outline-offset-1 outline-bad-border", isOver && !hint && "bg-primary-soft/60 ring-1 ring-primary-border")}>
-      <h3 className="flex items-center gap-1.5 px-1 pb-2 text-[13px] font-semibold text-foreground"><span aria-hidden className={cn("size-2 shrink-0 rounded-full", COLUMN_DOT[col.id] ?? "bg-border")} /><span className="truncate">{col.label}</span><span className="text-xs font-normal tabular-nums text-faint">{col.tasks.length}</span><span className="flex-1" /><span aria-hidden className="text-base font-normal leading-none text-faint">+</span></h3>
+      <h3 className="flex items-center gap-1.5 px-1 pb-2 text-[13px] font-semibold text-foreground"><span aria-hidden className={cn("size-2 shrink-0 rounded-full", COLUMN_DOT[col.id] ?? "bg-border")} /><span className="truncate">{col.label}</span><span className="text-xs font-normal tabular-nums text-faint">{col.tasks.length}</span></h3>
       {hint && <p className="mb-2 rounded-[10px] border border-dashed border-bad-border bg-bad-bg px-2.5 py-2 text-xs text-bad" data-testid="board-block-hint">{hint}</p>}
       <div className="scroll-room flex min-h-16 flex-col gap-2 sm:min-h-0 sm:flex-1 sm:overflow-y-auto" data-testid="board-col-list">{children}</div>
     </section>
@@ -80,8 +80,9 @@ function Col({ col, hint, children }: { col: Column; hint?: string; children: Re
  * Kanban (design 9.2): one column per group of the list, or per status. Drag a card to another column: to a group = change its group;
  * to a status = the same flow as the detail pane (the receiver reports done, a card waiting for approval stays until the approver decides).
  */
-export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fieldId = "", onField, values }: { list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void; by: BoardBy; onBy: (b: BoardBy) => void; /** Single-choice fields a column set can follow. */ fields?: FieldOut[]; fieldId?: string; onField?: (id: string) => void; values?: ReadonlyMap<string, unknown> }) {
+export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fieldId = "", onField, values }: { list: ListDetail; rows: Task[]; me: string; moves: TaskMoves; onOpen: (id: string) => void; by: BoardBy; /** Not given = no choice of columns (the personal screens): the button is not drawn. */ onBy?: (b: BoardBy) => void; /** Single-choice fields a column set can follow. */ fields?: FieldOut[]; fieldId?: string; onField?: (id: string) => void; values?: ReadonlyMap<string, unknown> }) {
   const def = fields.find((f) => f.id === fieldId);
+  const hasSections = list.sections.length > 0;
   const cols = useMemo(() => boardColumns(by, list, rows, def && values ? { def, values } : undefined), [by, list, rows, def, values]);
   useRegisterOrder(cols.flatMap((c) => c.tasks.map((t) => t.id)));
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 220, tolerance: 6 } }), useSensor(KeyboardSensor));
@@ -99,13 +100,15 @@ export function Board({ list, rows, me, moves, onOpen, by, onBy, fields = [], fi
   };
   return (
     <div className="flex min-h-[20rem] flex-1 flex-col gap-2 rounded-2xl bg-workspace px-3 py-2.5" data-testid="board">
-      <div className="flex items-center justify-end">
-        <Menu trigger={<button type="button" data-testid="board-by" aria-label="Cột Kanban theo" className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"><SlidersHorizontal size={14} aria-hidden />Cột: {by === "status" ? "Trạng thái" : by === "field" ? (def?.name ?? "Trường") : "Nhóm"}<ChevronDown size={12} aria-hidden /></button>}>
-          <MenuItem onSelect={() => onBy("section")}>Nhóm</MenuItem>
-          <MenuItem onSelect={() => onBy("status")}>Trạng thái</MenuItem>
-          {fields.map((f) => <MenuItem key={f.id} onSelect={() => { onField?.(f.id); onBy("field"); }}>Trường: {f.name}</MenuItem>)}
-        </Menu>
-      </div>
+      {onBy && (hasSections ? 1 : 0) + 1 + fields.length >= 2 && (
+        <div className="flex items-center justify-end">
+          <Menu trigger={<button type="button" data-testid="board-by" aria-label="Cột Kanban theo" className="flex h-7 items-center gap-1 rounded-lg px-2 text-xs text-muted-foreground hover:bg-muted"><SlidersHorizontal size={14} aria-hidden />Cột: {by === "status" ? "Trạng thái" : by === "field" ? (def?.name ?? "Trường") : "Nhóm"}<ChevronDown size={12} aria-hidden /></button>}>
+            {hasSections && <MenuItem onSelect={() => onBy("section")}>Nhóm{by === "section" && <Check size={14} aria-hidden className="ml-auto text-primary" />}</MenuItem>}
+            <MenuItem onSelect={() => onBy("status")}>Trạng thái{by === "status" && <Check size={14} aria-hidden className="ml-auto text-primary" />}</MenuItem>
+            {fields.map((f) => <MenuItem key={f.id} onSelect={() => { onField?.(f.id); onBy("field"); }}>Trường: {f.name}{by === "field" && def?.id === f.id && <Check size={14} aria-hidden className="ml-auto text-primary" />}</MenuItem>)}
+          </Menu>
+        </div>
+      )}
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => setActive(rows.find((r) => r.id === e.active.id) ?? null)} onDragEnd={end} onDragCancel={() => setActive(null)}>
         <div className="scroll-room grid min-h-0 flex-1 items-start gap-3 overflow-x-auto pb-2 sm:items-stretch sm:grid-rows-[minmax(0,1fr)]" data-testid="board-scroll" style={{ gridTemplateColumns: `repeat(${cols.length}, minmax(15rem, 1fr))` }}>
           {cols.map((c) => (

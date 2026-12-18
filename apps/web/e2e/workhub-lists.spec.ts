@@ -157,6 +157,8 @@ test("Các list: nhóm theo trạng thái và mức ưu tiên; Kanban kéo list 
 
   await page.getByTestId("lists-view-kanban").click();
   await expect(page.getByTestId("lists-kanban")).toBeVisible();
+  // one vertical scroll only (inside the columns), none on the frame around them
+  expect(await page.getByTestId("lists-kanban").evaluate((e) => e.scrollHeight <= e.clientHeight + 1)).toBe(true);
   const card = (n: string) => page.getByTestId("lists-card").filter({ hasText: T(n) });
   await expect(page.locator('[data-testid="lists-col"][data-status="active"]').getByTestId("lists-card").filter({ hasText: T("Trống B") })).toHaveCount(1);
   await mgrS.shot("lists-kanban");

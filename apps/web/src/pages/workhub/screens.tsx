@@ -205,14 +205,17 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
           {!spec.noAdv && <AdvancedChip value={adv} onClear={() => setAdv(undefined)} />}
         </div>
       )}
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-3 pb-6" data-testid="task-scroll">
+      <div className={cn("contain-scroll-y min-h-0 flex-1 overflow-y-auto px-3", mode === "board" ? "flex flex-col pb-3" : "pb-6")} data-testid="task-scroll">
         {q.isLoading ? (
           <TaskRowsSkeleton />
         ) : q.isError ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách việc" />
         ) : (
           mode === "board" ? (
-            <Board list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} me={me} moves={moves} onOpen={onOpen} by="status" onBy={() => undefined} />
+            <>
+              <Board list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} me={me} moves={moves} onOpen={onOpen} by="status" />
+              {q.hasNextPage && <div className="flex shrink-0 justify-center pt-2"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} data-testid="board-more">Tải thêm</Button></div>}
+            </>
           ) : (
           <>
             {spec.inbox && rows.length > 0 && <InboxHeader />}

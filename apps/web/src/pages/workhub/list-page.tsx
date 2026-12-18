@@ -73,7 +73,12 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
   const [tplDlg, setTplDlg] = useState<"save" | "dup" | null>(null);
   const roles = useMe().data?.user.roles ?? [];
   const [, setU] = useUrlState({ list: "", viec: "", tab: "", xem: "" });
-  const [boardBy, setBoardBy] = useState<BoardBy>("section");
+  // Columns of the Kanban: a list with groups opens by group, one without opens by status; the default is fixed when the list first shows (a group made while looking does not move the columns).
+  const [autoBy, setAutoBy] = useState<{ id: string; by: BoardBy } | null>(null);
+  if (q.data && autoBy?.id !== listId) setAutoBy({ id: listId, by: q.data.sections.length > 0 ? "section" : "status" });
+  const [pickBy, setPickBy] = useState<{ id: string; by: BoardBy } | null>(null);
+  const boardBy: BoardBy = pickBy?.id === listId ? pickBy.by : (autoBy?.id === listId ? autoBy.by : "status");
+  const setBoardBy = (by: BoardBy) => setPickBy({ id: listId, by });
   const [text, setText] = useState("");
   const [priority, setPriority] = useState("");
   const [status, setStatus] = useState<StatusFilter>("open");

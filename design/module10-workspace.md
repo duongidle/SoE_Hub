@@ -685,6 +685,8 @@ Menu **Workhub** (mọi người trừ Guest và Admin). Bố cục mặc địn
 
 ### 9.2 Các dạng xem
 
+> **Kanban (Dương 18/12):** nút "Cột: …" chỉ có ở trang list và chỉ khi có từ hai cách chia cột có nghĩa (Nhóm khi list có nhóm; Trạng thái; Trường chọn một). List có nhóm mở theo Nhóm, list không nhóm mở theo Trạng thái (mặc định chốt lúc list hiện lần đầu, tạo nhóm lúc đang xem không tự nhảy cột); menu có dấu chọn ở mục đang dùng. Màn cá nhân luôn chia theo Trạng thái, không có nút. Khu Kanban lấp tới chân màn hình, trang không cuộn, chỉ danh sách thẻ trong từng cột cuộn; màn cá nhân có nút "Tải thêm" khi còn việc. Dấu "+" ở đầu cột (trang trí, không bấm được) đã bỏ.
+
 > **Dương 18/12:** dạng xem Lịch đã bỏ khỏi Workhub. Màn cá nhân (Việc của tôi, Tôi giao, 7 ngày tới…) còn Danh sách và Kanban; trang list còn Danh sách, Bảng, Kanban, Gantt, Ma trận (phím 1–5). Dữ liệu cũ `default_view`, view đã lưu, mẫu list loại calendar thành gantt (migration 0080); đầu vào cũ "calendar" từ API/AI được nhận và ghi thành gantt.
 
 Mỗi list và các trang tổng chuyển được giữa các dạng xem sau, **không có dạng nào làm riêng một nguồn dữ liệu khác**:

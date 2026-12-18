@@ -131,6 +131,39 @@ test("Kanban: lấp tới chân màn hình dù ít hay nhiều thẻ, không ké
   }
 });
 
+test("Kanban ở Việc của tôi: không nút Cột, cột cuộn trong khung, trang không cuộn; list không nhóm mặc định Trạng thái, có nhóm mặc định Nhóm", async () => {
+  const page = leadS.page;
+  const me = (await lead.call<{ user: { id: string } }>("GET", "/auth/me")).user.id;
+  const l = await lead.call<{ id: string }>("POST", "/workspace/lists", { name: T("List Kanban cá nhân") });
+  for (let i = 0; i < 45; i++) await lead.call("POST", "/workspace/tasks", { name: T(`Cá nhân ${i}`), list_id: l.id, assignee_id: me });
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/workhub?v=mine");
+    await page.getByTestId("mode-board").click();
+    await expect(page.getByTestId("board")).toBeVisible();
+    await expect(page.getByTestId("board-by")).toHaveCount(0);
+    await expect(page.getByTestId("board-card").first()).toBeVisible();
+    const m = await page.evaluate(() => {
+      const f = document.querySelector('[data-testid="task-scroll"]')!;
+      const r = f.getBoundingClientRect();
+      const c = document.querySelector('[data-testid="board-col-list"]')!;
+      return { sh: f.scrollHeight, ch: f.clientHeight, bottom: r.bottom, vh: window.innerHeight, doc: document.documentElement.scrollHeight - window.innerHeight, colScroll: c.scrollHeight > c.clientHeight };
+    });
+    expect(m.sh).toBeLessThanOrEqual(m.ch + 1);
+    expect(m.bottom).toBeLessThanOrEqual(m.vh);
+    expect(m.doc).toBeLessThanOrEqual(1);
+    expect(m.colScroll).toBe(true);
+    await leadS.shot(`h-kanban-canhan-${size.width}`);
+  }
+  // a list without groups opens by status (no "Không có nhóm" lone column), with groups it opens by group
+  await page.goto(`/workhub?list=${l.id}&xem=board`);
+  await expect(page.getByTestId("col-st|todo")).toBeVisible();
+  await expect(page.getByTestId("board-by")).toHaveCount(0);
+  await page.goto(`/workhub?list=${listId}&xem=board`);
+  await expect(page.getByTestId("board-by")).toContainText("Cột: Nhóm");
+  await leadS.shot("h-kanban-list-nhom");
+});
+
 test("cài đặt: công tắc Thấy việc của người khác và Tổng quan", async () => {
   const page = leadS.page;
   await page.goto(`/workhub?list=${listId}`);
