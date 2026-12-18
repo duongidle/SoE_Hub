@@ -1,6 +1,6 @@
 # Tiến độ
 
-Cập nhật: 16/12/2026
+Cập nhật: 19/12/2026
 
 ## Trạng thái
 
@@ -10,7 +10,7 @@ Cập nhật: 16/12/2026
 - **18/12 Ma trận Eisenhower ở dashboard (Sonnet, xong, chưa push, không migration):** loại biểu đồ `eisenhower` (Module 3 mục 7.1): server `metrics/eisenhower.ts` (commit `fcaa79d0`), web `eisenhower-board.tsx`, khung cấu hình `EisenhowerEditor` (chart-config.tsx), `eisenhowerMissing` (không lưu khi thiếu). Số theo quyền chủ, danh sách dòng theo quyền người xem. Sửa kèm: menu "Thêm biểu đồ" cuộn được (`dropdown.tsx`), `detail.tsx` không còn nhảy bỏ `?row=` khi mở dòng từ dashboard. Test: vitest api metrics-eisenhower+share+dashboard+openapi 57 pass, web dashboard-lib 16 pass, e2e stage3c2 (ca Eisenhower) 1 pass. Chưa chụp: ei-task, ei-preview, ei-dark.
 - **19/12 Lịch buổi tối, stage9, theo dõi Onboarding (Sonnet, chưa push, không cần migration):** lỗi Lịch tối do khối mới ở 21–23h nằm dưới nếp gập, hộp neo ra ngoài màn hình (người dùng thật bị): `anchored.tsx` cuộn khối vào tầm nhìn, cắt neo theo hộp cuộn, đi theo khi cuộn; `calendar.spec` thêm 4 ca giờ giả (20:30, 22:30, 02:00, bấm ô 22h) và cố định giờ ca "tạo sự kiện". `stage9.spec` sửa theo Field mới, toast trùng, Kết quả gập theo giai đoạn. `follow.tsx` bảng Theo dõi hết tràn ngang ở 1280. Test: tsc, eslint sạch; e2e desktop calendar 20 pass, stage9 3 pass + onboarding-lists 3 pass, workhub-workload x6: ca 376 pass 6/6 (không tái hiện, ghi `chua-ro-nguyen-nhan.md`), ca "ảnh biểu đồ" 319 fail ở cuối tuần (spec theo ngày, chưa sửa).
 
-- **DỪNG GIỮA CHỪNG 18/12 khoảng 21h45 vì hết hạn mức.** CHƯA push, 7S chưa bắt đầu code. Năm agent được yêu cầu dừng ở điểm an toàn và tự ghi chỗ dở bên dưới: ma trận Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối + stage9, Form bỏ số câu (đã commit 04a10bb7, a85d2c3b; Opus chưa xem ảnh). Phiên sau: đọc `git status`, làm nốt năm việc này, rà, push, rồi 7S-1.
+- **19/12 đã xong, CHƯA push:** ma trận Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối, stage9, Form bỏ số câu. `pnpm typecheck`, `pnpm lint` cả repo sạch ở `01849d6f`. Lệnh push bị bộ kiểm tra quyền chặn lúc 2h37; phần Dương cho push là tới đúng commit `01849d6f` (không gồm 7S). Đang làm: 7S-1.
 - **KẾ HOẠCH ĐÊM 18/12 (Dương đi ngủ, giao Opus tự quyết, sáng 19/12 kiểm):** (1) đợi xong các bước đang chạy: ma trận ở Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối + stage9; rà, test phần liên quan; (2) **push `dev` và `main`** (Dương cho phép 18/12, đúng một lần này); (3) làm đợt **7S** (Module 7 mục cuối): 7S-1 → 7S-2 → 7S-3 → 7S-4, commit trên `dev`, KHÔNG push phần này. Phiên mới: xem `git log` để biết bước nào xong.
 
 - **18/12 Bỏ số thứ tự câu trong Dynamic Form + bỏ chữ "Người" ở danh sách người được điền (Sonnet, chưa push, không cần migration):** câu gọi bằng tiêu đề, bản đồ câu của bài kiểm tra thành danh sách tiêu đề (`renderer.tsx`, `names.ts`). Test: tsc (form sạch), eslint form (1 lỗi cũ `editor.tsx:73` của watch, không phải bước này), vitest `form-names` + `test/form*` 28 pass, e2e desktop `stage7` + `stage12e2` 9 pass (cổng riêng). Quyết định: `module7-quyet-dinh-khi-code.md` mục cuối.
