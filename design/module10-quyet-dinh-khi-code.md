@@ -869,3 +869,9 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 - Ngoại lệ duy nhất dùng giờ còn lại thật: xếp việc và đề xuất dời VÀO hôm nay (không gợi ý vào giờ đã qua), giữ trong server (`DayCap.capacity_min`, `window_min`), không hiện ở biểu đồ. `overload_margin_min` chỉ còn dùng cho đề xuất. API bỏ `elapsed_min`, `available_min`.
 - Họp tính (Dương 18/12): từ chối thì KHÔNG tính; đã nhận, có thể, chưa trả lời, tự tạo không có khách thì tính. Việc họp của Workhub gắn với sự kiện Google mà chính người đó đã từ chối (`source_ref` hoặc `ws_task_gcal`) thì không tính cho người đó. Họp vừa là việc Workhub vừa là sự kiện Google chỉ tính một lần. Danh sách Họp trong chi tiết ngày đúng bằng cái được tính.
 - Chữ: thẻ "Ngày vượt 8h" (số giờ lấy từ cấu hình); dòng chi tiết ngày "Việc 8h · Họp 1h" rồi "Vượt 1h" đỏ; tab Nhân viên, dải hai tuần ở Việc của tôi, aria-label, thông báo ("Có một ngày vượt 8h") dùng cùng số và từ "Vượt". Hàng Nhân viên: `planned_min` và `planned_minutes` = việc + họp.
+
+## 10U-M: Kanban màn cá nhân không tự mở ngăn chi tiết (Dương 18/12)
+
+- `TaskScreen` (`screens.tsx`): chỉ chế độ Danh sách tự chọn việc đầu (`Order` `autoPick` chỉ khi `mode === "list"`; về lại Danh sách thì chọn lại). Kanban chỉ mở ngăn khi bấm thẻ.
+- Chuyển Danh sách sang Kanban: việc do tự chọn (`autoId`) thì đóng ngăn (`onClose`); việc người dùng tự bấm mở thì giữ. Link `?viec=` vẫn mở.
+- Kanban không có ngăn thì `index.tsx` bỏ cột "Chi tiết việc" trống (`boardMode` do `onBoard` báo lên), Kanban dùng hết bề ngang. Trang list của một List không đổi.

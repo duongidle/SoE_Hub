@@ -136,6 +136,7 @@ export function WorkhubPage() {
   const [adding, setAdding] = useState(false);
   const [phoneMenu, setPhoneMenu] = useState(false);
   const [treeFields, setTreeFields] = useState(false);
+  const [boardMode, setBoardMode] = useState(false); // a task screen in Kanban: no empty detail column
   const inbox = useInboxCount();
   const inboxPrefs = useInboxPrefs();
   const docked = useDocked();
@@ -229,10 +230,10 @@ export function WorkhubPage() {
         {me && !spec && !listId && view === "summary" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><SummaryScreen /></div>}
         {me && !spec && !listId && view === "workload" && <div className={padded}><h2 className="mb-3 text-lg font-semibold tracking-tight" data-testid="screen-title">{active}</h2><WorkloadScreen onOpen={(id) => setU({ viec: idToPath(id) })} /></div>}
         {me && view === "mine" && !listId && !svId && !tagId && <div className="px-4 pt-3 sm:px-6"><MiniStrip onGo={() => go("workload")} /></div>}
-        {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} autoProcess={u.xl === "1"} onAutoDone={() => setU({ xl: "" })} onOpen={(id) => setU({ viec: idToPath(id) })} />}
+        {me && spec && <TaskScreen key={spec.id} spec={spec} me={uid} autoProcess={u.xl === "1"} onAutoDone={() => setU({ xl: "" })} onOpen={(id) => setU({ viec: idToPath(id) })} onClose={() => setU({ viec: "" })} onBoard={setBoardMode} />}
         {me && listId && <div className={padded}><ListPage key={listId} listId={listId} me={uid} tab={u.tab} view={u.xem} doc={u.td} onDoc={(id) => setU({ td: id ? idToPath(id) : "" })} onTab={(t) => setU({ tab: t, td: "" })} onView={(x) => setU({ xem: x })} onOpen={(id) => setU({ viec: idToPath(id) })} onGone={() => setU({ ...CLEAR, v: "today" })} /></div>}
       </div>
-      {!taskId && docked && !!me && view !== "inbox" && (!!spec || (!!listId && u.tab !== "tq" && u.tab !== "tl" && listView === "list")) && <aside aria-label="Chi tiết việc" data-testid="task-dock-empty" className="hidden w-[400px] shrink-0 flex-col items-center justify-center gap-1 border-l border-border-soft bg-card px-8 text-center text-[13px] text-muted-foreground lg:flex"><PathIcon d={PATHS.today} size={22} className="text-faint" />Chọn một việc để xem chi tiết</aside>}
+      {!taskId && docked && !!me && view !== "inbox" && !(spec && boardMode) && (!!spec || (!!listId && u.tab !== "tq" && u.tab !== "tl" && listView === "list")) && <aside aria-label="Chi tiết việc" data-testid="task-dock-empty" className="hidden w-[400px] shrink-0 flex-col items-center justify-center gap-1 border-l border-border-soft bg-card px-8 text-center text-[13px] text-muted-foreground lg:flex"><PathIcon d={PATHS.today} size={22} className="text-faint" />Chọn một việc để xem chi tiết</aside>}
       {taskId && me && <TaskPanel key={taskId} id={taskId} me={uid} docked={docked} onClose={() => setU({ viec: "" })} onOpenTask={(id) => setU({ viec: idToPath(id) })} />}
       <button type="button" aria-label="Thêm việc" data-testid="fab-add" onClick={() => setAdding(true)} className="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 z-40 grid size-14 place-items-center rounded-full bg-primary text-primary-foreground shadow-lg sm:hidden"><Plus size={24} aria-hidden /></button>
       {me && <PhoneTabs view={listId || svId || tagId ? "list" : view} count={inbox.data ?? 0} inboxName={inboxPrefs.data?.name ?? TITLE.inbox} onGo={go} />}

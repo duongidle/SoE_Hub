@@ -116,7 +116,7 @@ function GroupBlock({ g, shut, onToggle, children }: { g: Group<Task>; shut: boo
 }
 
 /** A screen of tasks: add line, filters, groups, tick, "Tải thêm". The four screens of design 9.1 differ only in their `ScreenSpec`. */
-export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec: ScreenSpec; me: string; onOpen: (id: string) => void; /** The address asked for Xử lý Inbox (the palette's command): it is open until `onAutoDone` (which clears the address). */ autoProcess?: boolean; onAutoDone?: () => void }) {
+export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone, onClose, onBoard }: { spec: ScreenSpec; me: string; onOpen: (id: string) => void; /** Closes the detail pane. */ onClose?: () => void; /** Tells the page that the screen is in Kanban (no empty detail column then). */ onBoard?: (on: boolean) => void; /** The address asked for Xử lý Inbox (the palette's command): it is open until `onAutoDone` (which clears the address). */ autoProcess?: boolean; onAutoDone?: () => void }) {
   const f = useFilters(spec.inbox);
   const filter = useMemo(() => quickFilter(f.q, f.priority), [f.q, f.priority]);
   const [advLocal, setAdvLocal] = useState<FilterNode | undefined>(undefined);
@@ -129,9 +129,15 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const phone = usePhone();
   const docked = useDocked();
   const [sheetFirst, setSheetFirst] = useState<string | null>(null);
-  const openRow = spec.inbox && phone ? (id: string) => { setSheetFirst(id); setOpened(true); } : onOpen;
   const [grouping, setGrouping] = useState<Grouping>(spec.grouping);
   const [mode, setMode] = useState<Mode>("list");
+  // The detail column opens a task by itself only in the list (Dương 18/12): `autoId` is that task while the person has not opened one on their own; going to Kanban closes it, a task they opened stays.
+  const [autoId, setAutoId] = useState<string | null>(null);
+  const pickAuto = (id: string) => { setAutoId(id); onOpen(id); };
+  const userOpen = (id: string) => { setAutoId(null); onOpen(id); };
+  const changeMode = (m: Mode) => { setMode(m); if (m === "board" && autoId) { setAutoId(null); onClose?.(); } };
+  const openRow = spec.inbox && phone ? (id: string) => { setSheetFirst(id); setOpened(true); } : userOpen;
+  useEffect(() => { onBoard?.(mode === "board"); return () => onBoard?.(false); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   const inboxPrefs = useInboxPrefs();
   const [prefsOpen, setPrefsOpen] = useState(false);
   const [shut, setShut] = useState<ReadonlySet<string>>(new Set());
@@ -157,13 +163,13 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
   const total = rows.length + waitingRows.length;
   return (
     <TaskActions me={me} tasks={[...rows, ...waitingRows]} moves={moves} onOpen={onOpen}>
-    <Order ids={order} autoPick={docked && !spec.inbox && !processing} onPick={onOpen} />
+    <Order ids={order} autoPick={docked && !spec.inbox && !processing && mode === "list"} onPick={pickAuto} />
     <div className="flex min-h-0 flex-1 flex-col" data-testid={`screen-${spec.id}`}>
       <header className="flex flex-wrap items-center gap-2.5 px-4 pb-2.5 pt-4 sm:px-6">
         <h2 className="min-w-0 truncate text-lg font-semibold" data-testid="screen-title">{spec.inbox ? (inboxPrefs.data?.name ?? spec.title) : spec.title}</h2>
         {!q.isLoading && <span className="text-xs tabular-nums text-muted-foreground">{spec.id === "today" ? `${todayLabel(now)} · ` : ""}{total}{q.hasNextPage ? "+" : ""} việc{spec.inbox ? " chưa đủ thông tin" : ""}</span>}
         <span className="flex-1" />
-        {!spec.inbox && <Segmented label="Dạng xem" role="tab" value={mode} onChange={setMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }]} />}
+        {!spec.inbox && <Segmented label="Dạng xem" role="tab" value={mode} onChange={changeMode} items={[{ value: "list", label: "Danh sách", testid: "mode-list" }, { value: "board", label: "Kanban", testid: "mode-board" }]} />}
         {spec.inbox && <Button onClick={() => setOpened(true)} data-testid="inbox-process-btn"><ListChecks size={15} aria-hidden /> Xử lý Inbox</Button>}
         {!spec.noAdv && (
           <AdvancedFilter iconOnly otherActive={!!(f.q || f.priority || (!spec.inbox && f.status !== "open"))} value={adv} onChange={setAdv} fields={[]} status={spec.inbox ? "open" : f.status} meId={me} onSave={spec.saved ? undefined : setSaveAs}
@@ -213,7 +219,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone }: { spec
         ) : (
           mode === "board" ? (
             <>
-              <Board list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} me={me} moves={moves} onOpen={onOpen} by="status" />
+              <Board list={SYSTEM_SOURCE} rows={[...waitingRows, ...rows]} me={me} moves={moves} onOpen={userOpen} by="status" />
               {q.hasNextPage && <div className="flex shrink-0 justify-center pt-2"><Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} data-testid="board-more">Tải thêm</Button></div>}
             </>
           ) : (
@@ -249,7 +255,8 @@ function Order({ ids, autoPick, onPick }: { ids: string[]; autoPick: boolean; on
   const done = useRef(false);
   // The detail column is never empty on a wide screen (the mockup): the first task of the screen is chosen once, when the rows arrive.
   useEffect(() => {
-    if (!autoPick || done.current || ids.length === 0) return;
+    if (!autoPick) { done.current = false; return; } // back to the list: it picks again
+    if (done.current || ids.length === 0) return;
     done.current = true;
     if (!open) onPick(ids[0]!);
   }, [ids, autoPick, open, onPick]);

@@ -131,6 +131,35 @@ test("Kanban: lấp tới chân màn hình dù ít hay nhiều thẻ, không ké
   }
 });
 
+test("Kanban ở Việc của tôi không tự mở ngăn chi tiết: chỉ mở khi bấm thẻ; từ Danh sách (tự chọn) sang Kanban thì đóng, đã tự mở thì giữ; ?task= vẫn mở", async () => {
+  const page = leadS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const me = (await lead.call<{ user: { id: string } }>("GET", "/auth/me")).user.id;
+  const l = await lead.call<{ id: string }>("POST", "/workspace/lists", { name: T("List ngăn Kanban") });
+  const a = await lead.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Ngăn A"), list_id: l.id, assignee_id: me });
+  await page.goto("/workhub?v=mine");
+  await expect(page.getByTestId("task-panel")).toBeVisible(); // the list picks the first task by itself
+  await page.getByTestId("mode-board").click();
+  await expect(page.getByTestId("board")).toBeVisible();
+  await expect(page.getByTestId("task-panel")).toHaveCount(0);
+  await expect(page.getByTestId("task-dock-empty")).toHaveCount(0); // no pane: the Kanban takes the whole width
+  await page.getByTestId("board-card").first().click();
+  await expect(page.getByTestId("task-panel")).toBeVisible();
+  await page.getByTestId("mode-list").click();
+  await page.getByTestId("mode-board").click();
+  await expect(page.getByTestId("task-panel")).toBeVisible(); // opened by the person: kept
+  // back to the list from a fresh start: it picks by itself again
+  await page.goto("/workhub?v=mine");
+  await page.getByTestId("mode-board").click();
+  await expect(page.getByTestId("task-panel")).toHaveCount(0);
+  await page.getByTestId("mode-list").click();
+  await expect(page.getByTestId("task-panel")).toBeVisible();
+  // a link with ?viec= still opens in Kanban
+  await page.goto(`/workhub?v=mine&viec=${a.id}`);
+  await page.getByTestId("mode-board").click();
+  await expect(page.getByTestId("task-panel")).toBeVisible();
+});
+
 test("Kanban ở Việc của tôi: không nút Cột, cột cuộn trong khung, trang không cuộn; list không nhóm mặc định Trạng thái, có nhóm mặc định Nhóm", async () => {
   const page = leadS.page;
   const me = (await lead.call<{ user: { id: string } }>("GET", "/auth/me")).user.id;
