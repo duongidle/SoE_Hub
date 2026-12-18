@@ -1,6 +1,12 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
 import { PeopleField } from "@/components/ui/people-field";
-import { Select } from "@/components/ui/form";
-import { useConnections, useDatahubTables, useTableNames, useFormList, useMyLists, useTableColumns, useTemplates } from "./api";
+import { ConfirmDialog, errorMessage, Select } from "@/components/ui/form";
+import { notify } from "@/components/ui/toast";
+import { api } from "@/lib/api";
+import { ConnectionDialog } from "./connection-dialog";
+import { useScope } from "./variables";
+import { auKeys, type ConnectionBrief, useConnections, useDatahubTables, useTableNames, useFormList, useMyLists, useTableColumns, useTemplates } from "./api";
 
 const none = <option value="">Chọn</option>;
 /** A value that is no longer in the list (a deleted table) stays visible so the person sees what is saved. */
@@ -77,15 +83,45 @@ export function FormPicker({ value, onChange, label, disabled }: { value: string
   );
 }
 
+const ADD_KEY = "__add__";
+
+/**
+ * The API key of an HTTP step: the keys this automation can use (a personal one: mine; Quản lý Deal: the tree's), "Thêm khoá" at the end of the list, and "Sửa" / "Xoá"
+ * under the one chosen. The server keeps the rights (a person who only looks sees no buttons). The value of a key is never shown.
+ */
 export function ConnectionPicker({ value, onChange, label, disabled }: { value: string; onChange: (v: string) => void; label: string; disabled?: boolean }) {
   const q = useConnections();
-  const items = q.data ?? [];
+  const qc = useQueryClient();
+  const auto = useScope()?.automation;
+  const [dialog, setDialog] = useState<{ edit: ConnectionBrief | null } | null>(null);
+  const [del, setDel] = useState<ConnectionBrief | null>(null);
+  const items = (q.data ?? []).filter((c) => !auto || (auto.kind === "personal" ? c.kind === "personal" : c.kind === "tree" && (!auto.treeManagerId || c.tree_manager_id === auto.treeManagerId)));
+  const chosen = items.find((c) => c.id === value) ?? null;
+  const manage = !!auto && !disabled;
+  const rm = useMutation({
+    mutationFn: (c: ConnectionBrief) => api("DELETE", `/automation-connections/${c.id}?version=${c.version}`),
+    onSuccess: (_r, c) => { setDel(null); if (c.id === value) onChange(""); notify.ok("Đã xoá khoá API"); void qc.invalidateQueries({ queryKey: auKeys.connections }); },
+    onError: (e) => { setDel(null); notify.error(errorMessage(e)); },
+  });
   return (
-    <Select searchable value={value} onChange={(e) => onChange(e.target.value)} aria-label={label} disabled={disabled}>
-      <option value="">Không dùng kết nối</option>
-      {items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-      {keep(value, items.some((c) => c.id === value) || q.isLoading)}
-    </Select>
+    <div className="flex flex-col gap-1.5">
+      <Select searchable={false} value={value} onChange={(e) => (e.target.value === ADD_KEY ? setDialog({ edit: null }) : onChange(e.target.value))} aria-label={label} disabled={disabled}>
+        <option value="">Không dùng khoá</option>
+        {items.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+        {keep(value, items.some((c) => c.id === value) || q.isLoading)}
+        {manage && <option value={ADD_KEY}>+ Thêm khoá</option>}
+      </Select>
+      {manage && chosen && (
+        <div className="flex gap-3 text-xs">
+          <button type="button" className="font-medium text-primary hover:underline" onClick={() => setDialog({ edit: chosen })} data-testid="key-edit">Sửa khoá</button>
+          <button type="button" className="font-medium text-bad hover:underline" onClick={() => setDel(chosen)} data-testid="key-delete">Xoá khoá</button>
+        </div>
+      )}
+      {dialog && auto && <ConnectionDialog key={dialog.edit?.id ?? "new"} edit={dialog.edit} kind={auto.kind} treeManagerId={auto.treeManagerId} onClose={() => setDialog(null)} onSaved={(id) => { if (!dialog.edit) onChange(id); }} />}
+      {del && (
+        <ConfirmDialog title="Xoá khoá API" message={del.used_by > 0 ? `Xoá "${del.name}"? ${del.used_by} automation đang dùng khoá này, các bước HTTP của chúng sẽ báo lỗi cho tới khi chọn khoá khác.` : `Xoá "${del.name}"?`} confirmLabel="Xoá" busy={rm.isPending} onConfirm={() => rm.mutate(del)} onClose={() => setDel(null)} />
+      )}
+    </div>
   );
 }
 

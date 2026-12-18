@@ -104,7 +104,7 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
       list: (id) => (!isId(id) ? PENDING : pick(!!lists.data || lists.isError, lists.data?.find((x) => x.id === id)?.name, lists.isError ? "một list" : "list đã xoá")),
       form: (id) => (!isId(id) ? PENDING : pick(!!forms.data || forms.isError, forms.data?.items.find((x) => x.id === id)?.name, forms.isError ? "một form" : "form đã xoá")),
       template: (id) => (!isId(id) ? PENDING : pick(!!templates.data || templates.isError, templates.data?.find((x) => x.id === id)?.name, templates.isError ? "một mẫu" : "mẫu đã xoá")),
-      connection: (id) => (!isId(id) ? PENDING : pick(!!conns.data || conns.isError, conns.data?.find((x) => x.id === id)?.name, conns.isError ? "một kết nối" : "kết nối đã xoá")),
+      connection: (id) => (!isId(id) ? PENDING : pick(!!conns.data || conns.isError, conns.data?.find((x) => x.id === id)?.name, conns.isError ? "một khoá API" : "khoá API đã xoá")),
       person: (id) => (!isId(id) ? PENDING : people.get(id)?.full_name ?? PENDING),
       dealTree: (id) => (isId(id) ? named.get(id)?.deal_tree ?? null : null),
     };

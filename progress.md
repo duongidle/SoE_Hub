@@ -346,3 +346,4 @@ Nối Lịch + Drive ở Cài đặt → Tài khoản của tôi; chọn lịch,
 - 18/12: Automation: dải bản nháp dưới tab (Xem bản đang chạy / Bỏ thay đổi). tsc, eslint, e2e `automation-flows` 8/8.
 - 18/12: Automation: trang Lượt chạy cố định trong màn (chỉ dòng cuộn). tsc, eslint, e2e `automation-runs` 6/6.
 - 18/12: Automation: trang Mẫu giống danh sách. tsc, eslint, e2e `automation-runs` + `automation-flows` 14/14.
+- 18/12: Automation: bỏ trang Kết nối, khoá API chọn ở bước HTTP. tsc, eslint, e2e `automation-runs` 6/6.

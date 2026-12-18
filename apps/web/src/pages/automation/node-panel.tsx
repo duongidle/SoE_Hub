@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CircleAlert, CircleCheck, Copy, KeyRound, Lightbulb, MinusCircle, Pencil, Play, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
-import type { FixAction, FixApply, FixHint, Flow, FlowNode } from "@soe/shared";
+import type { AutomationKind, FixAction, FixApply, FixHint, Flow, FlowNode } from "@soe/shared";
 import { Button, ConfirmDialog, errorMessage, Field, Input, Modal, Select } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { UnderlineTabs } from "@/components/ui/v2";
@@ -53,7 +53,7 @@ function WebhookBox({ automationId, nodeId, published, secret, onSecret, readOnl
   );
 }
 
-const HINT_BUTTON: Partial<Record<FixAction, string>> = { setup: "Sửa bước", retry: "Chạy thử lại", connections: "Mở Kết nối", settings: "Mở Cài đặt" };
+const HINT_BUTTON: Partial<Record<FixAction, string>> = { setup: "Sửa bước", retry: "Chạy thử lại", connections: "Sửa bước", settings: "Mở Cài đặt" };
 
 
 /** The settings a step meant to use, labelled like the form and with names instead of codes; an empty one is flagged in red. */
@@ -181,7 +181,7 @@ function ResultDialog({ node, flow, lk, step, sample, onChangeSample, canTest, c
 }
 
 /** The panel on the right (380px): the step's name, its settings, and at the bottom the last trial result of the step (folded). */
-export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onRemove, number, step, sample, onChangeSample, onTestNode, testing, onHint }: {
+export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onRemove, number, step, sample, onChangeSample, onTestNode, testing, onHint, automation }: {
   flow: Flow;
   node: FlowNode;
   catalog: Catalog | undefined;
@@ -202,8 +202,10 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   onChangeSample: () => void;
   onTestNode: () => void;
   testing: boolean;
-  /** A fix that leads out of the panel ("Mở Kết nối", "Mở Cài đặt"); the panel itself handles "Mở thiết lập" and "Chạy thử lại". */
+  /** A fix that leads out of the panel ("Mở Cài đặt"); the panel itself handles "Mở thiết lập" and "Chạy thử lại". */
   onHint?: (a: FixAction) => void;
+  /** The automation that is open (its API keys follow its kind). */
+  automation?: { kind: AutomationKind; treeManagerId: string | null };
 }) {
   const def = catalog?.nodes.find((n) => n.type === node.type);
   const group = def?.group ?? "logic";
@@ -218,7 +220,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   const onErr = node.on_error ?? { mode: "stop" as const, retries: 3 };
   const isTrigger = group === "trigger";
   return (
-    <ScopeContext.Provider value={{ flow, nodeId: node.id, catalog, readOnly, lk }}>
+    <ScopeContext.Provider value={{ flow, nodeId: node.id, catalog, readOnly, lk, automation }}>
       <aside aria-label="Cấu hình bước" data-testid="node-panel" className="flex h-full w-full flex-col overflow-hidden border-l border-border-soft bg-card lg:w-[380px] lg:shrink-0">
         <header className="flex items-center gap-3 px-4 pb-0 pt-4">
           <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>

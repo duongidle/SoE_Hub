@@ -46,29 +46,34 @@ test("dải mục Automation: không còn Tổng quan và Cần xử lý, link c
   }
 });
 
-test("Kết nối: thêm, khoá không hiện lại, sửa tên, xoá", async () => {
+test("Khoá API ở bước HTTP: thêm (tự chọn), khoá không hiện lại, sửa, xoá; trang Kết nối cũ về danh sách", async () => {
   const page = s.page;
+  const mgr1 = await new ApiClient(API).login(email("mgr"), PASSWORD());
+  const flow = { nodes: [{ id: "t1", type: "trigger.manual", label: "t1", config: {} }, { id: "h1", type: "http.request", label: "h1", config: { method: "GET", url: "https://example.invalid/x" } }], edges: [{ source: "t1", target: "h1", handle: null }] };
+  const a = await mgr1.call<{ id: string }>("POST", "/automations", { kind: "personal", name: `Gọi HTTP ${RUN}`, flow });
   await page.goto("/automation/ket-noi");
-  await page.getByTestId("conn-add").click();
+  await expect(page).toHaveURL(/\/automation$/);
+  await expect(page.getByTestId("anav-connections")).toHaveCount(0);
+  await page.goto(`/automation/${a.id}`);
+  await page.getByTestId("flow-node").last().click();
+  const key = page.getByRole("combobox", { name: "Khoá API" });
+  await key.click();
+  await page.getByRole("option", { name: "+ Thêm khoá" }).click();
   await page.getByTestId("conn-name").fill(`Khoá thử ${RUN}`);
   await page.getByTestId("conn-secret").fill("bi-mat-khong-hien-lai");
   await page.getByTestId("conn-submit").click();
-  const row = page.getByTestId("connection-row").filter({ hasText: `Khoá thử ${RUN}` });
-  await expect(row).toBeVisible();
-  await expect(row.getByText("Đã lưu")).toBeVisible();
+  await expect(key).toContainText(`Khoá thử ${RUN}`); // chosen at once
   await expect(page.getByText("bi-mat-khong-hien-lai")).toHaveCount(0);
-  // Sửa: ô khoá để trống, tên đổi được.
-  await row.getByRole("button", { name: /Tuỳ chọn/ }).click();
-  await page.getByRole("menuitem", { name: "Sửa" }).click();
+  await page.screenshot({ path: "/private/tmp/claude-501/s/056527334973/scratchpad/au-khoa-http.png" });
+  await page.getByTestId("key-edit").click();
   await expect(page.getByTestId("conn-secret")).toHaveValue("");
   await page.getByTestId("conn-name").fill(`Khoá thử ${RUN} đổi`);
   await page.getByTestId("conn-submit").click();
-  const renamed = page.getByTestId("connection-row").filter({ hasText: `Khoá thử ${RUN} đổi` });
-  await expect(renamed).toBeVisible();
-  await renamed.getByRole("button", { name: /Tuỳ chọn/ }).click();
-  await page.getByRole("menuitem", { name: "Xoá" }).click();
-  await page.getByRole("button", { name: "Xoá", exact: true }).click();
-  await expect(renamed).toHaveCount(0);
+  await expect(key).toContainText(`Khoá thử ${RUN} đổi`);
+  await page.getByTestId("key-delete").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Xoá", exact: true }).click();
+  await expect(key).not.toContainText("Khoá thử");
+  await expect(page.getByTestId("key-edit")).toHaveCount(0);
 });
 
 test("Mẫu: dùng mẫu tạo automation nháp", async () => {

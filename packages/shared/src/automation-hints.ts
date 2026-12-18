@@ -4,7 +4,7 @@
  * and one action the screens can offer. An unknown code gets no hint (the raw message is still shown).
  */
 
-/** What a hint's button does on the web: open the step's setup, the Connections page, the automation's settings, run it again, or nothing (ask an Admin). */
+/** What a hint's button does on the web: open the step's setup, (no longer used: the keys are chosen in the HTTP step), the automation's settings, run it again, or nothing (ask an Admin). */
 export type FixAction = "setup" | "connections" | "settings" | "retry" | "none";
 
 /** What a suggestion can do by itself to the draft: `skip_on_error` sets the failed step to "Bỏ qua, đi tiếp" (only a step that has the "Khi bước này lỗi" choice). */
@@ -95,7 +95,7 @@ function rawHint(error: unknown): { text: string; action: FixAction } | null {
     case "invalid_url":
       return { text: "Địa chỉ không hợp lệ. Kiểm tra địa chỉ bắt đầu bằng https:// và các biến trong địa chỉ có giá trị.", action: "setup" };
     case "http_status":
-      return { text: "Hệ thống bên ngoài từ chối yêu cầu. Kiểm tra địa chỉ và khoá trong Kết nối, rồi chạy lại.", action: "connections" };
+      return { text: "Hệ thống bên ngoài từ chối yêu cầu. Kiểm tra địa chỉ và khoá API của bước HTTP, rồi chạy lại.", action: "setup" };
     case "http_network":
       return { text: "Hệ thống bên ngoài không phản hồi. Thường là lỗi tạm thời, chạy lại sau ít phút.", action: "retry" };
     case "http_too_large":
@@ -107,7 +107,7 @@ function rawHint(error: unknown): { text: string; action: FixAction } | null {
     case "http_disabled":
       return { text: "Admin đã tắt gọi ra ngoài. Nhờ Admin bật lại trong Cài đặt Automation.", action: "none" };
     case "not_configured":
-      return { text: "Máy chủ chưa có khoá giải mã Kết nối. Nhờ Admin cấu hình.", action: "none" };
+      return { text: "Máy chủ chưa có khoá giải mã khoá API. Nhờ Admin cấu hình.", action: "none" };
     case "js_error":
       return { text: "Mã JavaScript báo lỗi. Chạy thử riêng bước này để xem dòng lỗi.", action: "setup" };
     case "js_timeout":

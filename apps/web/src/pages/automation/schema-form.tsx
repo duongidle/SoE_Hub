@@ -32,7 +32,7 @@ const LABELS: Record<string, string> = {
   email: "Email", role: "Vai trò", revenue_percent: "% doanh thu", com_percent: "% com", reference: "Nội dung chuyển khoản", payer_name: "Tên người chuyển", account_no: "Số tài khoản",
   tax_code: "Mã số thuế", received_on: "Ngày nhận", payment_id: "Đợt thanh toán", amount_ex_vat: "Số tiền chưa VAT", title: "Tiêu đề", description: "Mô tả", assignee_id: "Người nhận việc",
   due_at: "Hạn", due_date: "Hạn", template_id: "Mẫu list", task_id: "Việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
-  method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Kết nối", sign_hmac: "Ký HMAC",
+  method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Khoá API", sign_hmac: "Ký HMAC",
   response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Thời gian tối đa (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
   action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Đợt thanh toán", mandatory: "Bắt buộc nhận", group: "Gộp thông báo", over: "Ngưỡng gộp",
   "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",

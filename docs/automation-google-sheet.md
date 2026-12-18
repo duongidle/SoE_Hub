@@ -60,8 +60,8 @@ function signedHeaders(secret, body) {
 ## 2. SoE Hub ghi vào Sheet
 
 1. Trong Apps Script của Sheet: Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone (địa chỉ `/exec` dài và khó đoán; thêm khoá riêng như dưới để chắc chắn). Chép địa chỉ `/exec`.
-2. Trong Automation → **Kết nối**, tạo một Kết nối kiểu **API key ở header** (tên header `X-Key`, giá trị là khoá riêng bạn đặt). Khoá chỉ nhập một lần, không bao giờ hiện lại.
-3. Trong automation, thêm bước **HTTP**: POST tới địa chỉ `/exec`, body JSON có biến (ví dụ `{"ma": "{t1.row.ma}", "trang_thai": "Won"}`), chọn Kết nối ở trên.
+2. Trong bước **HTTP** (bước kế), ở ô **Khoá API** chọn **+ Thêm khoá**, kiểu **API key ở header** (tên header `X-Key`, giá trị là khoá riêng bạn đặt). Khoá chỉ nhập một lần, không bao giờ hiện lại.
+3. Trong automation, thêm bước **HTTP**: POST tới địa chỉ `/exec`, body JSON có biến (ví dụ `{"ma": "{t1.row.ma}", "trang_thai": "Won"}`), chọn khoá API ở trên.
 
 ```javascript
 function doPost(e) {
@@ -88,5 +88,5 @@ function doPost(e) {
 ## 3. Lưu ý
 
 - Mỗi webhook 60 lần mỗi phút. Nhiều dòng sửa cùng lúc thì gom lại trong Apps Script (một lần gửi một mảng, automation dùng bước **Lặp** đi từng phần tử, tối đa 500).
-- Secret và khoá Kết nối không nằm trong JSON xuất/nhập của automation.
+- Secret và khoá API không nằm trong JSON xuất/nhập của automation.
 - Node Google Sheet riêng (đọc, thêm, sửa dòng, trigger "dòng mới") làm sau, xem `design/update_v1.2.md`.

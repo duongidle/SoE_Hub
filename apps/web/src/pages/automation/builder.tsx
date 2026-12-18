@@ -486,6 +486,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
             <SampleContext.Provider value={sampleValues}>
             <NodePanel
               number={numbers.get(panelNode.id) ?? null}
+              automation={{ kind: detail.kind, treeManagerId: detail.tree_manager_id }}
               sample={sampleCard}
               onChangeSample={() => setTestOpen(true)}
               flow={flow}
@@ -504,7 +505,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
               step={[...(result?.steps ?? [])].reverse().find((s) => s.node_id === panelNode.id) ?? null}
               onTestNode={() => testNode(panelNode.id)}
               testing={run.isPending}
-              onHint={(a) => (a === "settings" ? setDialog("settings") : a === "connections" ? void nav({ to: "/automation/ket-noi" }) : undefined)}
+              onHint={(a) => (a === "settings" ? setDialog("settings") : undefined)}
             />
             </SampleContext.Provider>
           ) : null}

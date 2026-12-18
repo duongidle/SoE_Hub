@@ -1,7 +1,7 @@
 import { useQueries } from "@tanstack/react-query";
 import { Braces } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
-import type { Flow, FlowNode } from "@soe/shared";
+import type { AutomationKind, Flow, FlowNode } from "@soe/shared";
 import { Input, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { api, qs } from "@/lib/api";
@@ -17,6 +17,8 @@ export interface ScopeValue {
   nodeId: string;
   catalog: Catalog | undefined;
   readOnly?: boolean;
+  /** The automation that is open: its kind and (for a tree) the Manager who owns it; the API keys of its HTTP step follow them. */
+  automation?: { kind: AutomationKind; treeManagerId: string | null };
   /** Names for the chips (tables, columns, people...). */
   lk: Lookups;
 }

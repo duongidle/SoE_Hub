@@ -490,9 +490,9 @@ const httpRequest: StepFn = async (env, node, cfg) => {
   const sent = { ...headers };
   let secret: string | null = null;
   if (cfg.connection_id) {
-    if (!env.runtime.authSecret) throw new StepError("not_configured", "Bộ chạy chưa có khoá để mở Kết nối.");
+    if (!env.runtime.authSecret) throw new StepError("not_configured", "Bộ chạy chưa có khoá để mở khoá API.");
     const c = await connectionSecret(env.db, env.runtime.authSecret, env.auto, cfg.connection_id as string).catch((e) => {
-      throw new StepError(isAppError(e) ? e.code : "internal_error", isAppError(e) ? e.message : "Không đọc được Kết nối.");
+      throw new StepError(isAppError(e) ? e.code : "internal_error", isAppError(e) ? e.message : "Không đọc được khoá API.");
     });
     secret = c.secret;
     if (c.authKind === "api_key_header") sent[c.headerName] = c.secret;
@@ -500,7 +500,7 @@ const httpRequest: StepFn = async (env, node, cfg) => {
     else sent.Authorization = `Basic ${Buffer.from(c.secret).toString("base64")}`;
   }
   if (cfg.sign_hmac) {
-    if (!secret) throw new StepError("invalid_config", "Ký HMAC cần chọn một Kết nối (khoá của Kết nối dùng để ký).");
+    if (!secret) throw new StepError("invalid_config", "Ký HMAC cần chọn một khoá API (khoá dùng để ký).");
     const ts = String(Math.floor(Date.now() / 1000));
     sent["X-SoE-Timestamp"] = ts;
     sent["X-SoE-Signature"] = signBody(secret, payload ?? "", ts);

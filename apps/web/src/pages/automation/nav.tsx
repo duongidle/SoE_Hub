@@ -6,7 +6,6 @@ const ITEMS = [
   { value: "list", label: "Automation", to: "/automation" },
   { value: "runs", label: "Lượt chạy", to: "/automation/luot-chay" },
   { value: "templates", label: "Mẫu", to: "/automation/mau" },
-  { value: "connections", label: "Kết nối", to: "/automation/ket-noi" },
 ] as const;
 type Section = (typeof ITEMS)[number]["value"];
 

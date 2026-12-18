@@ -143,7 +143,7 @@ export const router = createRouter({
     lazyPage("/automation/luot-chay", () => import("@/pages/automation/runs"), "RunsPage"),
     lazyPage("/automation/luot-chay/$runId", () => import("@/pages/automation/run-detail"), "RunDetailPage", "runId"),
     lazyPage("/automation/mau", () => import("@/pages/automation/templates"), "TemplatesPage"),
-    lazyPage("/automation/ket-noi", () => import("@/pages/automation/connections"), "ConnectionsPage"),
+    moved("/automation/ket-noi", "/automation"),
     lazyPage("/automation/$id", () => import("@/pages/automation/builder"), "AutomationPage", "id"),
     lazyPage("/gamification", () => import("@/pages/game/list"), "GamesPage"),
     lazyPage("/gamification/rooms/$roomId/host", () => import("@/pages/game/host"), "HostPage", "roomId"),
