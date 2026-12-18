@@ -103,7 +103,7 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
                   <span className="@container relative flex flex-col-reverse justify-start overflow-hidden rounded-xl bg-muted/60" style={{ height: H }} data-testid="workload-col">
                     <span className="block w-full" style={{ height: y(d.planned_min), background: FILL.task }} data-testid="workload-bar-task" />
                     <span className="block w-full" style={{ height: y(d.meeting_min), background: FILL.meeting }} data-testid="workload-bar-meeting" />
-                    {([["task", "Việc", d.planned_min, 0, "text-white"], ["meeting", "Họp", d.meeting_min, d.planned_min, "text-foreground"]] as const).map(([k, word, min, before, tone2]) => {
+                    {([["task", "Việc", d.planned_min, 0, "text-primary-foreground"], ["meeting", "Họp", d.meeting_min, d.planned_min, "text-foreground"]] as const).map(([k, word, min, before, tone2]) => {
                       const spot = min > 0 ? labelSpot(y(before), Math.min(H, y(before + min)), line) : null;
                       if (!spot) return null;
                       return (
