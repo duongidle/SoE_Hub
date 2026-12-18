@@ -493,6 +493,16 @@ describe("13K-S1 (d) trigger: new rows", () => {
     expect(await tick(13)).toBe(1);
     expect((await runs(s.id))[0]!.trigger.data!.row).toMatchObject({ "Ghi chú": "ghi chú" });
   });
+  it("a new row after more than 140 blank rows is still seen (the first read is not all there is)", async () => {
+    const s = await setup([["a@x.vn", "An", 100, "01/12/2026"]]);
+    await tick(0);
+    for (let i = 0; i < 200; i++) s.tab.rows.push([]);
+    s.tab.rows.push(["z@x.vn", "Zoe", 9, "09/12/2026"]);
+    expect(await tick(6)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ pending: 1 });
+    expect(await tick(7)).toBe(1);
+    expect((await runs(s.id))[0]!.trigger.data).toMatchObject({ row_number: 203, row: { Email: "z@x.vn" } });
+  });
   it("an empty sheet waits for a header; at most 100 rows a poll, the rest on the next look", async () => {
     const empty = fid();
     fake.add(empty, "Trống", [{ sheetId: 2, title: "Khách", rows: [] }], [rt(org.userA1.id)]);

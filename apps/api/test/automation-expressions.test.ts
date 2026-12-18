@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { decodeColumnKey, encodeColumnKey } from "@soe/shared";
 import { checkFormula, compileFormula, evaluateCondition, evaluateFormula, formulaNodeIds, getPath, resolveDeep, resolveTemplate, resolveValue } from "../src/modules/automation/expressions";
 
 /** 13A-1: variables and formulas of an automation (design module13 6.6). Invented data only. */
@@ -106,5 +107,35 @@ describe("values and conditions", () => {
     expect(evaluateCondition({ mode: "formula", formula: "=[n1.row.c_tien] >= 1500" }, data)).toEqual({ ok: true, value: true });
     const bad = evaluateCondition({ mode: "formula", formula: "=1/0" }, data);
     expect(bad.ok).toBe(false);
+  });
+});
+
+describe("sheet columns whose names the variable text cannot hold (13K-S2)", () => {
+  const NAMES = ["Số điện thoại", "Doanh thu (VND)", "A.B", "x[0]", "Khách 😀", "b64-trung", "Email", "ten_cot-2", "", "a/b", "日本語"];
+  it("a name round trips; a name that fits stays as it is; the encoded form is itself only letters, digits, _ and -", () => {
+    for (const n of NAMES) {
+      const k = encodeColumnKey(n);
+      expect(k).toMatch(/^[A-Za-z0-9_-]+$/);
+      expect(decodeColumnKey(k)).toBe(k === n ? null : n);
+    }
+    expect(encodeColumnKey("Email")).toBe("Email");
+    expect(encodeColumnKey("b64-trung")).not.toBe("b64-trung");
+    expect(decodeColumnKey("b64-!!")).toBeNull();
+    expect(decodeColumnKey("Email")).toBeNull();
+  });
+  const row = Object.fromEntries(NAMES.filter(Boolean).map((n, i) => [n, 100 + i]));
+  const d = { t1: { row_number: 2, row } };
+  it("a text, a variable, a formula and a condition read the column by its original name", () => {
+    for (const n of NAMES.filter(Boolean)) {
+      const p = "row." + encodeColumnKey(n);
+      expect(getPath(d.t1, p)).toBe(row[n]);
+      expect(resolveTemplate("{t1." + p + "}", d).value).toBe(row[n]);
+      expect(evaluateFormula("[t1." + p + "] + 1", d)).toEqual({ ok: true, value: (row[n] as number) + 1 });
+      expect(evaluateCondition({ mode: "rules", match: "all", rules: [{ left: "{t1." + p + "}", op: "eq", right: String(row[n]) }] }, d)).toEqual({ ok: true, value: true });
+    }
+  });
+  it("a column named like an encoded one is found by its own name first; a missing column is empty", () => {
+    expect(getPath({ row: { "b64-x": 1 } }, "row.b64-x")).toBe(1);
+    expect(getPath(d.t1, "row." + encodeColumnKey("Không có"))).toBeUndefined();
   });
 });

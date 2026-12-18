@@ -188,10 +188,15 @@ async function pollOne(db: Db, cfg: Config, s: Sheeted, c: CursorRow, now: Date,
     }
 
     // The new rows: the row at the mark (to tell it is still there) and the ones below it.
-    const range = `${sheet.q}!A${c.cursor}:${lastColumn(header)}${c.cursor + 1 + MAX_NEW_ROWS + SLACK_ROWS}`;
+    const windowEnd = c.cursor + 1 + MAX_NEW_ROWS + SLACK_ROWS;
+    const range = `${sheet.q}!A${c.cursor}:${lastColumn(header)}${windowEnd}`;
     // Automations on the same file, tab and person with the same mark share this read.
-    const [tail] = await once(memo, `tail:${src.pickedBy}:${src.fileId}:${range}`, () => sheet.api.sheetRead(sheet.token, src.fileId, [range]));
-    const rows = tail ?? [];
+    const read = (r: string) => once(memo, `tail:${src.pickedBy}:${src.fileId}:${r}`, () => sheet.api.sheetRead(sheet.token, src.fileId, [r]));
+    let rows = (await read(range))[0] ?? [];
+    // Blank rows can fill the whole window with the new row further down. Google leaves the empty end out, so a window with nothing below the mark and a grid longer than the window is read again to the end of the grid (the cap of the sheet).
+    if (rows.slice(1).every((r) => isBlankRow(r)) && sheet.tab.rowCount > windowEnd && fingerprintOf(rows[0] ?? []) === c.fingerprint) {
+      rows = (await read(`${sheet.q}!A${c.cursor}:${lastColumn(header)}${Math.min(sheet.tab.rowCount, SHEET_MAX_ROWS + 2)}`))[0] ?? rows;
+    }
     if (fingerprintOf(rows[0] ?? []) !== c.fingerprint) {
       // The row at the mark is not the one we left: rows were removed (or inserted) above it, or it was edited. Find where it went.
       const all = await readAll(sheet, header);

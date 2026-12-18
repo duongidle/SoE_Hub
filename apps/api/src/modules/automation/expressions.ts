@@ -1,5 +1,5 @@
 import { compileFormula, err, evaluate, FError, parseFormula, type CompiledFormula, type EvalContext, type Value } from "@soe/formula";
-import { findVariables, parseLocaleDateTime } from "@soe/shared";
+import { decodeColumnKey, findVariables, parseLocaleDateTime } from "@soe/shared";
 
 /**
  * Variables and expressions of an automation (design module13 6.6).
@@ -22,7 +22,15 @@ export function getPath(value: unknown, path: string): unknown {
     if (cur === null || cur === undefined) return undefined;
     const key = m[1] ?? m[2]!;
     if (Array.isArray(cur)) cur = cur[Number(key)];
-    else if (typeof cur === "object") cur = (cur as Record<string, unknown>)[key];
+    else if (typeof cur === "object") {
+      const o = cur as Record<string, unknown>;
+      // A sheet column whose name the variable text cannot hold is written encoded (`b64-...`); the row keeps the name as the sheet has it.
+      if (Object.prototype.hasOwnProperty.call(o, key)) cur = o[key];
+      else {
+        const name = decodeColumnKey(key);
+        cur = name !== null && Object.prototype.hasOwnProperty.call(o, name) ? o[name] : undefined;
+      }
+    }
     else return undefined;
   }
   return cur;
