@@ -161,6 +161,21 @@ Câu SQL của chỉ số chạy trong tiến trình `api` (không qua worker). 
 | Tỉ trọng | Tròn / donut (tối đa 8 phần, phần còn lại gộp "Khác") | Cơ cấu doanh thu |
 | Khác | Ô ghi chú | Chú thích, hướng dẫn đọc |
 
+### 7.1 Ma trận Eisenhower (Dương chốt 18/12/2026)
+
+Loại biểu đồ `eisenhower`, nhãn "Ma trận Eisenhower", thêm bên cạnh "Ma trận 2×2" (loại cũ vẽ điểm theo hai số liệu, giữ nguyên).
+
+- **Nguồn:** mọi nguồn của engine: bảng Datahub, Deals, bảng gộp, bảng ghép, Việc (Workhub).
+- **Hai điều kiện** do người tạo đặt, dùng cú pháp và bộ dựng bộ lọc có sẵn (nhiều điều kiện ghép và/hoặc được):
+  - **Quan trọng khi:** một bộ lọc trên cột (ví dụ Deal size ≥ 200 triệu; Hạng = VIP).
+  - **Gấp khi:** một trong hai kiểu: *theo ngày* (cột ngày nằm trong N ngày tới, **gồm cả quá hạn**; N từ 0 đến 365, "hôm nay" theo giờ Việt Nam) hoặc *theo điều kiện* (bộ lọc như trên).
+  - Nguồn Việc (Workhub) điền sẵn: ưu tiên = Cao; thời hạn trong 2 ngày; chỉ việc đang mở. Ô xếp riêng của từng người không tính.
+- **Ô:** q1 gấp và quan trọng, q2 quan trọng, q3 gấp, q4 còn lại; tên bốn ô và màu giống ma trận Workhub. Mỗi ô có **số dòng** (đếm ở engine, đủ mọi dòng), tuỳ chọn **tổng một cột số**, và tối đa 20 dòng đầu: cột làm tên (mặc định cột chính của bảng) và ngày (nếu Gấp theo ngày), sắp ngày sớm nhất trước, không có ngày thì dòng mới trước.
+- **Thiếu dữ liệu:** ô trống ở cột của điều kiện thì tính là không thoả; biểu đồ ghi "n dòng thiếu dữ liệu" (đếm dòng trống ở ít nhất một cột của hai điều kiện, trừ điều kiện chủ đích hỏi trống).
+- **Quyền:** số đếm và tổng theo đúng luật dashboard (quyền chủ, hoặc quyền người xem khi `as_viewer`). **Danh sách dòng luôn theo quyền người xem**, như xem dòng đằng sau con số (`chartRowsOf`): người xem chỉ thấy tên dòng mình có quyền đọc cả dòng lẫn cột; không đọc được thì ô chỉ hiện số. Guest xem dashboard chỉ thấy số.
+- **Thao tác:** bấm dòng mở dòng đó (Datahub, deal, hoặc việc); bấm số mở danh sách dòng của ô như các biểu đồ khác. Bộ lọc dashboard và lọc chéo áp như mọi biểu đồ. Chỉ để xem, không kéo thả.
+- **Xuất, API, AI, JSON dashboard:** như mọi loại khác.
+
 **Tuỳ chọn hiển thị chung:**
 
 - Bật/tắt **nhãn số** trên biểu đồ.
