@@ -616,6 +616,13 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
   - Sự kiện do SoE tạo có đánh dấu (extended property) nên không hiện trùng thành khối [M] và không bị trừ sức chứa hai lần.
   - Quyền Google đổi `calendar.readonly` → `calendar.events`; người đã nối phải nối lại một lần (web báo "Nối lại để ghi việc vào lịch").
 
+- **Đồng bộ Workhub vào Google Calendar, tự động (Dương chốt 18/12/2026):** công tắc **"Đồng bộ Workhub vào Google Calendar"** ở thẻ Google trong cài đặt cá nhân, của từng người, mặc định tắt; chỉ bật được khi đã nối Google và có quyền ghi lịch (thiếu thì nối lại có sẵn). Bật thì có ô chọn lịch ghi (mặc định Lịch chính) và Hiển thị (mặc định Riêng tư).
+  - **Việc nào:** việc đang mở mà tôi là người nhận và có **Lịch làm** (kể cả việc riêng tư và Họp). Việc chỉ có Hạn (kể cả hạn có giờ) không tự ghi. Việc có nguồn `google_calendar`, việc tôi chỉ theo dõi hay giao cho người khác không ghi.
+  - **Lúc bật:** worker ghi nền theo lô (20 việc, nghỉ giữa hai sự kiện, 429/5xx thì outbox thử lại), chỉ việc có giờ kết thúc từ hôm nay trở đi; việc đã ghi tay giữ nguyên. **Sau khi bật:** tạo việc, đặt/đổi Lịch làm, đổi tên, nhận việc, Dời → tự tạo hoặc cập nhật sự kiện; bỏ Lịch làm, huỷ, xoá, không còn là người nhận → gỡ sự kiện tự ghi; việc xong thì giữ sự kiện.
+  - **Tôn trọng ý người dùng:** "Gỡ khỏi Google Calendar" ở một việc, hay xoá sự kiện bên Google, đặt dấu bỏ qua (`ws_task_gcal_skip`): không tự ghi lại; "Ghi vào Google Calendar" bấm tay thì bỏ dấu. Xoá sự kiện bên Google không xoá việc và không xoá Lịch làm. Hai chiều như ghi tay; id sự kiện tự ghi sinh ổn định từ (việc, người) nên hai worker chạy cùng lúc không tạo hai sự kiện.
+  - **Tắt:** hộp "Tắt đồng bộ" với "Giữ các việc đã ghi" (mặc định; các sự kiện thành ghi tay, vẫn hai chiều) và "Gỡ các việc đã tự ghi" (worker xoá theo lô, chỉ dòng tự ghi, không đụng việc ghi tay). Ngắt Google thì công tắc về tắt; quyền bị thu hồi thì báo một lần như luồng có sẵn. Công tắc bật thì ô "Ghi vào Google Calendar" của tạo nhanh ở menu Lịch ẩn.
+  - Dữ liệu ra Google chỉ tên, giờ, link mở việc (như ghi tay). Sự sự kiện tự ghi không vào `ws_calendar_events`, không trừ Workload hai lần. Không cho AI/MCP bật (như các lệnh nối Google).
+
 ### 8.3 Lịch (menu riêng, Google giữ dữ liệu gốc) · [Khó đảo]
 
 > **Dương 18/12 bỏ dạng xem Lịch ở Workhub** (thay quyết định đợt 1): Lịch ở Workhub trùng menu Lịch; xem tiến độ bằng Gantt, xem theo giờ trong ngày chỉ ở menu Lịch. Các câu dưới đây về "hai chỗ dùng chung thành phần" nay chỉ còn menu Lịch (thành phần lưới vẫn ở `pages/calendar/`). Việc chưa có ngày nằm ở khay "Việc chưa xếp lịch" của cột trái menu Lịch (kéo vào giờ đặt Lịch làm, vào ô ngày ở chế độ Tháng; không hiện khi tắt "Việc Workhub").
