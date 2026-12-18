@@ -117,9 +117,10 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
   const scroller = useRef<HTMLDivElement>(null);
   // Open an hour before now (when today is in view), else at 8:00.
   useEffect(() => { if (scroller.current) scroller.current.scrollTop = ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX; }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The right edge lines up with the mode switch of the toolbar; the head and the all-day strip keep the same gutter as the scroll area, so the column lines match from top to bottom even when the browser always shows its scrollbar.
   return (
-    <>
-      <div className="flex">
+    <div className="flex min-h-0 flex-1 flex-col pr-3 sm:pr-4" data-testid="cal-time-grid">
+      <div className="flex overflow-y-hidden [scrollbar-gutter:stable]">
         <div className="w-12 shrink-0" />
         {days.map((d) => (
           <div key={d} className="flex min-w-0 flex-1 flex-col items-center gap-0.5 border-l border-border-soft pb-1.5 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground">
@@ -129,17 +130,17 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
           </div>
         ))}
       </div>
-      <div className="flex border-b border-border-soft">
+      <div className="flex overflow-y-hidden border-b border-border-soft [scrollbar-gutter:stable]">
         <div className="flex w-12 shrink-0 items-start justify-end px-1 pt-1.5 whitespace-nowrap text-[10px] text-faint">Cả ngày</div>
         {days.map((d) => <DayStripBox key={d} day={d}>{strip(d)}</DayStripBox>)}
       </div>
-      <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto pt-3" data-testid="cal-scroll">
+      <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto pt-3 [scrollbar-gutter:stable]" data-testid="cal-scroll">
         <div className="flex" style={{ height: 24 * HOUR_PX }}>
           <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] leading-none tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
           {days.map((d) => <TimeColumn key={d} day={d} today={today} nowMin={nowMin} lunch={lunch} onCreate={onCreate}>{column(d)}</TimeColumn>)}
         </div>
       </div>
-    </>
+    </div>
   );
 }
 
@@ -156,11 +157,13 @@ export function MonthCellBox({ day, month, today, onDay, onCreate, children }: {
 
 export function MonthGrid({ anchor, cell }: { anchor: string; cell: (day: string) => React.ReactNode }) {
   return (
+    <div className="flex min-h-0 flex-1 flex-col pr-3 sm:pr-4" data-testid="cal-month-grid">
     <div className="contain-scroll-y min-h-0 flex-1 overflow-auto">
       <div className="flex min-h-full min-w-[34rem] flex-col pr-px">
         <div className="grid grid-cols-7 border-b border-border-soft text-xs text-muted-foreground">{[1, 2, 3, 4, 5, 6, 7].map((w) => <div key={w} className="border-l border-border-soft px-2 py-1.5">{weekdayName(w)}</div>)}</div>
         {monthGrid(anchor).map((week) => <div key={week[0]} className="grid flex-1 grid-cols-7">{week.map((d) => <div key={d} className="contents">{cell(d)}</div>)}</div>)}
       </div>
+    </div>
     </div>
   );
 }

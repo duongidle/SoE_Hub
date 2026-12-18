@@ -116,6 +116,12 @@ export function workspaceGoogleOperations(cfg: Config) {
         if (i.calendar_on && !hasCalendarScope(l.scopes)) throw new AppError("conflict", "Chưa cấp quyền Google Calendar. Nối lại và chọn Calendar.", { reason: "google_scope_missing", scope: "calendar" });
         if (i.drive_on && !hasDriveScope(l.scopes)) throw new AppError("conflict", "Chưa cấp quyền Google Drive. Nối lại và chọn Drive.", { reason: "google_scope_missing", scope: "drive" });
         const calOn = i.calendar_on ?? l.calendar_on;
+        // Only calendars the person owns may be chosen: a calendar subscribed to is read live, never cached (design module10 8.3).
+        if (i.calendar_ids && i.calendar_ids.length > 0) {
+          const mine = new Set((await googleApi(cfg).listCalendars(await accessTokenFor(ctx.db, cfg, ctx.actor.userId))).filter((c) => c.owned).map((c) => c.id));
+          const bad = i.calendar_ids.filter((c) => !mine.has(c));
+          if (bad.length > 0) throw new AppError("validation_error", "Chỉ chọn được lịch của chính bạn. Lịch đã đăng ký của người khác thì chỉ xem ở menu Lịch.", { reason: "google_calendar_not_owned", calendar_ids: bad });
+        }
         const ids = `{${(i.calendar_ids ?? l.calendar_ids).map((c) => `"${c.replace(/["\\]/g, "")}"`).join(",")}}`;
         await ctx.db.execute(sql`UPDATE ws_google_links SET calendar_on = ${calOn}, drive_on = ${i.drive_on ?? l.drive_on}, calendar_ids = ${ids}::text[], updated_at = now() /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid`);
         if (!calOn) await ctx.db.execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${ctx.actor.userId}::uuid`);
@@ -129,7 +135,7 @@ export function workspaceGoogleOperations(cfg: Config) {
       permission: READ,
       aiAllowed: false,
       input: z.object({}),
-      output: z.object({ items: z.array(z.object({ id: z.string(), summary: z.string(), primary: z.boolean() })) }),
+      output: z.object({ items: z.array(z.object({ id: z.string(), summary: z.string(), primary: z.boolean(), owned: z.boolean() })) }),
       http: { method: "GET", path: "/workspace/google/calendars" },
       handler: async (ctx) => ({ items: await googleApi(cfg).listCalendars(await accessTokenFor(ctx.db, cfg, ctx.actor.userId)) }),
     }),

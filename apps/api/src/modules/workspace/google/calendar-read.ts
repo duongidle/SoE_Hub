@@ -26,6 +26,8 @@ const VN = "+07:00";
 export const STALE_MS = 25_000;
 const MAX_RANGE_DAYS = 100;
 const MAX_PEOPLE = 10;
+/** An email, or the id of a calendar subscribed to (a holiday calendar's id is like an email: `en.vietnamese#holiday@group.v.calendar.google.com`). */
+const CAL_ID = /^[^\s,@]+@[^\s,@]+$/;
 const CALENDARS_TTL_MS = 5 * 60_000;
 
 // ---- shapes ---------------------------------------------------------------------------------------------------------------------------------------
@@ -42,7 +44,7 @@ export const CalendarItem = z.object({
   /** My own answer when I am a guest of the event (`needsAction`, `accepted`, `declined`, `tentative`); null otherwise. */
   response_status: z.enum(["needsAction", "accepted", "declined", "tentative"]).nullable(),
 });
-const CalendarInfo = z.object({ id: z.string(), summary: z.string(), primary: z.boolean(), color: z.string().nullable(), selected: z.boolean() });
+const CalendarInfo = z.object({ id: z.string(), summary: z.string(), primary: z.boolean(), /** I own it; false = a calendar I only subscribed to (read live, never ticked here). */ owned: z.boolean(), color: z.string().nullable(), selected: z.boolean() });
 const ListOut = z.object({
   /** False: no Google link with the calendar on (the screen shows "Nối Google Calendar"). */
   linked: z.boolean(),
@@ -104,6 +106,45 @@ function chosenIds(link: LinkRow, list: GoogleCalendar[]): string[] {
   return p ? [p] : [];
 }
 
+// ---- names of people for calendars that are only an email -----------------------------------------------------------------------------------------
+// Google names a calendar by the email when nobody gave it a name of its own: a colleague's, and my own primary one (it follows the Google account that is linked, which may be another email than the SoE account). The name comes from the company directory, once, in the background: the
+// calendar read never waits for it and the next read shows it. A miss is kept shorter than a hit, so the directory is not asked at every 30 seconds.
+const namesMemo = new Map<string, { at: number; name: string | null }>();
+const NAME_TTL_MS = 6 * 3600_000;
+const NAME_MISS_TTL_MS = 15 * 60_000;
+let pendingNames: Promise<void> = Promise.resolve();
+/** Tests only. */
+export const forgetNames = (): void => namesMemo.clear();
+/** Tests only: resolves when the lookups started so far are done. */
+export const settleNames = (): Promise<void> => pendingNames;
+const fresh = (email: string, now: number): { name: string | null } | null => { const h = namesMemo.get(email); return h && now - h.at < (h.name ? NAME_TTL_MS : NAME_MISS_TTL_MS) ? h : null; };
+async function calendarNames(ctx: Ctx, cfg: Config, me: string, token: string, list: GoogleCalendar[], now: number): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  const asked: string[] = [];
+  for (const c of list) {
+    if (c.summary.toLowerCase() !== c.id.toLowerCase() || !c.id.includes("@")) continue; // a name the person gave it stays
+    const email = c.id.toLowerCase();
+    const hit = fresh(email, now);
+    if (hit?.name) out.set(c.id, hit.name);
+    else if (!hit) asked.push(email);
+  }
+  if (asked.length > 0) {
+    const link = await getLink(ctx.db, me);
+    if (link?.scopes.includes(SCOPES.directoryRead)) {
+      const api = googleApi(cfg);
+      pendingNames = pendingNames.then(async () => {
+        for (const email of asked) {
+          if (fresh(email, Date.now())) continue;
+          let name: string | null = null;
+          try { name = (await api.searchDirectory(token, email, 5)).find((p) => p.email.toLowerCase() === email)?.name ?? null; } catch { /* kept as a miss */ }
+          namesMemo.set(email, { at: Date.now(), name });
+        }
+      });
+    }
+  }
+  return out;
+}
+
 // ---- the background read ----------------------------------------------------------------------------------------------------------------------------
 /** Asks the worker for a new read unless one was asked in the last `STALE_MS` (this also keeps a failing read from being asked at every screen open). */
 async function requestSync(ctx: Ctx, userId: string): Promise<void> {
@@ -154,8 +195,11 @@ export async function listCalendar(ctx: Ctx, cfg: Config, i: { from: string; to:
       if (!(e instanceof AppError)) throw e;
     }
   }
-  const chosen = chosenIds(link, list);
-  const calendars = (loaded ? list : chosen.map((id) => ({ id, summary: id, primary: false, color: null as string | null }))).map((c) => ({ id: c.id, summary: c.summary, primary: c.primary, color: c.color ?? null, selected: chosen.includes(c.id) }));
+  // The cache and the capacity hold only the calendars I own; the others (subscribed ones) are listed with owned false and are never ticked here (the screen reads them live, like another person's calendar).
+  const owned = new Set(loaded ? list.filter((c) => c.owned).map((c) => c.id) : []);
+  const chosen = chosenIds(link, list).filter((id) => !loaded || owned.has(id));
+  const names = loaded && token ? await calendarNames(ctx, cfg, me, token, list, now) : new Map<string, string>();
+  const calendars = (loaded ? list : chosen.map((id) => ({ id, summary: id, primary: false, owned: true, color: null as string | null }))).map((c) => ({ id: c.id, summary: names.get(c.id) ?? c.summary, primary: c.primary, owned: c.owned, color: c.color ?? null, selected: c.owned && chosen.includes(c.id) }));
   const wanted = i.calendar_ids ? chosen.filter((c) => i.calendar_ids!.includes(c)) : chosen;
   const items = await cachedItems(ctx.db, me, min, max, wanted);
   // The part of the range outside the cache window is read from Google for the chosen calendars; it is not stored.
@@ -219,7 +263,7 @@ export async function peopleEvents(ctx: Ctx, cfg: Config, i: { emails: string; f
   const emails = [...new Set(i.emails.split(",").map((x) => x.trim().toLowerCase()).filter(Boolean))];
   if (emails.length === 0) return { people: [] };
   if (emails.length > MAX_PEOPLE) throw new AppError("validation_error", "Chỉ xem được tối đa " + MAX_PEOPLE + " người cùng lúc.", { reason: "calendar_too_many_people" });
-  for (const e of emails) if (!z.email().safeParse(e).success) throw new AppError("validation_error", "Email không hợp lệ: " + e, { reason: "calendar_bad_email" });
+  for (const e of emails) if (!CAL_ID.test(e)) throw new AppError("validation_error", "Email không hợp lệ: " + e, { reason: "calendar_bad_email" });
   const out = new Map<string, z.infer<typeof PersonOut>>();
   const denied: string[] = [];
   await Promise.all(emails.map(async (email) => {
@@ -313,7 +357,7 @@ export function calendarReadOperations(cfg: Config) {
     defineQuery({
       name: "calendar.people.events",
       summary: "Xem lịch của người khác (chồng lên lịch của mình): sự kiện nếu họ chia sẻ chi tiết, không thì chỉ các khối bận (free/busy), không được thì không có gì.",
-      description: "`emails` là các email ngăn cách bằng dấu phẩy (tối đa 10), `from`/`to` là ngày (tối đa 100 ngày). Mỗi người trả `access`: `details` (tên và giờ sự kiện, tên trống khi họ để riêng tư), `busy` (chỉ khối bận, không tên) hoặc `none` (không xem được). Đọc thẳng từ Google, không lưu. Danh sách người đang chồng của mình lưu bằng home.prefs.set khoá `calendar.overlay`.",
+      description: "`emails` là các email (hoặc mã lịch đã đăng ký, ví dụ lịch ngày lễ) ngăn cách bằng dấu phẩy (tối đa 10), `from`/`to` là ngày (tối đa 100 ngày). Mỗi người trả `access`: `details` (tên và giờ sự kiện, tên trống khi họ để riêng tư), `busy` (chỉ khối bận, không tên) hoặc `none` (không xem được). Đọc thẳng từ Google, không lưu. Danh sách người đang chồng của mình lưu bằng home.prefs.set khoá `calendar.overlay`.",
       permission: READ,
       aiAllowed: true,
       input: z.object({ emails: z.string().trim().min(1).max(2000), ...RangeIn }),

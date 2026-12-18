@@ -25,7 +25,7 @@ export function plainText(html: string): string {
 }
 
 function Row({ icon: Icon, children, label }: { icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; children: React.ReactNode; label: string }) {
-  return <div className="flex gap-3 text-sm" aria-label={label}><span className="mt-0.5 shrink-0 text-muted-foreground"><Icon size={16} aria-hidden /></span><div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div></div>;
+  return <div className="flex gap-3 text-sm" aria-label={label}><span className="grid h-5 shrink-0 place-items-center text-muted-foreground"><Icon size={16} aria-hidden /></span><div className="min-w-0 flex-1 [overflow-wrap:anywhere]">{children}</div></div>;
 }
 
 /** The card of an event: read from Google when it opens. Sửa and Xoá only when Google lets the person change it. */
@@ -52,8 +52,8 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
   const icon = "!px-2 !min-h-8";
   return (
     <>
-    <AnchoredPanel anchor={anchor} label={e?.summary || "Sự kiện"} onClose={onClose} locked={asking || toTask} dim={asking || toTask} testid="event-panel">
-      <div className="mb-2 flex items-center justify-end gap-0.5" data-testid="event-actions">
+    <AnchoredPanel anchor={anchor} label={e?.summary || "Sự kiện"} onClose={onClose} locked={asking || toTask} dim={asking || toTask} testid="event-panel" className="flex flex-col !overflow-hidden !p-0">
+      <div className="flex shrink-0 items-center justify-end gap-0.5 px-4 pb-1 pt-3" data-testid="event-actions">
         {e?.html_link && <a href={e.html_link} target="_blank" rel="noreferrer" aria-label="Mở trong Google Calendar" title="Mở trong Google Calendar" className="grid size-8 place-items-center rounded-lg text-foreground hover:bg-muted" data-testid="event-open-google"><ExternalLink size={16} aria-hidden /></a>}
         {e && e.can_edit && !e.soe_task_id && <Button variant="ghost" aria-label="Sửa" title="Sửa" className={icon} onClick={() => onEdit(e, draftFromEvent(e))} data-testid="event-edit"><Pencil size={16} aria-hidden /></Button>}
         {e && e.can_edit && !e.soe_task_id && <Button variant="ghost" aria-label="Xoá" title="Xoá" className={icon} onClick={() => setAsking(true)} data-testid="event-delete"><Trash2 size={16} aria-hidden /></Button>}
@@ -62,6 +62,7 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
           : <Button variant="ghost" aria-label="Tạo việc" title="Tạo việc" className={icon} onClick={() => setToTask(true)} data-testid="event-to-task"><ListPlus size={16} aria-hidden /></Button>)}
         <Button variant="ghost" aria-label="Đóng" title="Đóng" className={icon} onClick={onClose} data-testid="event-close"><X size={16} aria-hidden /></Button>
       </div>
+      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto px-4 pb-4">
       {q.isLoading ? (
         <div className="flex flex-col gap-3"><Skeleton className="h-5 w-3/4" /><Skeleton className="h-5 w-1/2" /><Skeleton className="h-16 w-full" /></div>
       ) : q.isError || !e ? (
@@ -76,21 +77,20 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
           </div>
         <div className="flex flex-col gap-2.5" data-testid="event-card">
           <Row icon={Clock} label="Thời gian">
-            <div className="flex items-center gap-2">{cal?.color && <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: modernColor(cal.color) }} />}<span data-testid="event-when">{whenText(e)}</span></div>
+            <span data-testid="event-when">{whenText(e)}</span>
             {rec && <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="event-recurrence"><Repeat size={12} aria-hidden />{rec}</div>}
           </Row>
           {e.location && <Row icon={MapPin} label="Địa điểm">{e.location}</Row>}
           {e.meet_link && (
-            <Row icon={Video} label="Google Meet">
-              <div className="flex flex-col gap-1">
-                <a href={e.meet_link} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center self-start rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary-hover" data-testid="event-meet-join">Tham gia Google Meet</a>
-                <div className="flex items-center gap-1 text-xs text-foreground/80">
-                  <span className="min-w-0 truncate" data-testid="event-meet-link">{e.meet_link.replace(/^https?:\/\//, "")}</span>
-                  <button type="button" aria-label="Chép link" title="Chép link" className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-muted" data-testid="event-meet-copy"
-                    onClick={() => { void navigator.clipboard.writeText(e.meet_link!).then(() => notify.ok("Đã chép link"), () => notify.error("Không chép được link")); }}><Copy size={14} aria-hidden /></button>
-                </div>
+            <div className="flex flex-col gap-0.5 text-sm" aria-label="Google Meet">
+              <div className="flex items-center gap-3">
+                <span className="grid h-8 shrink-0 place-items-center text-muted-foreground"><Video size={16} aria-hidden /></span>
+                <a href={e.meet_link} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-lg border border-border px-3 text-xs font-medium text-primary hover:bg-muted" data-testid="event-meet-join">Tham gia Google Meet</a>
+                <button type="button" aria-label="Chép link" title="Chép link" className="grid size-8 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-muted" data-testid="event-meet-copy"
+                  onClick={() => { void navigator.clipboard.writeText(e.meet_link!).then(() => notify.ok("Đã chép link"), () => notify.error("Không chép được link")); }}><Copy size={14} aria-hidden /></button>
               </div>
-            </Row>
+              <span className="min-w-0 truncate pl-7 text-xs text-foreground/70" data-testid="event-meet-link">{e.meet_link.replace(/^https?:\/\//, "")}</span>
+            </div>
           )}
           {e.description && <p className="whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-sm [overflow-wrap:anywhere]">{plainText(e.description)}</p>}
           {e.attendees.length > 0 && (
@@ -106,8 +106,17 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
               </ul>
             </Row>
           )}
+          {e.organizer && !e.attendees.some((a) => a.organizer) && <p className="text-xs text-muted-foreground">Người tổ chức: {e.organizer.name || e.organizer.email}</p>}
+          {e.soe_task_id && <p className="text-xs text-muted-foreground">Sự kiện này được ghi từ một việc trong Workhub. Sửa ở việc đó.</p>}
+        </div>
+
+        </>
+      )}
+      </div>
+      {e && canRespond && (
+        <div className="shrink-0 border-t border-border bg-card px-4 py-2.5">
           {canRespond && (
-            <div className="flex flex-col gap-2 rounded-lg bg-muted/50 px-3 py-2" data-testid="event-respond">
+            <div className="flex flex-col gap-2" data-testid="event-respond">
               <div className="flex flex-wrap items-center gap-2 text-sm">
                 <span className="mr-1">Tham dự</span>
                 {ANSWERS.map((a) => (
@@ -124,12 +133,8 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
               )}
             </div>
           )}
-          {e.organizer && !e.attendees.some((a) => a.organizer) && <p className="text-xs text-muted-foreground">Người tổ chức: {e.organizer.name || e.organizer.email}</p>}
-          {cal && <p className="text-xs text-muted-foreground">Lịch: {cal.summary}</p>}
-          {e.soe_task_id && <p className="text-xs text-muted-foreground">Sự kiện này được ghi từ một việc trong Workhub. Sửa ở việc đó.</p>}
-        </div>
 
-        </>
+        </div>
       )}
     </AnchoredPanel>
       {asking && e && <WriteDialog title="Xoá sự kiện" action="Xoá" danger recurring={recurring} guests={e.attendees.some((a) => !a.self && !a.resource)} askText="Gửi email huỷ cho khách?" busy={remove.isPending} onConfirm={del} onClose={() => setAsking(false)} />}

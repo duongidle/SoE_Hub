@@ -5,7 +5,7 @@ import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { activeToken, seedOrg, type Org } from "./fixtures";
 import { devHeaders, makeApp, type TestApp } from "./helpers";
 import { setGoogleApi, type FreeBusyResult, type GoogleApi, type GoogleEvent, type PeerEvent } from "../src/modules/workspace/google/client";
-import { forgetCalendars } from "../src/modules/workspace/google/calendar-read";
+import { forgetCalendars, forgetNames, settleNames } from "../src/modules/workspace/google/calendar-read";
 
 /** 10U-A2: reading the calendar (calendar.event.list), the background read, people search and other people's calendars. Fake Google, invented data only. */
 let t: TestApp;
@@ -21,6 +21,7 @@ const dt = (date: string, hhmm: string) => new Date(date + "T" + hhmm + ":00+07:
 const store = new Map<string, GoogleEvent & { cal: string }>();
 const put = (id: string, date: string, o: Partial<GoogleEvent> = {}, cal = ME) => void store.set(cal + "|" + id, { id, status: "confirmed", summary: "Họp " + id, start: dt(date, "09:00"), end: dt(date, "10:00"), allDay: false, busy: true, cal, ...o });
 const calls = { listEvents: [] as { cal: string; min: number; max: number }[], listCalendars: 0 };
+const subscribed: { id: string; summary: string; primary: boolean; owned: boolean; color: string | null }[] = [];
 const peers = new Map<string, PeerEvent[] | null>();
 const busy = new Map<string, FreeBusyResult>();
 const dir = { mode: "ok" as "ok" | "unavailable" | "broken", people: [{ email: "dung@example.com", name: "Dũng Trần", photo: null }, { email: "dung@example.com", name: "Dũng Trần (bản sao)", photo: null }] };
@@ -38,7 +39,7 @@ const fake: GoogleApi = {
   revoke: async () => undefined,
   listCalendars: async () => {
     calls.listCalendars++;
-    return [{ id: ME, summary: "Lịch chính", primary: true, color: "#9fe1e7" }, { id: "team@example.com", summary: "Team", primary: false, color: "#fad165" }];
+    return [{ id: ME, summary: "Lịch chính", primary: true, owned: true, color: "#9fe1e7" }, { id: "team@example.com", summary: "Team", primary: false, owned: true, color: "#fad165" }, ...subscribed];
   },
   listEvents: async (_t, cal, min, max) => {
     calls.listEvents.push({ cal, min: min.getTime(), max: max.getTime() });
@@ -124,7 +125,7 @@ describe("calendar.event.list", () => {
     expect(r.items.map((x: { event_id: string }) => x.event_id)).toEqual(["e1", "e2"]);
     expect(r.items.every((x: { source: string; id: string | null }) => x.source === "cache" && !!x.id)).toBe(true);
     expect(r.items[1]).toMatchObject({ title: "Nghỉ", all_day: true });
-    expect(r.calendars).toEqual([{ id: ME, summary: "Lịch chính", primary: true, color: "#9fe1e7", selected: true }, { id: "team@example.com", summary: "Team", primary: false, color: "#fad165", selected: false }]);
+    expect(r.calendars).toEqual([{ id: ME, summary: "Lịch chính", primary: true, owned: true, color: "#9fe1e7", selected: true }, { id: "team@example.com", summary: "Team", primary: false, owned: true, color: "#fad165", selected: false }]);
   });
   it("the list of calendars is kept for a few minutes; calendar_ids narrows the answer", async () => {
     const before = calls.listCalendars;
@@ -319,5 +320,102 @@ describe("the MCP tool calendar", () => {
     const saved = await write.tool({ action: "save", calendar_id: ME, summary: "Họp AI tạo", start: day(5), end: day(6) });
     expect(saved.isError).toBeFalsy();
     expect(saved.structuredContent).toMatchObject({ id: "made", summary: "Họp AI tạo" });
+  });
+});
+
+describe("calendars I only subscribed to (10U-G)", () => {
+  const COL = "colleague@example.com";
+  const HOL = "en.vietnamese#holiday@group.v.calendar.google.com";
+  const setIds = (ids: string[]) => t.c.db.db.execute(sql`UPDATE ws_google_links SET calendar_ids = ${"{" + ids.map((i) => '"' + i + '"').join(",") + "}"}::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+  const rowsOf = (cal: string) => count(sql`SELECT count(*)::int AS n FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid AND calendar_id = ${cal}`);
+  const realList = fake.listCalendars;
+  const subscribe = () => { subscribed.length = 0; subscribed.push({ id: COL, summary: COL, primary: false, owned: false, color: "#7986cb" }, { id: HOL, summary: "Ngày lễ ở Việt Nam", primary: false, owned: false, color: "#0b8043" }); forgetCalendars(); };
+
+  it("a subscribed calendar already in calendar_ids leaves the cache after the next read, and my own stays (the capacity no longer loses a colleague's meetings)", async () => {
+    store.clear();
+    subscribe();
+    put("mine", day(2));
+    put("theirs", day(2), { summary: "Họp của đồng nghiệp" }, COL);
+    await setIds([ME, COL]);
+    await t.c.db.db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy) /*scope:system*/ VALUES (gen_random_uuid(), ${org.userA1.id}::uuid, ${COL}, 'theirs', 'Họp của đồng nghiệp', now(), now() + interval '1 hour', false, true)`);
+    expect(await rowsOf(COL)).toBe(1);
+    await a1("calendar.sync");
+    expect(await rowsOf(COL)).toBe(0);
+    expect(await rowsOf(ME)).toBe(1);
+    const r = await a1("calendar.event.list", range(0, 6));
+    expect(r.items.map((x: { event_id: string }) => x.event_id)).toEqual(["mine"]);
+    expect(r.calendars.filter((c: { selected: boolean }) => c.selected).map((c: { id: string }) => c.id)).toEqual([ME]);
+    expect(r.calendars.find((c: { id: string }) => c.id === COL)).toMatchObject({ owned: false, selected: false });
+  });
+
+  it("when Google cannot list the calendars the cache stays as it was", async () => {
+    await t.c.db.db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy) /*scope:system*/ VALUES (gen_random_uuid(), ${org.userA1.id}::uuid, ${COL}, 'old', 'Cũ', now(), now() + interval '1 hour', false, true)`);
+    const before = await cacheRows();
+    fake.listCalendars = async () => Promise.reject(new AppError("internal_error", "Mạng lỗi", { reason: "google_error" }));
+    await a1("calendar.sync").catch(() => undefined);
+    fake.listCalendars = realList;
+    expect(await cacheRows()).toBe(before);
+    expect(await rowsOf(COL)).toBe(1);
+    await a1("calendar.sync");
+    expect(await rowsOf(COL)).toBe(0);
+  });
+
+  it("calendar_ids refuses a calendar I do not own; ticking a subscribed one saves nothing there", async () => {
+    await setIds([ME]);
+    expect((await fails(a1("workspace.google.update", { calendar_ids: [ME, COL] }))).details.reason).toBe("google_calendar_not_owned");
+    expect((await a1("workspace.google.status")).calendar_ids).toEqual([ME]);
+    expect((await a1("workspace.google.calendars")).items.map((c: { id: string; owned: boolean }) => [c.id, c.owned])).toEqual([[ME, true], ["team@example.com", true], [COL, false], [HOL, false]]);
+    await a1("home.prefs.set", { key: "calendar.overlay", value: [{ email: COL, name: null }, { email: HOL, name: "Ngày lễ ở Việt Nam" }] });
+    expect((await a1("workspace.google.status")).calendar_ids).toEqual([ME]);
+  });
+
+  it("the holiday calendar is read live through the overlay path", async () => {
+    peers.set(HOL, [{ id: "h1", status: "confirmed", summary: "Quốc khánh", start: day(2), end: day(3), allDay: true, busy: false, visibility: "default" }]);
+    const r = await a1("calendar.people.events", { emails: HOL + "," + COL, ...range(0, 6) });
+    expect(r.people[0]).toMatchObject({ email: HOL, access: "details" });
+    expect(r.people[0].items[0]).toMatchObject({ title: "Quốc khánh", all_day: true });
+    expect(await rowsOf(HOL)).toBe(0);
+  });
+
+  it("a calendar named by an email gets the name from the directory in the background; a name the person gave stays; my own shows my name", async () => {
+    forgetNames();
+    forgetCalendars();
+    dir.people.push({ email: COL, name: "Hạnh Thử", photo: null });
+    const first = await a1("calendar.event.list", range(0, 6));
+    expect(first.calendars.find((c: { id: string }) => c.id === COL).summary).toBe(COL);
+    await settleNames();
+    const second = await a1("calendar.event.list", range(0, 6));
+    expect(second.calendars.find((c: { id: string }) => c.id === COL).summary).toBe("Hạnh Thử");
+    expect(second.calendars.find((c: { id: string }) => c.id === HOL).summary).toBe("Ngày lễ ở Việt Nam");
+    // my primary calendar is named by the linked Google account, not by the SoE account: another email, another name; no name in the directory keeps the email
+    subscribed.push({ id: "other.google@example.com", summary: "other.google@example.com", primary: true, owned: true, color: null });
+    forgetCalendars();
+    forgetNames();
+    dir.people.push({ email: "other.google@example.com", name: "Tài Khoản Google", photo: null });
+    await a1("calendar.event.list", range(0, 6));
+    await settleNames();
+    const third = await a1("calendar.event.list", range(0, 6));
+    expect(third.calendars.find((c: { id: string }) => c.id === "other.google@example.com").summary).toBe("Tài Khoản Google");
+    expect(third.calendars.find((c: { id: string }) => c.id === ME).summary).toBe("Lịch chính");
+    dir.people.pop();
+    subscribed.pop();
+    forgetCalendars();
+    forgetNames();
+    // a miss is not asked again at once
+    let asked = 0;
+    const realDir = fake.searchDirectory;
+    fake.searchDirectory = async (...a) => (asked++, realDir(...a));
+    forgetNames();
+    dir.people.pop();
+    await a1("calendar.event.list", range(0, 6));
+    await settleNames();
+    await a1("calendar.event.list", range(0, 6));
+    await settleNames();
+    fake.searchDirectory = realDir;
+    expect(asked).toBe(1);
+    subscribed.length = 0;
+    forgetCalendars();
+    peers.delete(HOL);
+    await a1("home.prefs.set", { key: "calendar.overlay", value: [] });
   });
 });

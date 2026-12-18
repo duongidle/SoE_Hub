@@ -40,7 +40,7 @@ const fake: GoogleApi = {
     return { accessToken: "access-1", expiresIn: 3600 };
   },
   revoke: async (tok) => void state.revokedTokens.push(tok),
-  listCalendars: async () => [{ id: "primary-a1", summary: "Lịch chính", primary: true }, { id: "team", summary: "Team", primary: false }],
+  listCalendars: async () => [{ id: "primary-a1", summary: "Lịch chính", primary: true, owned: true }, { id: "team", summary: "Team", primary: false, owned: true }],
   listEvents: async (_t, cal) => state.events.filter((e) => !(e as Fev).cal || (e as Fev).cal === cal),
   getEvent: async (_t, cal, id) => (state.events.find((e) => e.id === id && (e as Fev).cal === cal && e.status !== "cancelled") as GoogleEvent | undefined) ?? null,
   createEvent: async (_t, cal, i) => {

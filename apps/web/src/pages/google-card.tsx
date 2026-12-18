@@ -89,7 +89,7 @@ function CalendarPick({ s, onChange, busy }: { s: GoogleStatus; onChange: (ids: 
   return (
     <fieldset className="flex flex-col gap-0.5" disabled={busy} data-testid="google-calendars">
       <legend className="mb-1 text-xs text-muted-foreground">Lịch dùng (không chọn thì dùng lịch chính)</legend>
-      {cals.data.map((c) => (
+      {cals.data.filter((c) => c.owned !== false).map((c) => (
         <label key={c.id} className="flex min-h-11 items-center gap-2 sm:min-h-8">
           <input type="checkbox" checked={chosen.includes(c.id)} onChange={(e) => onChange(e.target.checked ? [...chosen, c.id] : chosen.filter((x) => x !== c.id))} />
           <span className="min-w-0 truncate" title={c.summary}>{c.summary}{c.primary ? " (chính)" : ""}</span>

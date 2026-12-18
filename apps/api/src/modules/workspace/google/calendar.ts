@@ -107,7 +107,9 @@ async function syncUserCalendars(db: Executor, cfg: Config, userId: string, now:
   if (!link.calendar_on && tied.length === 0) return { events: 0, calendars: 0 };
   const token = await accessTokenFor(db, cfg, userId, now.getTime());
   const api = googleApi(cfg);
-  const read = !link.calendar_on ? [] : link.calendar_ids.length > 0 ? link.calendar_ids : (await api.listCalendars(token)).filter((c) => c.primary).map((c) => c.id);
+  // Only the calendars the person owns are cached (the ones subscribed to are read live, never stored: a colleague's meetings must not cut my capacity). When Google cannot list the calendars this throws before anything is written or deleted, so the cache stays as it was.
+  const mine = !link.calendar_on ? [] : (await api.listCalendars(token)).filter((c) => c.owned);
+  const read = !link.calendar_on ? [] : link.calendar_ids.length > 0 ? link.calendar_ids.filter((id) => mine.some((c) => c.id === id)) : mine.filter((c) => c.primary).map((c) => c.id);
   const all = [...new Set([...read, ...tied])];
   const min = new Date(now.getTime() - BACK_DAYS * DAY);
   const max = new Date(now.getTime() + AHEAD_DAYS * DAY);

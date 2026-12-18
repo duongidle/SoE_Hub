@@ -1,4 +1,4 @@
-import { Clock, Users, Video, X } from "lucide-react";
+import { Clock, Users, X } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorText, Input, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -56,7 +56,7 @@ export function QuickCreate({ draft, onDraft, anchor, onMore, onTaskCreated, onC
   const choose = (t: Tab) => { setTab(t); quick.save({ tab: t, gcal: gcalPick ?? quick.pref?.gcal ?? true }); };
 
   const [asking, setAsking] = useState(false);
-  const saveEvent = (updates: SendUpdates) => create.mutate({ ...toPayload(draft, false), calendar_id: draft.calendarId, send_updates: updates }, { onSuccess: () => { quick.save({ tab: "event", gcal: quick.pref?.gcal ?? true }); notify.ok("Đã tạo sự kiện"); onClose(); }, onError: failed });
+  const saveEvent = (updates: SendUpdates) => create.mutate({ ...toPayload({ ...draft, meet: draft.attendees.length > 0 }, false), calendar_id: draft.calendarId, send_updates: updates }, { onSuccess: () => { quick.save({ tab: "event", gcal: quick.pref?.gcal ?? true }); notify.ok("Đã tạo sự kiện"); onClose(); }, onError: failed });
   const saveTask = async () => {
     const name = draft.summary.trim();
     if (!name || !me) { return; }
@@ -100,10 +100,6 @@ export function QuickCreate({ draft, onDraft, anchor, onMore, onTaskCreated, onC
             <div className="flex items-start gap-2.5">
               <Users size={16} aria-hidden className="mt-2.5 shrink-0 text-muted-foreground" />
               <div className="min-w-0 flex-1"><GuestField guests={draft.attendees} onChange={(attendees) => set({ attendees })} ownerEmail={google.data?.email} /></div>
-            </div>
-            <div className="flex items-center gap-2.5">
-              <Video size={16} aria-hidden className="shrink-0 text-muted-foreground" />
-              <Button variant={draft.meet ? "primary" : "secondary"} className="!min-h-8 text-xs" aria-pressed={draft.meet} onClick={() => set({ meet: !draft.meet })} data-testid="quick-meet">{draft.meet ? "Có Google Meet" : "Thêm Google Meet"}</Button>
             </div>
           </div>
         ) : (

@@ -23,7 +23,7 @@ export const SCOPES = {
   driveMeta: "https://www.googleapis.com/auth/drive.metadata.readonly",
 } as const;
 
-export interface GoogleCalendar { id: string; summary: string; primary: boolean; /** The colour of the calendar in Google (hex), when Google gives it. */ color?: string | null }
+export interface GoogleCalendar { id: string; summary: string; primary: boolean; /** The person owns it (`accessRole` owner): only these are read into the cache and count against the capacity; the others are calendars subscribed to. */ owned: boolean; /** The colour of the calendar in Google (hex), when Google gives it. */ color?: string | null }
 /** A person of the company directory (People API `searchDirectoryPeople`). */
 export interface DirectoryPerson { email: string; name: string | null; photo: string | null }
 /** An event of ANOTHER person's calendar as far as Google lets the caller see it (a private event comes without a title). */
@@ -284,8 +284,8 @@ function realApi(cfg: Config): GoogleApi {
       await fetch("https://oauth2.googleapis.com/revoke", form({ token })).catch(() => undefined);
     },
     async listCalendars(t) {
-      const r = await json<{ items?: { id: string; summary?: string; summaryOverride?: string; primary?: boolean; backgroundColor?: string }[] }>(await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,summaryOverride,primary,backgroundColor)", auth(t)), "đọc danh sách lịch");
-      return (r.items ?? []).map((c) => ({ id: c.id, summary: c.summaryOverride ?? c.summary ?? c.id, primary: !!c.primary, color: c.backgroundColor ?? null }));
+      const r = await json<{ items?: { id: string; summary?: string; summaryOverride?: string; primary?: boolean; backgroundColor?: string; accessRole?: string }[] }>(await fetch("https://www.googleapis.com/calendar/v3/users/me/calendarList?minAccessRole=reader&fields=items(id,summary,summaryOverride,primary,backgroundColor,accessRole)", auth(t)), "đọc danh sách lịch");
+      return (r.items ?? []).map((c) => ({ id: c.id, summary: c.summaryOverride ?? c.summary ?? c.id, primary: !!c.primary, owned: !!c.primary || c.accessRole === "owner", color: c.backgroundColor ?? null }));
     },
     async listEvents(t, calendarId, timeMin, timeMax) {
       const out: GoogleEvent[] = [];

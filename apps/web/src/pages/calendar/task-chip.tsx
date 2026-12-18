@@ -4,16 +4,19 @@ import { cn } from "@/lib/utils";
 import { isOpenStatus } from "../workhub/model";
 import type { Task } from "../workhub/types";
 import { resizedEnd } from "../workhub/list-views/calendar-model";
+import { solid } from "./color-model";
 import { HOUR_PX } from "./grid";
+import { useMineColor } from "./mine-color";
 
 /** A task of Workhub on the grid of the Lịch menu: a round tick like Workhub, a lighter frame than an event; a click opens the task, a drag changes its Lịch làm (the rules of the Workhub calendar). */
 export function TaskChip({ task, onOpen, className, style, children }: { task: Task; onOpen: (id: string) => void; className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
   const open = isOpenStatus(task.status);
+  const mine = useMineColor();
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { task }, disabled: !open });
   return (
-    <div ref={setNodeRef} {...attributes} {...listeners} style={style} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
+    <div ref={setNodeRef} {...attributes} {...listeners} style={{ ...solid(mine), ...style }} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
       onClick={() => onOpen(task.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(task.id); }}
-      className={cn("group touch-manipulation overflow-hidden rounded-md bg-primary text-left text-[11px] leading-[1.35] text-primary-foreground", !open && "line-through", isDragging && "opacity-30", className)}>
+      className={cn("group touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", !open && "line-through", isDragging && "opacity-30", className)}>
       <span className="flex min-w-0 items-start gap-1"><span aria-hidden className="mt-[3px] size-2.5 shrink-0 rounded-full border-[1.5px] border-current" /><span className="min-w-0 flex-1">{children ?? <span className="block truncate font-medium">{task.name}</span>}</span></span>
     </div>
   );

@@ -10,7 +10,7 @@ import { HOUR_PX } from "./grid";
 export const chipStyle = (color: string | null | undefined, _busy: boolean, response?: CalItem["response_status"]): React.CSSProperties => {
   const c = modernColor(color);
   const base: React.CSSProperties = { backgroundColor: c, color: textOn(c) };
-  if (response === "needsAction") return { ...base, backgroundImage: `repeating-linear-gradient(135deg, ${darker(c)} 0 2px, transparent 2px 7px)` };
+  if (response === "needsAction") return { ...base, backgroundImage: `repeating-linear-gradient(135deg, ${darker(c)} 0 3px, transparent 3px 9px)` };
   return base;
 };
 

@@ -7,6 +7,8 @@ export const PALETTE: PaletteColor[] = [
   { name: "Basil", hex: "#0B8043" }, { name: "Peacock", hex: "#039BE5" }, { name: "Blueberry", hex: "#3F51B5" }, { name: "Lavender", hex: "#7986CB" }, { name: "Grape", hex: "#8E24AA" },
 ];
 const BLUEBERRY = "#3F51B5";
+/** The indigo of the app: the colour of everything of mine while Google does not say which one my own calendar has. */
+export const APP_INDIGO = "#4F46E5";
 
 /** `colorId` 1-11 of an event in Google. 8 was Graphite: it is Blueberry now. */
 export const EVENT_COLOR_IDS: Record<string, string> = { "1": "#7986CB", "2": "#33B679", "3": "#8E24AA", "4": "#E67C73", "5": "#F6BF26", "6": "#F4511E", "7": "#039BE5", "8": BLUEBERRY, "9": BLUEBERRY, "10": "#0B8043", "11": "#D50000" };
@@ -38,7 +40,7 @@ export function modernColor(raw: string | null | undefined): string {
   const rgb = raw ? parse(raw) : null;
   if (!rgb) return BLUEBERRY;
   const hex = `#${rgb.map((v) => v.toString(16).padStart(2, "0")).join("")}`.toUpperCase();
-  if (PALETTE.some((p) => p.hex === hex)) return hex;
+  if (hex === APP_INDIGO || PALETTE.some((p) => p.hex === hex)) return hex;
   const c = hsl(rgb);
   if (c.s < 0.15) return BLUEBERRY;
   let best = PALETTE[7]!.hex;
@@ -69,4 +71,12 @@ export const DARK_TEXT = "#1F1F1F";
 export const MIN_WHITE_CONTRAST = 2.5;
 export const textOn = (hex: string): string => (contrast(hex, WHITE) >= MIN_WHITE_CONTRAST ? WHITE : DARK_TEXT);
 /** The same colour, darker (for the stripes of an invitation not answered yet). */
-export const darker = (c: string): string => `color-mix(in srgb, ${c} 62%, #000)`;
+export const darker = (c: string): string => `color-mix(in srgb, ${c} 86%, #000)`;
+
+interface CalLike { id: string; primary: boolean; owned?: boolean; color: string | null }
+/** The one colour of "Lịch của tôi" (10U-G, Dương 18/12): the colour of my primary calendar, or the indigo of the app when it is not known. My events, my other calendars, my tasks and the ticks of that group all use it. */
+export const mineColor = (cals: readonly CalLike[]): string => { const p = cals.find((c) => c.primary); return p?.color ? modernColor(p.color) : APP_INDIGO; };
+/** The colour of every calendar: the ones I own share `mineColor`; the others (subscribed) keep their own. */
+export const colorsOf = (cals: readonly CalLike[]): Map<string, string> => { const mine = mineColor(cals); return new Map(cals.map((c) => [c.id, c.owned === false ? modernColor(c.color) : mine])); };
+/** Solid block style for a colour. */
+export const solid = (c: string): { backgroundColor: string; color: string } => ({ backgroundColor: c, color: textOn(c) });

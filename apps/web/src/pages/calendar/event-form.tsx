@@ -64,7 +64,7 @@ function ReminderEditor({ value, onChange }: { value: Draft["reminders"]; onChan
   );
 }
 
-const pad = (c: CalendarInfo[], id: string): CalendarInfo[] => (c.some((x) => x.id === id) ? c : [{ id, summary: id, primary: false, color: null, selected: true }, ...c]);
+const pad = (c: CalendarInfo[], id: string): CalendarInfo[] => (c.some((x) => x.id === id) ? c : [{ id, summary: id, primary: false, color: null, selected: true, owned: true }, ...c]);
 
 /** The calendars a new event can go to (the ones of the person; one of an event that exists cannot change). */
 export const primaryOf = (c: CalendarInfo[]): string => (c.find((x) => x.primary) ?? c[0])?.id ?? "primary";
@@ -74,10 +74,12 @@ export const primaryOf = (c: CalendarInfo[]): string => (c.find((x) => x.primary
  * `event` is the event being edited (null: a new one).
  */
 export function EventForm({ initial, event, calendars, ownerEmail, onClose }: { initial: Draft; event: EventDetail | null; calendars: CalendarInfo[]; ownerEmail: string | null; onClose: () => void }) {
-  const [d, setD] = useState<Draft>(initial);
+  const [d, setD] = useState<Draft>(() => (!event && initial.attendees.length > 0 && !initial.meet ? { ...initial, meet: true } : initial));
+  // A new event with guests gets a Google Meet by itself (Google does it only in its own screens, not through the API); what the person switches by hand is respected.
+  const [meetTouched, setMeetTouched] = useState(false);
   const [asking, setAsking] = useState(false);
   const { create, update } = useEventWrites();
-  const set: Set = (p) => setD((x) => ({ ...x, ...p }));
+  const set: Set = (p) => setD((x) => { const n = { ...x, ...p }; if (!event && !meetTouched && p.attendees) n.meet = p.attendees.length > 0; return n; });
   const recurring = !!event && (event.recurrence.length > 0 || !!event.recurring_event_id);
   const problem = timeProblem(d);
   const dirty = useMemo(() => JSON.stringify(d) !== JSON.stringify(initial), [d, initial]);
@@ -128,7 +130,7 @@ export function EventForm({ initial, event, calendars, ownerEmail, onClose }: { 
           <Field label="Địa điểm"><Input value={d.location} onChange={(e) => set({ location: e.target.value })} maxLength={1000} /></Field>
           {event?.meet_link
             ? <Field label="Google Meet" group><a href={event.meet_link} target="_blank" rel="noreferrer" className="text-sm text-primary hover:underline">Tham gia bằng Google Meet</a></Field>
-            : <Switch label="Thêm họp Google Meet" checked={d.meet} onChange={(v) => set({ meet: v })} testid="event-meet" />}
+            : <Switch label="Thêm họp Google Meet" checked={d.meet} onChange={(v) => { setMeetTouched(true); set({ meet: v }); }} testid="event-meet" />}
           <Field label="Mô tả"><Textarea value={d.description} onChange={(e) => set({ description: e.target.value })} rows={4} maxLength={8000} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Lịch">

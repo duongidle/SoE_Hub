@@ -9,7 +9,9 @@ import { useWorkloadConfig } from "../workload/use-workload";
 import { inLunch } from "../workload/workload-model";
 import type { ListDetail, Task } from "../types";
 import { useCalendarList, type CalItem, type CalendarList } from "../../calendar/api";
+import { colorsOf, mineColor, solid } from "../../calendar/color-model";
 import { chipStyle, EventChip, EventResizeEdge } from "../../calendar/event-chip";
+import { MineColorContext, useMineColor } from "../../calendar/mine-color";
 import { resizedWhen } from "../../calendar/event-model";
 import { CalendarToolbar, HOUR_PX, MonthCellBox, MonthGrid, TimeGrid, useCalendarNav, useNowMinute } from "../../calendar/grid";
 import { allDayOf, placeBlocks, timedBlocks } from "../../calendar/layout";
@@ -28,10 +30,11 @@ const canDrag = (t: Task): boolean => isOpenStatus(t.status);
 function Chip({ task, onOpen, className, style, children, plain }: { task: Task; onOpen: (id: string) => void; className?: string; style?: React.CSSProperties; children?: React.ReactNode; /** No tone (the tray rows paint their own card). */ plain?: boolean }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: task.id, data: { task }, disabled: !canDrag(task) });
   const act = useTaskActions();
+  const mine = useMineColor();
   return (
-    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} style={style} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
+    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} style={plain ? style : { ...solid(mine), ...style }} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
       onClick={() => onOpen(task.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(task.id); }}
-      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", !plain && "bg-primary text-primary-foreground", !isOpenStatus(task.status) && "line-through opacity-60", isDragging && "opacity-30", className)}>
+      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", !isOpenStatus(task.status) && "line-through opacity-60", isDragging && "opacity-30", className)}>
       {children ?? task.name}
     </div>
   );
@@ -136,7 +139,8 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
   const gcal = useCalendarList(range.from, range.to, gOn);
   const events = gcal.data?.items ?? NONE;
   const calendars = gcal.data?.calendars ?? NONE_CALS;
-  const colors = useMemo<Colors>(() => new Map(calendars.map((c) => [c.id, c.color])), [calendars]);
+  const colors = useMemo<Colors>(() => colorsOf(calendars), [calendars]);
+  const mine = useMemo(() => mineColor(calendars), [calendars]);
   const moves_ = useEventMoves();
   const panels = useEventPanels({ calendars, ownerEmail: google.data?.email ?? null });
   const ev: EventHooks = { colors, onEvent: panels.open, moves: moves_ };
@@ -150,6 +154,7 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
     void moves.dropCalendar(task, to.day, to.minute);
   };
   return (
+    <MineColorContext.Provider value={mine}>
     <div className="flex min-h-0 flex-1 flex-col" data-testid="calendar">
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => { if (!moves_.onDragStart(e)) setActive(rows.find((r) => r.id === e.active.id) ?? null); }} onDragEnd={end} onDragCancel={() => { setActive(null); moves_.setDragging(null); }}>
         <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
@@ -184,5 +189,6 @@ export function Calendar({ list, rows, moves, onOpen }: { list: ListDetail; rows
       <DragOverlay>{moves_.dragging ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={chipStyle(colors.get(moves_.dragging.calendar_id), true)}>{moves_.dragging.title}</div> : active ? <div className="w-44 truncate rounded-md border border-primary-border bg-primary-soft px-2 py-1 text-xs shadow-lg">{active.name}</div> : null}</DragOverlay>
       </DndContext>
     </div>
+    </MineColorContext.Provider>
   );
 }

@@ -8,7 +8,7 @@ import type { EventDetail } from "./event-model";
 
 /** The calls of the Lịch menu (design module10 8.3). Google holds the data; the server answers from its cache and syncs behind. */
 
-export interface CalendarInfo { id: string; summary: string; primary: boolean; color: string | null; selected: boolean }
+export interface CalendarInfo { id: string; summary: string; primary: boolean; color: string | null; selected: boolean; /** I own it; false = subscribed to (shown in "Lịch khác", read live). */ owned: boolean }
 export interface CalItem { id: string | null; calendar_id: string; event_id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean; source: "cache" | "google";
   /** My answer to the invitation, when the server sends it (Google events I was invited to). */ response_status?: "needsAction" | "declined" | "tentative" | "accepted" | null }
 export interface CalendarList {

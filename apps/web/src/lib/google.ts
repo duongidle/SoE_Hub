@@ -15,7 +15,7 @@ export interface GoogleStatus {
   last_error: string | null;
   last_sync_at: string | null;
 }
-export interface GoogleCalendar { id: string; summary: string; primary: boolean }
+export interface GoogleCalendar { id: string; summary: string; primary: boolean; owned?: boolean }
 export interface GoogleEvent { id: string; calendar_id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean }
 export interface DriveResolved { url: string; resolved: boolean; name: string | null; drive_file_id: string | null; mime: string | null; icon: string | null }
 

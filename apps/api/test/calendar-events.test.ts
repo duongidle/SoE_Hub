@@ -48,7 +48,7 @@ const fake: GoogleApi = {
   exchangeCode: async (code) => ({ accessToken: "at-" + code, refreshToken: "rt-1", scope: (state.granted ?? state.requestedScopes).join(" "), email: ME, expiresIn: 3600 }),
   refresh: async () => ({ accessToken: "access-1", expiresIn: 3600 }),
   revoke: async () => undefined,
-  listCalendars: async () => [{ id: CAL, summary: "Lịch chính", primary: true }],
+  listCalendars: async () => [{ id: CAL, summary: "Lịch chính", primary: true, owned: true }],
   // singleEvents: a series shows as its instances, not as the master
   listEvents: async (_t, cal) => [...store.values()].filter((r) => r.cal === cal && !(r.d.recurrence.length > 0 && !r.d.recurringEventId)).map((r) => asEvent(r.d)),
   getEvent: async () => null,

@@ -1,5 +1,5 @@
 import path from "node:path";
-import { expect, test, type Page, type Route } from "@playwright/test";
+import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
 import { API, Session, type ProjectName } from "./helpers";
 import { ApiClient, createAdmin, seedPeople } from "./seed";
 
@@ -15,12 +15,13 @@ const PASSWORD = () => `Kiem-thu-10u-${p}-4417`;
 const email = (who: string) => `${p}.cal${who}.${RUN}@base.vn`;
 const ROOT = path.join(process.cwd(), "../..");
 let leadS: Session;
+let leadId = "";
 
 const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
 const at = (h: string, day = today) => `${day}T${h}:00+07:00`;
 const CALS = [
-  { id: "primary", summary: "Lịch của tôi", primary: true, color: "#4285f4", selected: true },
-  { id: "team", summary: "Lịch cả nhóm", primary: false, color: "#0b8043", selected: true },
+  { id: "primary", summary: "Lịch của tôi", primary: true, color: "#4285f4", selected: true, owned: true },
+  { id: "team", summary: "Lịch cả nhóm", primary: false, color: "#0b8043", selected: true, owned: true },
 ];
 const ITEMS = [
   { id: null, calendar_id: "primary", event_id: "ev1", title: "Giao ban đầu ngày", start: at("09:00"), end: at("10:00"), all_day: false, busy: true, source: "cache" },
@@ -76,10 +77,11 @@ test.beforeAll(async ({ browser }, info) => {
   p = info.project.name as ProjectName;
   test.skip(p === "phone", "Ảnh 375px nằm trong test ở desktop (đổi cỡ cửa sổ)");
   const admin = await createAdmin(API, email("admin"), `Admin CAL ${RUN}`, PASSWORD(), ROOT);
-  await seedPeople(API, admin, [
+  const ids = await seedPeople(API, admin, [
     { email: email("mgr"), name: `Manager CAL ${RUN}`, roles: ["manager"] },
     { email: email("lead"), name: `Leader CAL ${RUN}`, roles: ["leader"], manager: email("mgr") },
   ], PASSWORD());
+  leadId = ids[email("lead")]!;
   leadS = await Session.open(browser, p, "lead");
   await leadS.login(email("lead"), PASSWORD());
 });
@@ -138,6 +140,7 @@ test("tạo sự kiện: hộp nhanh gửi đúng giờ; hộp đầy đủ có 
   expect(quick.summary).toBe("Gặp khách Thuận Phát");
   expect(quick.calendar_id).toBe("primary");
   expect(quick.send_updates).toBe("none");
+  expect((quick as { meet?: boolean }).meet).toBeUndefined(); // no guest: no Meet
   expect(quick.start.time_zone).toBe("Asia/Ho_Chi_Minh");
   expect(quick.recurrence).toEqual([]);
   calls.length = 0;
@@ -281,9 +284,10 @@ test("kéo sự kiện đổi giờ: thường ghi ngay, lặp hỏi phạm vi",
   const page = leadS.page;
   const calls = await fakeCalendar(page, { details: { ev1: { recurrence: [], attendees: [] } } });
   await page.goto("/lich");
-  const drag = async (name: string, dy: number) => {
+  const drag = async (name: string, dy: number, hour: number) => {
     const chip = page.getByTestId("cal-event").filter({ hasText: name });
-    await chip.scrollIntoViewIfNeeded();
+    await page.getByTestId("cal-scroll").evaluate((el, h) => { el.scrollTop = (h - 2) * 56; }, hour); // clear of the edges: drag auto-scroll must not start
+    await expect(chip).toBeVisible();
     const b = (await chip.boundingBox())!;
     const x = b.x + b.width / 2;
     const y = b.y + 5;
@@ -293,14 +297,14 @@ test("kéo sự kiện đổi giờ: thường ghi ngay, lặp hỏi phạm vi",
     await page.mouse.move(x, y + dy, { steps: 6 });
     await page.mouse.up();
   };
-  await drag("Giao ban đầu ngày", 112);
+  await drag("Giao ban đầu ngày", 112, 9);
   await expect.poll(() => calls.find((x) => x.method === "PATCH")).toBeTruthy();
   const one = calls.find((x) => x.method === "PATCH")!.body as { scope: string; send_updates: string; start: { date_time: string }; end: { date_time: string } };
   expect([one.scope, one.send_updates]).toEqual(["this", "none"]);
   expect(Date.parse(one.start.date_time)).toBe(Date.parse(at("11:00")));
   expect(Date.parse(one.end.date_time)).toBe(Date.parse(at("12:00")));
   calls.length = 0;
-  await drag("Họp nhóm hằng tuần", 112);
+  await drag("Họp nhóm hằng tuần", 112, 14);
   await expect(page.getByTestId("write-dialog")).toBeVisible();
   await page.getByTestId("scope-all").check();
   await page.getByTestId("send-none").click();
@@ -362,7 +366,8 @@ test("kéo 9:00-10:00 trên lưới, tab Việc, gõ Setup, Enter: việc có L�
   await expect(page.getByTestId("cal-temp")).toHaveCount(0);
   // 375px: the box is a sheet at the bottom, opened by the small + (a finger cannot drag-create).
   await page.setViewportSize({ width: 375, height: 800 });
-  await page.getByTestId("calendar-create-small").click();
+  await page.getByRole("button", { name: "Thao tác của trang" }).click(); // 375px: the actions of the top bar sit behind "..."
+  await page.getByTestId("calendar-create").click();
   await expect(page.getByTestId("quick-create")).toBeVisible();
   await expect(page.getByTestId("quick-title")).toBeFocused();
   await page.waitForTimeout(250);
@@ -404,13 +409,13 @@ test("màu đặc như Google: lịch xanh nhạt vẫn ra khối đậm, đã q
     ev("d1", "Họp đã từ chối", "16:00", "17:00", 0, { response_status: "declined" }), ev("f1", "Họp tuần sau", "10:00", "11:00", 2),
     { id: null, calendar_id: "primary", event_id: "a1", title: "Nghỉ phép", start: at("00:00", dayOf(-1)), end: at("00:00", dayOf(0)), all_day: true, busy: false, source: "cache" },
   ];
-  const cals = [{ id: "primary", summary: "Lịch của tôi", primary: true, color: "#9fe1e7", selected: true }];
+  const cals = [{ id: "primary", summary: "Lịch của tôi", primary: true, color: "#9fe1e7", selected: true, owned: true }];
   await fakeCalendar(page, { items, people: { "minh@congty.vn": { access: "details", items: [PERSON("Họp của Minh", "11:30", "12:30"), PERSON(null, "15:00", "16:00")] } } });
   await page.route(/\/api\/v1\/calendar\/events(\?|$)/, (r) => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { linked: true, state: "ok", calendars: cals, calendars_loaded: true, items, last_sync_at: null, last_error: null, syncing: false } }) }) : r.fallback());
   for (const [name, a, b, d] of [["Việc setup", "09:00", "10:00", 0], ["Việc báo cáo", "14:00", "15:30", -1]] as const) {
-    await (await new ApiClient(API).login(email("lead"), PASSWORD())).call("POST", "/workspace/tasks", { name, plan_start: at(a, dayOf(d)), plan_end: at(b, dayOf(d)) });
+    await (await new ApiClient(API).login(email("lead"), PASSWORD())).call("POST", "/workspace/tasks", { name, assignee_id: leadId, plan_start: at(a, dayOf(d)), plan_end: at(b, dayOf(d)) });
   }
-  await (await new ApiClient(API).login(email("lead"), PASSWORD())).call("POST", "/workspace/tasks", { name: "Việc có hạn", due_date: dayOf(1) });
+  await (await new ApiClient(API).login(email("lead"), PASSWORD())).call("POST", "/workspace/tasks", { name: "Việc có hạn", assignee_id: leadId, due_date: dayOf(1) });
   await page.goto("/lich");
   await expect(page.getByTestId("cal-event").filter({ hasText: "Họp khách hàng" })).toBeVisible();
   await expect(page.getByTestId("cal-task").first()).toBeVisible();
@@ -451,6 +456,7 @@ test("hộp nhanh tab Sự kiện: thêm khách, lưu hỏi gửi email; thẻ: 
   await expect.poll(() => calls.find((c) => c.method === "POST" && c.path === "/events")).toBeTruthy();
   const body = calls.find((c) => c.method === "POST" && c.path === "/events")!.body as { send_updates: string; attendees: { email: string }[] };
   expect(body.send_updates).toBe("all");
+  expect((body as { meet?: boolean }).meet).toBe(true); // guests: Google Meet by itself
   expect(body.attendees.map((a) => a.email)).toEqual(["minh@congty.vn"]);
   await page.getByTestId("cal-event").filter({ hasText: "Giao ban đầu ngày" }).click();
   await expect(page.getByTestId("event-open-google")).toHaveAttribute("href", /.+/);
@@ -461,4 +467,68 @@ test("hộp nhanh tab Sự kiện: thêm khách, lưu hỏi gửi email; thẻ: 
   await expect(page.getByTestId("event-guests-more")).toHaveText("+2 khách khác");
   await expect(page.getByTestId("event-card")).toContainText("Người tổ chức");
   await leadS.shot("lich-the-su-kien-gon");
+});
+
+test("Lịch của tôi một màu; Lịch khác có lịch đã đăng ký (không tick sẵn, đọc trực tiếp); gập nhóm nhớ; lưới thẳng hàng và lề phải", async () => {
+  const page = leadS.page;
+  const HOL = "en.vietnamese#holiday@group.v.calendar.google.com";
+  const cals = [
+    { id: "primary", summary: "Lịch của tôi", primary: true, color: "#9fe1e7", selected: true, owned: true },
+    { id: "team", summary: "Lịch cả nhóm", primary: false, color: "#0b8043", selected: true, owned: true },
+    { id: "hanh@congty.vn", summary: "Hạnh Thử", primary: false, color: "#616161", selected: false, owned: false },
+    { id: HOL, summary: "Ngày lễ ở Việt Nam", primary: false, color: "#0b8043", selected: false, owned: false },
+  ];
+  const items = [
+    { ...ITEMS[0]!, start: at("10:00"), end: at("11:00") },
+    { ...ITEMS[1]!, start: at("11:30"), end: at("12:30"), event_id: "evx" },
+  ];
+  const calls = await fakeCalendar(page, { items, people: { [HOL]: { access: "details", items: [{ id: "h1", title: "Quốc khánh", start: at("00:00"), end: at("00:00", dayOf(1)), all_day: true, busy: false, visibility: "default" }] } } });
+  await page.route(/\/api\/v1\/calendar\/events(\?|$)/, (r) => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { linked: true, state: "ok", calendars: cals, calendars_loaded: true, items, last_sync_at: null, last_error: null, syncing: false } }) }) : r.fallback());
+  await (await new ApiClient(API).login(email("lead"), PASSWORD())).call("POST", "/workspace/tasks", { name: "Việc cùng màu", assignee_id: leadId, plan_start: at("14:00"), plan_end: at("15:00") });
+  await page.goto("/lich");
+  await page.getByRole("radio", { name: "Tuần", exact: true }).click();
+  await expect(page.getByTestId("cal-task").first()).toBeVisible();
+  const bg = (loc: Locator) => loc.first().evaluate((el) => getComputedStyle(el).backgroundColor);
+  const first = await bg(page.getByTestId("cal-event").filter({ hasText: "Giao ban đầu ngày" }));
+  expect(await bg(page.getByTestId("cal-event").filter({ hasText: "Họp nhóm hằng tuần" }))).toBe(first);
+  expect(await bg(page.getByTestId("cal-task"))).toBe(first);
+  // the groups: mine (two calendars + tasks) and the others (two subscribed, not ticked)
+  await expect(page.getByTestId("calendar-tick")).toHaveCount(2);
+  await expect(page.getByTestId("people-tick")).toHaveCount(2);
+  await expect(page.getByTestId("people-tick").first()).not.toBeChecked();
+  await expect(page.getByTestId("people-list")).toContainText("Lịch khác");
+  await expect(page.getByTestId("people-remove")).toHaveCount(0);
+  await expect(page.getByTestId("people-row").filter({ hasText: "Hạnh Thử" })).toHaveAttribute("title", "hanh@congty.vn");
+  // ticking the holiday calendar keeps it in the overlay pref only (read live), and the event shows
+  await page.getByTestId("people-row").filter({ hasText: "Ngày lễ" }).getByTestId("people-tick").click();
+  await expect(page.getByTestId("people-row").filter({ hasText: "Ngày lễ" }).getByTestId("people-tick")).toBeChecked();
+  await expect.poll(() => calls.find((c) => c.path === "/prefs/overlay")).toBeTruthy();
+  expect((calls.find((c) => c.path === "/prefs/overlay")!.body as { email: string }[]).map((x) => x.email)).toEqual([HOL]);
+  await expect(page.getByTestId("cal-person-event").filter({ hasText: "Quốc khánh" })).toBeVisible();
+  // the group folds and remembers it
+  await page.getByTestId("people-list-fold").click();
+  await expect(page.getByTestId("people-row")).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByTestId("calendar-tick").first()).toBeVisible();
+  await expect(page.getByTestId("people-row")).toHaveCount(0);
+  await page.getByTestId("people-list-fold").click();
+  await expect(page.getByTestId("people-row")).toHaveCount(2);
+  // the grid: the right edge is the right edge of the mode switch, the columns line up from the head to the hours
+  await page.getByTestId("cal-title").waitFor();
+  const box = async (loc: Locator) => (await loc.boundingBox())!;
+  const sunday = dayOf(-(((new Date(`${today}T12:00:00+07:00`).getUTCDay() + 6) % 7) - 6));
+  const head = await box(page.getByTestId(`cal-head-${sunday}`).locator(".."));
+  const col = await box(page.getByTestId(`cal-day-${sunday}`));
+  expect(Math.abs(head.x - col.x)).toBeLessThanOrEqual(1);
+  expect(Math.abs(head.x + head.width - (col.x + col.width))).toBeLessThanOrEqual(1);
+  const grid = await box(page.getByTestId("cal-time-grid"));
+  const sw = await box(page.getByLabel("Chế độ lịch"));
+  expect(Math.abs(grid.x + grid.width - 16 - (sw.x + sw.width))).toBeLessThanOrEqual(1);
+  await leadS.shot("lich-mot-mau-tuan");
+  await page.getByRole("radio", { name: "Tháng", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Tháng", exact: true })).toHaveAttribute("aria-checked", "true");
+  const mg = await box(page.getByTestId("cal-month-grid"));
+  expect(Math.abs(mg.x + mg.width - 16 - (sw.x + sw.width))).toBeLessThanOrEqual(1);
+  await page.waitForTimeout(250);
+  await leadS.shot("lich-mot-mau-thang");
 });

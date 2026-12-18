@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { X } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Input, Modal } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
@@ -7,7 +6,7 @@ import { api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { vnDateOf, vnTime } from "../workhub/model";
 import { CAL, CALENDAR_POLL_MS, usePeopleSearch } from "./api";
-import { textOn } from "./color-model";
+import { modernColor, textOn } from "./color-model";
 import { isEmail } from "./event-model";
 import type { Timed } from "./layout";
 
@@ -26,7 +25,11 @@ export const colorOfPerson = (people: Overlaid[], email: string): string => PEOP
 const KEY = [CAL, "overlay"] as const;
 
 /** The people laid over (saved), the ones switched off for now (this screen only), and their events for the days in view. */
-export function useOverlay(from: string, to: string) {
+export interface SubCalendar { id: string; summary: string; color: string | null }
+const NO_SUBS: readonly SubCalendar[] = [];
+/** A row of "Lịch khác": a calendar I subscribed to in Google, or a person I looked up. Ticking a subscribed one saves it in the same pref (read live, never cached). */
+export interface OtherRow { email: string; name: string; subscribed: boolean; ticked: boolean; color: string }
+export function useOverlay(from: string, to: string, subs: readonly SubCalendar[] = NO_SUBS) {
   const qc = useQueryClient();
   const saved = useQuery({ queryKey: KEY, staleTime: 5 * 60_000, queryFn: async () => ((await api<{ value: Overlaid[] | null }>("GET", "/me/prefs/calendar.overlay")).value ?? []) });
   const people = saved.data ?? NONE;
@@ -36,6 +39,7 @@ export function useOverlay(from: string, to: string) {
     onError: () => { void qc.invalidateQueries({ queryKey: KEY }); notify.error("Không lưu được danh sách người đang xem."); },
   });
   const [off, setOff] = useState<string[]>([]);
+  const subMap = useMemo(() => new Map(subs.map((s) => [s.id.toLowerCase(), s])), [subs]);
   const emails = people.map((p) => p.email);
   /** The list as saved right now (two quick adds must not start from the same old list). */
   const latest = (): Overlaid[] => qc.getQueryData<Overlaid[]>(KEY) ?? people;
@@ -43,20 +47,31 @@ export function useOverlay(from: string, to: string) {
     queryKey: [CAL, "people-events", emails.join(","), from, to], enabled: emails.length > 0, staleTime: 20_000, refetchInterval: CALENDAR_POLL_MS,
     queryFn: () => api<{ people: PersonEvents[] }>("GET", `/calendar/people/events${qs({ emails: emails.join(","), from, to })}`),
   });
+  const add = (p: Overlaid) => {
+    const email = p.email.trim().toLowerCase();
+    const now = latest();
+    if (now.some((x) => x.email === email)) return;
+    if (now.length >= MAX_PEOPLE) { notify.error(`Xem được tối đa ${MAX_PEOPLE} lịch của người khác cùng lúc. Bỏ chọn một lịch trước khi thêm.`); return; }
+    save.mutate([...now, { email, name: p.name ?? null }]);
+  };
   const access = useMemo(() => new Map((events.data?.people ?? []).map((p) => [p.email, p])), [events.data]);
   /** The events to paint: only people switched on and that I can see. */
-  const shown = useMemo(() => people.filter((p) => !off.includes(p.email)).flatMap((p) => (access.get(p.email)?.items ?? []).map((item) => ({ person: p, color: colorOfPerson(people, p.email), item }))), [people, off, access]);
+  const colorOf = (email: string): string => { const s = subMap.get(email); return s ? modernColor(s.color) : colorOfPerson(people.filter((p) => !subMap.has(p.email)), email); };
+  const nameOf = (p: Overlaid): string | null => subMap.get(p.email)?.summary ?? p.name ?? null;
+  const shown = people.filter((p) => subMap.has(p.email) || !off.includes(p.email)).flatMap((p) => (access.get(p.email)?.items ?? []).map((item) => ({ person: { email: p.email, name: nameOf(p) }, color: colorOf(p.email), item })));
+  const rows: OtherRow[] = [
+    ...[...subs].sort((a, b) => a.summary.localeCompare(b.summary, "vi")).map((s) => ({ email: s.id.toLowerCase(), name: s.summary, subscribed: true, ticked: people.some((p) => p.email === s.id.toLowerCase()), color: modernColor(s.color) })),
+    ...people.filter((p) => !subMap.has(p.email)).map((p) => ({ email: p.email, name: p.name || p.email, subscribed: false, ticked: !off.includes(p.email), color: colorOf(p.email) })),
+  ];
   return {
-    people, off, access, loading: events.isLoading,
-    add: (p: Overlaid) => {
-      const email = p.email.trim().toLowerCase();
-      const now = latest();
-      if (now.some((x) => x.email === email)) return;
-      if (now.length >= MAX_PEOPLE) { notify.error(`Xem được tối đa ${MAX_PEOPLE} người cùng lúc.`); return; }
-      save.mutate([...now, { email, name: p.name ?? null }]);
-    },
+    people, off, access, rows, loading: events.isLoading,
+    add,
     remove: (email: string) => { save.mutate(latest().filter((p) => p.email !== email)); setOff((o) => o.filter((e) => e !== email)); },
-    toggle: (email: string) => setOff((o) => (o.includes(email) ? o.filter((e) => e !== email) : [...o, email])),
+    toggle: (row: OtherRow) => {
+      if (!row.subscribed) { setOff((o) => (o.includes(row.email) ? o.filter((e) => e !== row.email) : [...o, row.email])); return; }
+      if (row.ticked) save.mutate(latest().filter((x) => x.email !== row.email));
+      else add({ email: row.email, name: row.name });
+    },
     shown,
   };
 }
@@ -124,34 +139,6 @@ export function PeopleSearch({ o }: { o: ReturnType<typeof useOverlay> }) {
           </ul>
         )}
       </div>
-    </section>
-  );
-}
-
-/** The people whose calendars are laid over mine: a tick shows or hides one, a cross drops it. */
-export function PeopleList({ o }: { o: ReturnType<typeof useOverlay> }) {
-  return (
-    <section aria-label="Lịch của người khác" className="flex flex-col gap-0.5" data-testid="people-list">
-      <h3 className="mb-1 px-1 text-[13px] font-semibold">Lịch của người khác</h3>
-      {o.people.length > 0 && (
-        <ul className="flex flex-col" aria-label="Người đang xem">
-          {o.people.map((p) => {
-            const a = o.access.get(p.email)?.access;
-            const color = colorOfPerson(o.people, p.email);
-            return (
-              <li key={p.email} className="flex min-h-8 items-center gap-2 rounded-md px-1 text-sm hover:bg-muted" data-testid="people-row" data-email={p.email}>
-                <input type="checkbox" checked={!o.off.includes(p.email)} onChange={() => o.toggle(p.email)} aria-label={`Hiện lịch của ${p.name || p.email}`} style={{ accentColor: color }} className="size-4 shrink-0" data-testid="people-tick" />
-                <span className="flex min-w-0 flex-1 flex-col leading-tight">
-                  <span className="truncate">{p.name || p.email}</span>
-                  {a === "none" && <span className="text-xs text-muted-foreground" data-testid="people-none">Không xem được lịch</span>}
-                  {a === "busy" && <span className="text-xs text-muted-foreground">Chỉ thấy giờ bận</span>}
-                </span>
-                <button type="button" aria-label={`Bỏ ${p.name || p.email}`} onClick={() => o.remove(p.email)} className="grid size-6 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-border hover:text-foreground" data-testid="people-remove"><X size={13} aria-hidden /></button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
     </section>
   );
 }

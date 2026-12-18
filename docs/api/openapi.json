@@ -96918,6 +96918,9 @@
                               "primary": {
                                 "type": "boolean"
                               },
+                              "owned": {
+                                "type": "boolean"
+                              },
                               "color": {
                                 "type": [
                                   "string",
@@ -96932,6 +96935,7 @@
                               "id",
                               "summary",
                               "primary",
+                              "owned",
                               "color",
                               "selected"
                             ],
@@ -98528,7 +98532,7 @@
       "get": {
         "operationId": "calendar.people.events",
         "summary": "Xem lịch của người khác (chồng lên lịch của mình): sự kiện nếu họ chia sẻ chi tiết, không thì chỉ các khối bận (free/busy), không được thì không có gì.",
-        "description": "`emails` là các email ngăn cách bằng dấu phẩy (tối đa 10), `from`/`to` là ngày (tối đa 100 ngày). Mỗi người trả `access`: `details` (tên và giờ sự kiện, tên trống khi họ để riêng tư), `busy` (chỉ khối bận, không tên) hoặc `none` (không xem được). Đọc thẳng từ Google, không lưu. Danh sách người đang chồng của mình lưu bằng home.prefs.set khoá `calendar.overlay`.",
+        "description": "`emails` là các email (hoặc mã lịch đã đăng ký, ví dụ lịch ngày lễ) ngăn cách bằng dấu phẩy (tối đa 10), `from`/`to` là ngày (tối đa 100 ngày). Mỗi người trả `access`: `details` (tên và giờ sự kiện, tên trống khi họ để riêng tư), `busy` (chỉ khối bận, không tên) hoặc `none` (không xem được). Đọc thẳng từ Google, không lưu. Danh sách người đang chồng của mình lưu bằng home.prefs.set khoá `calendar.overlay`.",
         "tags": [
           "calendar"
         ],
@@ -99311,12 +99315,16 @@
                               },
                               "primary": {
                                 "type": "boolean"
+                              },
+                              "owned": {
+                                "type": "boolean"
                               }
                             },
                             "required": [
                               "id",
                               "summary",
-                              "primary"
+                              "primary",
+                              "owned"
                             ],
                             "additionalProperties": false
                           }
