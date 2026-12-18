@@ -151,6 +151,11 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone, onClose,
   const moves = useTaskMoves(me);
   const q = useTaskPages(spec.id, spec.path, { ...spec.params, status: spec.inbox ? undefined : f.status, filter: filter as never, ...(spec.saved ? { saved_filter_id: spec.saved } : { adv: adv as never }) }, !spec.saved || !!view || saved.isError);
   const waiting = useTaskPages(`${spec.id}-approve`, "/workspace/tasks", { approver_id: me, status: "open" }, !!spec.pendingApproval);
+  // The matrix gives every card the right-click menu, which needs the whole task: in that mode the pages of the screen load on, one after another, until every task of the matrix is known.
+  useEffect(() => {
+    if (mode === "matrix" && q.hasNextPage && !q.isFetchingNextPage) void q.fetchNextPage();
+    if (mode === "matrix" && waiting.hasNextPage && !waiting.isFetchingNextPage) void waiting.fetchNextPage();
+  }, [mode, q, waiting]);
   const { tick, dialog } = useTick();
   const now = new Date();
   const today = vnToday(now);

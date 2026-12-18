@@ -182,7 +182,6 @@ test("Ma trận Eisenhower ở Việc của tôi: gom việc mọi list, thẻ h
   // four cells fill the height of the screen and the page does not scroll
   const sc = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, c: document.documentElement.clientHeight }));
   expect(sc.h).toBeLessThanOrEqual(sc.c + 1);
-  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-many.png" });
   // a click on a card opens the detail panel
   await mine("A").getByRole("button", { name: /Mở việc/ }).click();
   await expect(page.getByTestId("task-panel")).toBeVisible();
@@ -222,6 +221,46 @@ test("Ma trận Eisenhower ở Việc của tôi: gom việc mọi list, thẻ h
   await expect(page.getByTestId("matrix-q1")).toBeVisible();
   await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-375.png", fullPage: true });
   await page.setViewportSize({ width: 1280, height: 800 });
+});
+
+test("Ma trận Eisenhower ở Việc của tôi: 40 việc lệch ô, tên dài, mỗi ô cuộn riêng, trang không cuộn, ô một việc không méo, chuột phải ở mọi thẻ", async () => {
+  const LONG = "Chuẩn bị hồ sơ thầu gói thiết bị y tế cho bệnh viện tuyến tỉnh kèm phụ lục kỹ thuật và bảng giá chi tiết";
+  const mkMany = async (n: number, tag: string, body: Record<string, unknown>) => {
+    for (let i = 0; i < n; i++) await mgr.call("POST", "/workspace/tasks", { assignee_id: ids[email("user")], list_id: listId, name: `${LONG} ${tag}${i + 1} ${RUN}`, ...body });
+  };
+  await mkMany(25, "N", { priority: "high", due_date: day(1) });
+  await mkMany(10, "K", { priority: "high", due_date: day(20) });
+  await mkMany(5, "L", { priority: "medium", due_date: day(20) });
+  const page = usrS.page;
+  await page.setViewportSize({ width: 1780, height: 1030 });
+  await page.goto("/workhub?v=mine");
+  await page.getByTestId("mode-matrix").click();
+  await expect(page.getByTestId("matrix-q1").getByTestId("matrix-card")).toHaveCount(25);
+  const fit = async () => {
+    const sc = await page.evaluate(() => ({ h: document.documentElement.scrollHeight, c: document.documentElement.clientHeight }));
+    expect(sc.h).toBeLessThanOrEqual(sc.c + 1);
+    for (const c of ["q1", "q2"]) {
+      const m = await page.getByTestId(`matrix-scroll-${c}`).evaluate((e) => ({ s: e.scrollHeight, c: e.clientHeight, o: getComputedStyle(e).overflowY }));
+      expect(m.o).toBe("auto");
+      expect(m.s).toBeGreaterThan(m.c); // the cell scrolls by itself
+    }
+    const one = await page.getByTestId("matrix-q3").getByTestId("matrix-card").first().boundingBox();
+    expect(one!.height).toBeLessThanOrEqual(40); // a cell with one task keeps the height of a card
+  };
+  await fit();
+  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-many.png" });
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await fit();
+  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-many-1280.png" });
+  // more tasks than one page of the screen (50): the right-click menu still opens on the last card of a cell
+  await mkMany(15, "M", { priority: "low", due_date: day(25) });
+  await page.reload();
+  await page.getByTestId("mode-matrix").click();
+  const last = page.getByTestId("matrix-q4").getByTestId("matrix-card").last();
+  await expect(page.getByTestId("matrix-q4").getByTestId("matrix-card")).toHaveCount(22);
+  await last.scrollIntoViewIfNeeded();
+  await expect.poll(async () => { await last.click({ button: "right" }); return page.getByTestId("task-menu").count(); }, { timeout: 20_000 }).toBe(1);
+  await page.keyboard.press("Escape");
 });
 
 test("375px: Bảng cuộn ngang trong khung, Gantt giữ cột tên, Ma trận xếp dọc, trang không tràn ngang", async () => {

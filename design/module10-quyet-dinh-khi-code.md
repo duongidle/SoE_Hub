@@ -905,7 +905,7 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 - Tập việc: việc tôi nhận (đúng bộ lọc màn: status, tìm tên, ưu tiên, `adv`, view đã lưu) và việc chờ tôi duyệt (màn luôn hiện, không lọc). Hai truy vấn dùng chỉ mục (`taskQuery` mỗi nhánh), gộp ở server, trần 2000, cờ `truncated`.
 - `can_priority` trả theo từng việc: `rightsFrom` tách khỏi `rightsOf` (một luật), `canSetPriority` = `full || self || người nhận`. Người chỉ duyệt thì false; web chặn ô khác hàng Quan trọng, ô hiện lý do, không gửi lệnh. Ma trận list cũng nhận `can_priority`, `assigner_id`, `list_id`.
 - `list_name` lấy qua `listNames` (không lộ tên list người xem không được biết). Thẻ không có list thì không hiện gì.
-- Chưa làm: menu chuột phải của thẻ chỉ có khi việc nằm trong trang đầu của danh sách (TaskActions chỉ biết việc đã tải); chưa lưu lựa chọn dạng xem qua lần mở khác (như Danh sách/Kanban).
+- Menu chuột phải ở mọi thẻ: ở chế độ ma trận màn nạp dần mọi trang của danh sách (50 việc một trang) cho tới hết, vì `TaskActions` chỉ biết việc đã tải. Chưa làm: chưa lưu lựa chọn dạng xem qua lần mở khác (như Danh sách/Kanban).
 
 ## 10V: đồng bộ Workhub vào Google Calendar, tự động (Dương 18/12)
 
