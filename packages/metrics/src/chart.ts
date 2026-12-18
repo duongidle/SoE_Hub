@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { CompareSchema, GroupSchema, MAX_GROUPS, MAX_GROUP_FIELDS, MetricDefSchema, OutliersSchema, TargetSchema, TimeSpecSchema } from "./schema";
+import { CompareSchema, EisenhowerSchema, GroupSchema, MAX_GROUPS, MAX_GROUP_FIELDS, MetricDefSchema, OutliersSchema, TargetSchema, TimeSpecSchema } from "./schema";
 import { FilterSchema } from "@soe/shared";
 import { DashFiltersSchema } from "./dash-filter";
 
@@ -12,11 +12,13 @@ export const CHART_TYPES = [
   "kpi", "column", "bar", "line", "area", "combo", "pie", "donut", "table", "pivot", "note",
   // 3C-2
   "bullet", "gauge", "funnel", "boxplot", "histogram", "scatter", "matrix", "heatmap", "waterfall", "ranking", "cohort",
+  // Dương 18/12
+  "eisenhower",
 ] as const;
 export type ChartType = (typeof CHART_TYPES)[number];
 
 /** Chart types that read exactly one series (the others take several, or exactly two for scatter and matrix). */
-export const SINGLE_SERIES: readonly string[] = ["kpi", "pie", "donut", "table", "pivot", "bullet", "gauge", "boxplot", "histogram", "heatmap", "ranking", "cohort"];
+export const SINGLE_SERIES: readonly string[] = ["kpi", "pie", "donut", "table", "pivot", "bullet", "gauge", "boxplot", "histogram", "heatmap", "ranking", "cohort", "eisenhower"];
 
 export const MAX_SERIES = 6;
 export const GRID_COLUMNS = 12;
@@ -104,6 +106,8 @@ export const ChartDefSchema = z
     series: z.array(SeriesSchema).max(MAX_SERIES).default([]),
     /** Text of a note box (shown as plain text). */
     text: z.string().max(5000).optional(),
+    /** Eisenhower matrix: the two conditions and the columns that name and add up the rows (design module3 7.1). */
+    eisenhower: EisenhowerSchema.optional(),
     options: ChartOptionsSchema.optional(),
     layout: LayoutSchema.optional(),
   })
@@ -113,6 +117,8 @@ export const ChartDefSchema = z
       if (c.series.length) issue("series", "Ô ghi chú không có số liệu.");
     } else if (c.series.length === 0) issue("series", "Biểu đồ cần ít nhất một chuỗi số liệu.");
     if (c.type !== "combo" && c.type !== "note" && c.series.length > 1 && SINGLE_SERIES.includes(c.type)) issue("series", `Loại "${c.type}" chỉ có một chuỗi số liệu.`);
+    if (c.type === "eisenhower" && !c.eisenhower) issue("eisenhower", 'Ma trận Eisenhower cần "eisenhower": điều kiện Quan trọng và điều kiện Gấp.');
+    if (c.type !== "eisenhower" && c.eisenhower) issue("eisenhower", '"eisenhower" chỉ dùng cho loại "eisenhower".');
     if ((c.type === "scatter" || c.type === "matrix") && c.series.length !== 2) issue("series", `Loại "${c.type}" cần đúng hai chuỗi số liệu: trục ngang rồi trục dọc.`);
   });
 export type ChartDef = z.output<typeof ChartDefSchema>;

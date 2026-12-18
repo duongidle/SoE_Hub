@@ -571,7 +571,7 @@ async function planOf(rs: ResolvedSource, spec: MetricSpec, ov: QueryOverrides, 
   };
 }
 
-async function planFull(ctx: Ctx, rs: ResolvedSource, spec: MetricSpec, ov: QueryOverrides, now: Date, limit: number) {
+export async function planFull(ctx: Ctx, rs: ResolvedSource, spec: MetricSpec, ov: QueryOverrides, now: Date, limit: number) {
   const p = await planOf(rs, spec, ov, now, limit);
   p.plan.fiscalStartMonth = await readSetting(ctx.db, DH_SETTINGS.fiscalStartMonth);
   return p;

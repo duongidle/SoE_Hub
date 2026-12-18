@@ -109,6 +109,21 @@ export const SourceDefSchema = z.strictObject({
 });
 export type SourceDef = z.output<typeof SourceDefSchema>;
 
+/**
+ * Eisenhower matrix (design module3 7.1): which rows are important, and which are urgent (a date within N days, overdue included, or a filter).
+ * `name_field` is the column that names a row in the lists; `total_field` a number column summed per cell.
+ */
+export const EisenhowerSchema = z.strictObject({
+  important: FilterSchema,
+  urgent: z.discriminatedUnion("kind", [
+    z.strictObject({ kind: z.literal("date"), field: Ref, days: z.number().int().min(0).max(365) }),
+    z.strictObject({ kind: z.literal("filter"), filter: FilterSchema }),
+  ]),
+  name_field: Ref.optional(),
+  total_field: Ref.optional(),
+});
+export type Eisenhower = z.output<typeof EisenhowerSchema>;
+
 export const MetricNameSchema = z.string().normalize("NFC").trim().min(1).max(100).refine((s) => !/[[\]]/.test(s), "Tên không chứa [ hoặc ].");
 
 /** Comparison with an earlier period (design module3 section 5.3). */

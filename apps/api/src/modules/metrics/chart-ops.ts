@@ -39,6 +39,7 @@ import {
 } from "./dashboard-ops";
 import { resolveSeries, runChart, seriesOverrides, specOf } from "./chart-run";
 import { runRowIds } from "./engine";
+import { eisenhowerCell, runEisenhowerRowIds } from "./eisenhower";
 import { noteOpened } from "../home/recent";
 
 const BOM = String.fromCharCode(0xfeff);
@@ -93,8 +94,18 @@ async function rowsOf(ctx: Ctx, chartId: string, seriesIndex: number, group: (st
   }
   // The tasks of Workhub are not rows of a Datahub table: the number is opened in Workhub itself (design module10 5.5).
   if (viewerSource.base.id === WORKHUB_TABLE_ID) throw new AppError("validation_error", "Con số này đếm việc của Workhub: xem các việc ở Workhub (Việc của tôi, Nhân viên của tôi), không mở dòng ở đây.", { reason: "no_rows_for_workhub" });
-  const mine = await runRowIds(ctx, viewerSource, spec, ov, group, limit, offset);
-  const owner = dash.role === "owner" ? mine : await runRowIds(cctx, await resolveSource(cctx, rs.def.source!, dash.datahubId), spec, ov, group, 1, 0);
+  // Eisenhower matrix: the "group" is the cell (q1..q4); a column of the matrix the reader cannot read means they may not list the rows (design module3 7.1).
+  const idsOf = async (c: Ctx, src: typeof viewerSource, lim: number, off: number) => {
+    if (chart.type !== "eisenhower") return runRowIds(c, src, spec, ov, group, lim, off);
+    try {
+      return await runEisenhowerRowIds(c, src, spec, ov, chart.eisenhower!, eisenhowerCell(group[0]), lim, off);
+    } catch (e) {
+      if (c === ctx && c !== cctx && e instanceof AppError && (e.code === "validation_error" || e.code === "invalid_filter") && (e.details as { reason?: string } | undefined)?.reason !== "bad_group") throw new AppError("forbidden", "Bạn chưa có quyền xem một cột của biểu đồ này, nên không xem được các dòng.", { reason: "no_source_access" });
+      throw e;
+    }
+  };
+  const mine = await idsOf(ctx, viewerSource, limit, offset);
+  const owner = dash.role === "owner" ? mine : await idsOf(cctx, await resolveSource(cctx, rs.def.source!, dash.datahubId), 1, 0);
   const access = await loadTableAccess(ctx, viewerSource.base.id);
   const schema = await TableSchema.load(ctx.db, access);
   const ids = mine.items.map((x) => x.id);
@@ -169,7 +180,7 @@ export const chartOperations = [
       "Truyền `chart_id` (biểu đồ đã lưu trên dashboard; chủ, người được chia sẻ và Guest được cấp đều gọi được, số tính bằng quyền của CHỦ dashboard) " +
       "hoặc `chart` + `datahub_id` (JSON biểu đồ chưa lưu, chỉ chủ datahub, để xem trước khi cấu hình). " +
       "`filters` = {range?, conditions?:[{field, op: eq|neq|contains|in, value}], cross?:[{chart_id?, field, kind, bucket?, value}]}: bộ lọc chung và lọc chéo; điều kiện nào bảng của biểu đồ không có cột thì bị bỏ qua (nêu trong `notes`). " +
-      "Kết quả: `series` (mỗi chuỗi số liệu một kết quả như `metrics.query`) và `view` cho loại biểu đồ cần tính thêm: `funnel` (tỉ lệ chuyển đổi), `waterfall` (cộng dồn), `histogram` (các khoảng), `boxplot` (tứ phân vị, râu, ngoại lai), `scatter`/`matrix` (điểm, ô góc phần tư), `ranking`, `cohort` (tam giác). " +
+      "Kết quả: `series` (mỗi chuỗi số liệu một kết quả như `metrics.query`) và `view` cho loại biểu đồ cần tính thêm: `funnel` (tỉ lệ chuyển đổi), `waterfall` (cộng dồn), `histogram` (các khoảng), `boxplot` (tứ phân vị, râu, ngoại lai), `scatter`/`matrix` (điểm, ô góc phần tư), `ranking`, `cohort` (tam giác), `eisenhower` (bốn ô: số dòng, tổng, dòng thiếu dữ liệu, và tối đa 20 dòng mỗi ô theo quyền NGƯỜI XEM; Guest chỉ nhận số). " +
       "Màn hình chỉ vẽ các số này, không tự cộng hay chia.",
     permission: "system:whoami",
     aiAllowed: true,
@@ -181,7 +192,7 @@ export const chartOperations = [
       if (i.chart_id) {
         const { chart, dash } = await viewChart(ctx, i.chart_id);
         await checkViewerFilters(computeCtx(ctx, dash), dash, i.filters);
-        return await runChart(computeCtx(ctx, dash), { chart: parseChart(chart), chartId: i.chart_id, datahubId: dash.datahubId, filters: i.filters, reader: dash.role === "owner" ? undefined : ctx });
+        return await runChart(computeCtx(ctx, dash), { chart: parseChart(chart), chartId: i.chart_id, datahubId: dash.datahubId, filters: i.filters, reader: dash.role === "owner" ? undefined : ctx, role: dash.role });
       }
       if (!i.datahub_id) throw new AppError("validation_error", "Xem trước biểu đồ chưa lưu cần `datahub_id`.", { reason: "datahub_required" });
       await loadDatahubAccess(ctx, i.datahub_id, "owner");

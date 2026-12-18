@@ -9,7 +9,9 @@ import { rethrowNameConflict } from "../datahub/errors";
 import { Id, Ts } from "../datahub/shared";
 import { readSetting, type SettingDef } from "../system/settings-catalog";
 import { validateDefinition } from "./engine";
-import { dashFields, dashTimeColumns } from "./dashboard-access";
+import { dashFields, dashTimeColumns, savedMetricDefs } from "./dashboard-access";
+import { specOf } from "./chart-run";
+import { validateEisenhower } from "./eisenhower";
 import { noteOpened } from "../home/recent";
 import type { Ctx } from "./context";
 
@@ -124,6 +126,21 @@ export async function checkChart(ctx: Ctx, datahubId: string, chart: ChartDef): 
       if (e instanceof AppError) throw new AppError(e.code, `Chuỗi số liệu thứ ${i + 1}: ${e.message}`, { ...(e.details ?? {}), series: i });
       throw e;
     }
+  }
+  await checkEisenhower(ctx, datahubId, chart);
+}
+
+/** Ma trận Eisenhower: the columns of both conditions, the name and total columns must exist in the source (checked by building the statements). */
+export async function checkEisenhower(ctx: Ctx, datahubId: string, chart: ChartDef): Promise<void> {
+  if (chart.type !== "eisenhower") return;
+  const s = chart.series[0]!;
+  const def = s.metric ?? (s.metric_id ? (await savedMetricDefs(ctx, datahubId, [chart])).get(s.metric_id)?.def : undefined);
+  if (!def || def.formula !== undefined || def.source === undefined) throw new AppError("validation_error", "Ma trận Eisenhower cần một nguồn dữ liệu (bảng hoặc Việc), không dùng chỉ số phái sinh.", { reason: "bad_eisenhower" });
+  try {
+    await validateEisenhower(ctx, datahubId, def, specOf(def), chart.eisenhower!);
+  } catch (e) {
+    if (e instanceof AppError && (e.code === "validation_error" || e.code === "invalid_filter")) throw new AppError(e.code, `Ma trận Eisenhower: ${e.message}`, { ...(e.details ?? {}), reason: (e.details as { reason?: string } | undefined)?.reason ?? "bad_eisenhower" });
+    throw e;
   }
 }
 

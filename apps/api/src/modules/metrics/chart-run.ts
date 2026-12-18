@@ -21,6 +21,7 @@ import { isWorkhubSource } from "../workspace/metric-source";
 import { DH_SETTINGS } from "../datahub/limits";
 import { resolveSource, type Ctx } from "./context";
 import { runBoxplot, runDefinition, runHistogram, type MetricAnswer, type MetricSpec } from "./engine";
+import { runEisenhower } from "./eisenhower";
 
 type Raw = Record<string, unknown>;
 
@@ -115,6 +116,8 @@ export interface RunChartInput {
   now?: Date;
   /** The reader, when numbers are computed with someone else's rights: decides `can_view_rows`. */
   reader?: Ctx;
+  /** How the viewer reaches the dashboard: a Guest gets the numbers of an Eisenhower matrix and no rows (design module3 7.1). */
+  role?: "owner" | "shared" | "guest";
 }
 
 /**
@@ -159,6 +162,15 @@ export async function runChart(cctx: Ctx, inp: RunChartInput): Promise<ChartData
   }
 
   switch (chart.type) {
+    case "eisenhower": {
+      // Numbers with the owner's rights (`cctx`); the first rows of each cell with the reader's own (`inp.reader`, or `cctx` when the reader is the one computing).
+      const r = rs[0]!;
+      if (r.def.formula !== undefined || r.def.source === undefined) bad("unsupported_for_derived", 'Ma trận Eisenhower đọc thẳng các dòng của một bảng, không dùng với chỉ số phái sinh (formula).', { series: 0 });
+      const a = await runEisenhower(cctx, inp.role === "guest" ? null : (inp.reader ?? cctx), r.def, specOf(r.def), ovOf(r), chart.eisenhower!, datahubId, now);
+      track({ ms: a.ms, diagnostics: a.diagnostics });
+      out.view = a.view;
+      return out;
+    }
     case "histogram": {
       const r = rs[0]!;
       baseOnly(r);

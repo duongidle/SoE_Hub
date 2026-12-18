@@ -231,6 +231,40 @@ export function buildScatter(x: MetricTable, y: MetricTable, opts: { matrix?: bo
 }
 
 // ------------------------------------------------------------------------------------------------
+// Eisenhower matrix
+// ------------------------------------------------------------------------------------------------
+
+export interface EisenhowerItem {
+  id: string;
+  name: string | null;
+  /** The urgent day (yyyy-mm-dd) for "Gấp theo ngày"; null otherwise. */
+  date: string | null;
+}
+export interface EisenhowerCellView {
+  key: "q1" | "q2" | "q3" | "q4";
+  count: number;
+  /** Sum of the total column over the cell; null when the chart asks for none. */
+  total: number | null;
+  /** The first rows of the cell the READER may see; null = the reader sees the number only (no table rights, a hidden column, a Guest). */
+  items: EisenhowerItem[] | null;
+}
+
+/** Rows grouped by (important, urgent) -> the four cells of the matrix. Every row is in exactly one cell, so the counts add up to the rows read. */
+export function shapeEisenhower(groups: { imp: boolean; urg: boolean; n: number | string; s: number | string | null; miss: number | string }[], hasTotal: boolean): { cells: EisenhowerCellView[]; rows: number; missing: number } {
+  const key = (imp: boolean, urg: boolean): EisenhowerCellView["key"] => (imp && urg ? "q1" : imp ? "q2" : urg ? "q3" : "q4");
+  const cells = new Map<EisenhowerCellView["key"], EisenhowerCellView>((["q1", "q2", "q3", "q4"] as const).map((k) => [k, { key: k, count: 0, total: hasTotal ? 0 : null, items: null }]));
+  let missing = 0;
+  for (const g of groups) {
+    const c = cells.get(key(!!g.imp, !!g.urg))!;
+    c.count += Number(g.n);
+    if (hasTotal && g.s !== null && g.s !== undefined) c.total = (c.total ?? 0) + Number(g.s);
+    missing += Number(g.miss);
+  }
+  const list = [...cells.values()];
+  return { cells: list, rows: list.reduce((s, c) => s + c.count, 0), missing };
+}
+
+// ------------------------------------------------------------------------------------------------
 // cohort triangle
 // ------------------------------------------------------------------------------------------------
 

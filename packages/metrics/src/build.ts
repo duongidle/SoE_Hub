@@ -3,7 +3,7 @@ import { PgDialect } from "drizzle-orm/pg-core";
 import { compileFilter, type FieldMap } from "@soe/db";
 import { AppError, dateRangeNode, type DateRange, type FilterNode } from "@soe/shared";
 import { findColumn, normRef, optionId, valueExpr, type MColumn, type MTable, type TableRef, type ValueKind } from "./columns";
-import { RangeSchema, parseJson, type Bucket, type CollapseAgg, type Cohort, type Group, type Measure, type TimeSpec } from "./schema";
+import { RangeSchema, parseJson, type Bucket, type CollapseAgg, type Cohort, type Eisenhower, type Group, type Measure, type TimeSpec } from "./schema";
 import { bucketLabel, bucketStart, dayOf, periodIndex, resolveRange, type Shift } from "./time";
 
 /**
@@ -44,6 +44,8 @@ export interface PlanInput {
   keepGroups?: number[];
   /** "Khác": read only the rows whose FIRST group is not one of these values (the groups kept as the top N). Needs exactly one group. */
   excludeFirst?: (string | number | boolean | null)[];
+  /** Eisenhower matrix (design module3 7.1): the conditions are resolved with the other columns, so joined columns are folded. Only `buildEisenhower*` set it. */
+  eisenhower?: Eisenhower;
 }
 
 export interface GroupInfo {
@@ -291,6 +293,7 @@ interface Prepared {
   where: SQL[];
   range: Built["range"];
   sm: number;
+  eis?: EisCols;
 }
 
 /** Resolves every column, the groups and the rows of the statement (scope, filter, range, cohort and outlier conditions). */
@@ -398,6 +401,7 @@ function prepare(p: PlanInput, mode: "main" | "cohort_sizes" | "outlier_bounds" 
     where.push(keep === "inside" ? sql`(${x} IS NULL OR (${x} >= ${lit(lower)} AND ${x} <= ${lit(upper)}))` : sql`(${x} IS NOT NULL AND (${x} < ${lit(lower)} OR ${x} > ${lit(upper)}))`);
   }
 
+  const eis = p.eisenhower ? prepareEisenhower(rs, p.eisenhower, p.today) : undefined;
   const joins = p.joins.map((_, i) => joinSql(rs, i));
   const fence = joins.flatMap((j) => (j.fence ? [j.fence] : []));
   // `OFFSET 0` keeps Postgres from flattening the subquery back into the join (then the key would be evaluated per probe again).
@@ -424,7 +428,7 @@ function prepare(p: PlanInput, mode: "main" | "cohort_sizes" | "outlier_bounds" 
     groups.splice(0, groups.length, ...kept);
     gSql.splice(0, gSql.length, ...keptSql);
   }
-  return { rs, mCol, x, agg, groups, gSql, from, where, range, sm };
+  return { rs, mCol, x, agg, groups, gSql, from, where, range, sm, ...(eis ? { eis } : {}) };
 }
 
 /** Plans one metric query. Throws `validation_error` / `invalid_filter` with `details.reason` the caller can act on. */
@@ -553,6 +557,98 @@ export function buildRowsQuery(p: PlanInput, values: (string | number | boolean 
     return sql`(${g})::text = ${String(v)}`;
   });
   return sql`SELECT b.id, b.row_no, count(*) OVER ()::int AS total FROM ${from} WHERE ${sql.join([...where, ...conds], sql` AND `)} ORDER BY b.row_no LIMIT ${limit} OFFSET ${offset}`;
+}
+
+// ------------------------------------------------------------------------------------------------
+// Eisenhower matrix (design module3 7.1)
+// ------------------------------------------------------------------------------------------------
+
+export const EISENHOWER_CELLS = ["q1", "q2", "q3", "q4"] as const;
+export type EisenhowerCell = (typeof EISENHOWER_CELLS)[number];
+
+interface EisCols {
+  /** Both are plain booleans: a blank cell in a condition is "not met", never NULL, so every row falls in exactly one cell. */
+  quad: SQL;
+  imp: SQL;
+  urg: SQL;
+  /** Vietnam-time day of the date column of "Gấp theo ngày". */
+  urgDay: SQL | null;
+  total: SQL | null;
+  name: SQL | null;
+  /** True when a column of the two conditions is blank in the row (not counted for a condition that asks for blank on purpose). */
+  miss: SQL;
+}
+
+const BLANK_OPS = new Set(["is_empty", "is_not_empty"]);
+
+/** Resolves the columns of the two conditions (before the joins are written, so joined columns are folded). */
+function prepareEisenhower(rs: Resolver, e: Eisenhower, today: string): EisCols {
+  const efm: FieldMap = {};
+  const missing: SQL[] = [];
+  const blank = (x: SQL): SQL => sql`coalesce(btrim((${x})::text), '') IN ('', '[]')`;
+  const walk = (n: FilterNode): void => {
+    if ("and" in n) n.and.forEach(walk);
+    else if ("or" in n) n.or.forEach(walk);
+    else if (!BLANK_OPS.has(n.op) && efm[n.field]) missing.push(blank(efm[n.field]!.expr as SQL));
+  };
+  const cond = (node: FilterNode): SQL => {
+    const norm = normalizeFilter(rs, node, efm);
+    walk(norm);
+    return sql`coalesce((${compileFilter(norm, efm) ?? sql`false`}), false)`;
+  };
+  const imp = cond(e.important);
+  let urg: SQL;
+  let urgDay: SQL | null = null;
+  if (e.urgent.kind === "date") {
+    const r = rs.resolve(e.urgent.field);
+    if (r.col.kind !== "date" && r.col.kind !== "datetime") bad(`Cột "${r.col.name}" không phải cột ngày nên không dùng cho "Gấp theo ngày" được.`, { reason: "bad_eisenhower", column: r.col.name, column_kind: r.col.kind });
+    urgDay = dayOf(r.expr, r.col.kind);
+    missing.push(sql`(${r.expr}) IS NULL`);
+    urg = sql`coalesce((${urgDay} <= (${today}::date + ${lit(e.urgent.days)}::int)), false)`;
+  } else urg = cond(e.urgent.filter);
+  let total: SQL | null = null;
+  if (e.total_field) {
+    const r = rs.resolve(e.total_field);
+    if (r.col.kind !== "number") bad(`Cột "${r.col.name}" không phải cột số nên không cộng tổng được.`, { reason: "bad_eisenhower", column: r.col.name, column_kind: r.col.kind });
+    total = sql`(${r.expr})::numeric`;
+  }
+  const name = e.name_field ? sql`(${rs.resolve(e.name_field).expr})::text` : null;
+  const quad = sql`(CASE WHEN ${imp} AND ${urg} THEN 'q1' WHEN ${imp} THEN 'q2' WHEN ${urg} THEN 'q3' ELSE 'q4' END)`;
+  return { quad, imp, urg, urgDay, total, name, miss: missing.length ? sql.join(missing, sql` OR `) : sql`false` };
+}
+
+const eisPlan = (p: PlanInput, e: Eisenhower): PlanInput => ({ ...flatPlan(p), measure: { agg: "count" }, outliers: undefined, eisenhower: e });
+
+export interface EisenhowerSql {
+  /** One row per (imp, urg) that has rows: imp, urg, n, s (sum of the total column, or null), miss. One statement, grouped. */
+  counts: SQL;
+  /** The first `perCell` rows of each cell: id, q, d (urgent day, only for "theo ngày"), nm (name, only when asked), rn. */
+  rows: SQL;
+  dated: boolean;
+  range: Built["range"];
+}
+
+/**
+ * The Eisenhower matrix in two statements: the numbers of the four cells (one grouped query over all rows, so the four cells always add up to the
+ * rows left after the filters) and the first rows of each cell (a window query, `perCell` rows per cell). The cell of a row is decided here, in SQL.
+ */
+export function buildEisenhower(p: PlanInput, e: Eisenhower, o: { perCell: number; names: boolean }): EisenhowerSql {
+  const { from, where, eis, range } = prepare(eisPlan(p, e));
+  const c = eis!;
+  const wh = sql.join(where, sql` AND `);
+  const counts = sql`SELECT (${c.imp}) AS imp, (${c.urg}) AS urg, count(*)::int AS n, ${c.total ? sql`sum(${c.total})` : sql`NULL::numeric`} AS s, (count(*) FILTER (WHERE ${c.miss}))::int AS miss FROM ${from} WHERE ${wh} GROUP BY 1, 2`;
+  const per = lit(Math.max(1, Math.min(100, Math.trunc(o.perCell))));
+  const order = c.urgDay ? sql`${c.urgDay} ASC NULLS LAST, b.row_no DESC` : sql`b.row_no DESC`;
+  const rows = sql`SELECT id, q, d, nm FROM (SELECT b.id AS id, ${c.quad} AS q, ${c.urgDay ? sql`(${c.urgDay})::text` : sql`NULL::text`} AS d, ${o.names && c.name ? c.name : sql`NULL::text`} AS nm, row_number() OVER (PARTITION BY ${c.quad} ORDER BY ${order}) AS rn FROM ${from} WHERE ${wh}) s WHERE rn <= ${per} ORDER BY q, rn`;
+  return { counts, rows, dated: !!c.urgDay, range };
+}
+
+/** The rows of one cell (for "Xem các dòng" and CSV): same order as the cell in the chart; each row carries `total`. */
+export function buildEisenhowerRowIds(p: PlanInput, e: Eisenhower, cell: EisenhowerCell, limit: number, offset: number): SQL {
+  const { from, where, eis } = prepare(eisPlan(p, e));
+  const c = eis!;
+  const order = c.urgDay ? sql`${c.urgDay} ASC NULLS LAST, b.row_no DESC` : sql`b.row_no DESC`;
+  return sql`SELECT b.id, b.row_no, count(*) OVER ()::int AS total FROM ${from} WHERE ${sql.join([...where, sql`${c.quad} = ${cell}`], sql` AND `)} ORDER BY ${order} LIMIT ${limit} OFFSET ${offset}`;
 }
 
 export interface MetricRow {
