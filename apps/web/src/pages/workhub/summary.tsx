@@ -58,7 +58,6 @@ function Controls({ ask, set, period, trailing }: { ask: Ask; set: (p: Partial<A
           </span>
         </>
       )}
-      {custom && period && <span className="text-sm font-medium tabular-nums text-muted-foreground" data-testid="summary-period">{periodText(period.from, period.to)}</span>}
       {trailing && <span className={custom ? "ml-auto" : ""}>{trailing}</span>}
     </div>
   );
