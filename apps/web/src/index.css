@@ -399,6 +399,11 @@ button, a, input, select, textarea { transition-duration: 130ms; }
 .contain-scroll {
   overscroll-behavior: contain;
 }
+/* A scroll area clips whatever sits outside its box, and the 1px ring and the shadow of `shadow-surface` are drawn outside the card: the area gets room on every side and takes it back with a negative margin, so the cards keep their place and show whole. */
+.scroll-room {
+  margin: -3px -6px;
+  padding: 3px 6px;
+}
 
 @media (prefers-reduced-motion: reduce) {
   *,

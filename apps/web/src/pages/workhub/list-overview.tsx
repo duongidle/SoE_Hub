@@ -55,7 +55,7 @@ export function ListOverview({ list, tasks }: { list: ListDetail; tasks: Task[] 
   const folder = (folders.data ?? []).find((f) => f.id === (list.folder_id ?? list.personal_folder_id));
   const lateGroups = groups.map((g) => ({ g, days: sectionLateDays(g.section!, g.rows, today) })).filter((x) => x.days > 0);
   return (
-    <div className="contain-scroll-y grid min-h-0 flex-1 content-start items-start gap-4 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="list-overview">
+    <div className="scroll-room contain-scroll-y grid min-h-0 flex-1 content-start items-start gap-4 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_320px]" data-testid="list-overview">
       <div className="flex min-w-0 flex-col gap-4">
         <Block title="Tiến độ" testid="ov-progress" right={(list.start_date || list.due_date) && <span className="text-xs text-muted-foreground tabular-nums">{[list.start_date && `Bắt đầu ${dm(list.start_date)}`, list.due_date && `Hạn ${dm(list.due_date)}`].filter(Boolean).join(" · ")}</span>}>
           <div className="flex items-center gap-3"><span className="num text-[28px] font-semibold leading-9 tabular-nums">{p.pct}%</span><div className="h-2 flex-1 overflow-hidden rounded-full bg-lane"><div className="h-full rounded-full bg-primary" style={{ width: `${p.pct}%` }} /></div><span className="text-xs text-muted-foreground tabular-nums">{p.done}/{p.total} việc xong</span></div>

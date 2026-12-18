@@ -22,7 +22,7 @@ export function StickyScreen() {
         <span className="flex-1" />
         <Button onClick={() => void a.create({ content: "" })} disabled={notes.length >= MAX} data-testid="sticky-new"><Plus size={15} aria-hidden /> Note trống</Button>
       </div>
-      <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto">
+      <div className="scroll-room contain-scroll-y min-h-0 flex-1 overflow-y-auto">
         {q.isLoading ? <Skeleton className="h-40 w-full" />
           : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
           : notes.length === 0 ? <EmptyState title="Chưa có Sticky note" />

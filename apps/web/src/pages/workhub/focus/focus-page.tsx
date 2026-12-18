@@ -129,7 +129,7 @@ export function FocusScreen({ me }: { me: string }) {
   const todayRows = ended.filter((s) => vnDateOf(s.started_at) === today);
   const sum = (rows: FocusSession[]) => rows.reduce((n, r) => n + r.focus_sec, 0);
   return (
-    <div className="contain-scroll-y grid min-h-0 flex-1 content-start items-start gap-6 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_380px]" data-testid="screen-focus">
+    <div className="scroll-room contain-scroll-y grid min-h-0 flex-1 content-start items-start gap-6 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_380px]" data-testid="screen-focus">
       <section className="mx-auto w-full max-w-[340px] py-2">
         {session || brk ? (
           <div className="flex flex-col gap-3.5">

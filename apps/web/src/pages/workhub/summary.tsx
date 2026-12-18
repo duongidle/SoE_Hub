@@ -122,7 +122,7 @@ export function SummaryScreen() {
   const q = useQuery({ queryKey: [WS, "summary", params(ask)], placeholderData: (p) => p, queryFn: () => api<SummaryData>("GET", `/workspace/summary${qs(params(ask))}`) });
   const d = q.data;
   return (
-    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-testid="screen-summary">
+    <div className="scroll-room contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-testid="screen-summary">
       <Controls ask={ask} set={set} period={d?.period} trailing={d && <CopyButton text={d.text} />} />
       {q.isLoading ? <Skeleton className="h-32 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : d && (
         <>
@@ -151,7 +151,7 @@ export function StaffSummary() {
   const q = useQuery({ queryKey: [WS, "summary-staff", params(ask)], placeholderData: (p) => p, queryFn: () => api<StaffData>("GET", `/workspace/summary/staff${qs(params(ask))}`) });
   const d = q.data;
   return (
-    <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-testid="staff-summary">
+    <div className="scroll-room contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-testid="staff-summary">
       <Controls ask={ask} set={set} period={d?.period} trailing={d && <CopyButton text={d.text} />} />
       {q.isLoading ? <Skeleton className="h-32 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : d && (
         <>

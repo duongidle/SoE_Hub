@@ -91,7 +91,7 @@ function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }
         <Segmented tone="accent" label="Lọc việc" role="radio" value={kind} onChange={setKind} items={[{ value: "open", label: "Đang mở", tone: "info" }, { value: "late", label: "Quá hạn", tone: "bad" }, { value: "review", label: "Chờ duyệt", tone: "warn" }, { value: "closed", label: `Đóng ${staff.data?.days ?? 30} ngày`, tone: "ok" }]} />
         <FilterSearch value={text} onChange={setText} placeholder="Tìm nhân viên" label="Tìm nhân viên" testid="staff-search" />
       </div>
-      <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
+      <div className="scroll-room contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
       <div className="overflow-hidden rounded-card bg-card shadow-surface">
         {staff.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
           : staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />

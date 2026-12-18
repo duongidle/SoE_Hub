@@ -199,7 +199,7 @@ export function WorkloadScreen({ onOpen }: { onOpen: (id: string) => void }) {
   // Opening the Workload reads my own Google calendar again when the last read is old; the server signals the screen when something changed. Not asked again while the screen stays open.
   const { mutate } = useRequestCalendarSync();
   useEffect(() => { mutate(); }, [mutate]);
-  return <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto" data-testid="screen-workload"><WorkloadView onOpen={onOpen} /></div>;
+  return <div className="scroll-room contain-scroll-y min-h-0 flex-1 overflow-y-auto" data-testid="screen-workload"><WorkloadView onOpen={onOpen} /></div>;
 }
 
 /** The thin strip above "Việc của tôi": the same 14 days, click one to open the Workload. */

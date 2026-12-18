@@ -137,7 +137,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           ))}
         </div>
       )}
-      <div className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto" data-testid="task-scroll">
+      <div className="scroll-room contain-scroll-y flex min-h-0 flex-1 flex-col gap-2.5 overflow-y-auto" data-testid="task-scroll">
         {!ready ? (
           mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isLoading ? (
