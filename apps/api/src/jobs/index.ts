@@ -13,7 +13,7 @@ import { runWorkloadWarnings } from "../modules/workspace/workload-warn";
 import { syncAllCalendars } from "../modules/workspace/google/calendar";
 import { runCheckpointsPassed, runOnboardingDue, runWeekEnd } from "../modules/onboarding/reminders";
 import { runOnboardingMaterialize } from "../modules/onboarding/workhub";
-import { purgeRuns, runDateOffsetTick, runScheduleTick } from "../modules/automation";
+import { purgeRuns, runDateOffsetTick, runScheduleTick, runSheetTick } from "../modules/automation";
 import { sweepGameRooms } from "../modules/game";
 import { runResponseWatchFlush } from "../modules/form";
 import { notifyExpiringConnections, purgeNotifications, runDueReminders, scrubExpiredCodes } from "../modules/notification";
@@ -298,6 +298,16 @@ export const jobs: JobDef[] = [
     async run({ db, logger }) {
       const n = (await runScheduleTick(db)) + (await runDateOffsetTick(db));
       if (n > 0) logger.info({ job: "automation-schedule", queued: n }, "scheduled automation runs queued");
+    },
+  },
+  {
+    name: "automation-sheet-poll",
+    cron: "* * * * *",
+    description: "Mỗi phút hỏi Google Sheet cho các automation có trigger Có dòng mới trong Sheet tới lượt (5 phút một lần mỗi automation, gộp theo file và người chọn): dòng thêm ở cuối, chạy khi dòng không đổi sau một lần hỏi lại; lỗi file thì dừng trigger và báo một lần. Chưa cấu hình Google thì bỏ qua.",
+    async run({ db, config, logger }) {
+      if (!config.GOOGLE_CLIENT_ID || !config.GOOGLE_CLIENT_SECRET) return;
+      const n = await runSheetTick(db, config);
+      if (n > 0) logger.info({ job: "automation-sheet-poll", queued: n }, "sheet row automation runs queued");
     },
   },
   {

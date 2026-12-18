@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { processQueuedRuns, type RunnerDeps } from "../src/modules/automation";
 import { sourceToken } from "../src/modules/automation/sheet";
+import { runSheetTick, POLL_MS, RECHECK_MS } from "../src/modules/automation/sheet-trigger";
 import { allNodeDefs } from "../src/modules/automation/node-catalog";
 import { googleApi, setGoogleApi } from "../src/modules/workspace/google/client";
 import { saveLink, scopesFor } from "../src/modules/workspace/google/link";
@@ -363,5 +364,241 @@ describe("13K-S1 (c) steps", () => {
     // the person who picked the file was locked out: nothing runs with their Google any more
     await t.c.db.db.execute(sql`UPDATE users SET status = 'locked' WHERE /*scope:system*/ id = ${org.userB1.id}::uuid`);
     await expect(sourceToken(t.c.db.db, t.c.config, { pickedBy: org.userB1.id })).rejects.toMatchObject({ details: { reason: "sheet_owner_inactive" } });
+  });
+});
+
+// ---- (d) the trigger "Có dòng mới" -----------------------------------------------------------------------------------------------------------
+
+describe("13K-S1 (d) trigger: new rows", () => {
+  let deps: RunnerDeps;
+  const T0 = new Date("2026-12-18T10:00:00+07:00").getTime();
+  const MIN = 60_000;
+  const tick = (min: number) => runSheetTick(t.c.db.db, t.c.config, new Date(T0 + min * MIN));
+  const q = async (text: string) => (await t.c.db.db.execute(sql.raw(text))).rows as Record<string, unknown>[];
+  async function setup(rows: unknown[][], who = org.userA1, name = "Dòng mới") {
+    const file = fid();
+    fake.add(file, name, [{ sheetId: 2, title: "Khách", rows: [HEAD, ...rows] as never }], [rt(who.id)]);
+    const w = as(t, who.id);
+    const src = (await w("automation.sheet_source.create", { kind: "personal", file_id: file })).id;
+    const flow = { nodes: [node("t1", "trigger.sheet.row_added", { source_id: src, sheet_id: 2 })], edges: [] };
+    const a = await w("automation.automation.create", { kind: "personal", name: "Có dòng mới " + randomUUID().slice(0, 4), flow });
+    await w("automation.automation.publish", { id: a.id, etag: a.draft_etag });
+    return { file, src, id: a.id as string, who: w, tab: fake.tab(file, 2) };
+  }
+  const cursor = async (id: string) => (await q(`SELECT cursor, epoch, status, error_code, jsonb_array_length(pending) AS pending FROM automation_sheet_cursors /*scope:system*/ WHERE automation_id = '${id}'`))[0] as { cursor: number; epoch: string; status: string; error_code: string | null; pending: number } | undefined;
+  const runs = async (id: string) => (await q(`SELECT trigger_key, status, trigger FROM automation_runs /*scope:system*/ WHERE automation_id = '${id}' ORDER BY created_at, trigger_key`)) as { trigger_key: string; status: string; trigger: { data?: { row_number?: number; row?: Record<string, unknown> } } }[];
+  const process = async () => {
+    for (let i = 0; i < 6; i++) {
+      await drainOutbox(t);
+      if ((await processQueuedRuns(deps)) === 0) break;
+    }
+  };
+  beforeAll(() => {
+    deps = { db: t.c.db.db, executor: t.c.executor, registry: t.c.registry, logger: t.c.logger, retryBaseMs: 1 };
+  });
+
+  it("takes the mark at the end of the sheet on the first look: the rows there run nothing", async () => {
+    const s = await setup([["a@x.vn", "An", 100, "01/12/2026"], ["b@x.vn", "Bình", 200, "02/12/2026"]]);
+    expect(await tick(0)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 3, status: "ok" });
+    expect(await tick(6)).toBe(0);
+    expect(await runs(s.id)).toEqual([]);
+  });
+  it("a new row at the end runs after a second look a minute later, with its columns typed; a run is made once", async () => {
+    const s = await setup([["a@x.vn", "An", 100, "01/12/2026"]]);
+    await tick(0);
+    s.tab.rows.push(["c@x.vn", "Chi", 300, "03/12/2026"]);
+    expect(await tick(6)).toBe(0); // first look: seen, not run
+    expect(await cursor(s.id)).toMatchObject({ cursor: 2, pending: 1 });
+    expect(await tick(6 + RECHECK_MS / MIN - 0.5)).toBe(0); // not time yet (the leases of the mark are not due)
+    expect(await tick(7)).toBe(1);
+    expect(await tick(7)).toBe(0);
+    expect(await tick(13)).toBe(0);
+    const r = await runs(s.id);
+    expect(r).toHaveLength(1);
+    expect(r[0]!.trigger.data).toMatchObject({ row_number: 3, row: { Email: "c@x.vn", Tên: "Chi", "Số tiền": 300, Ngày: "03/12/2026" } });
+    expect(await cursor(s.id)).toMatchObject({ cursor: 3, pending: 0 });
+    await process();
+    const run = await s.who("automation.run.list", { automation_id: s.id, limit: 5 });
+    expect(run.items[0]).toMatchObject({ status: "succeeded", event_text: "Dòng 3 mới ở Google Sheet" });
+  });
+  it("two workers asking at the same moment make one run per row", async () => {
+    const s = await setup([["a@x.vn", "An", 1, "x"]]);
+    await tick(0);
+    s.tab.rows.push(["d@x.vn", "D", 4, "x"], ["e@x.vn", "E", 5, "x"]);
+    await tick(6);
+    const made = await Promise.all([tick(7), tick(7), tick(7)]);
+    expect(made.reduce((a, b) => a + b, 0)).toBe(2);
+    expect((await runs(s.id)).map((r) => r.trigger.data!.row_number)).toEqual([3, 4]);
+  });
+  it("a row still being typed waits: it runs when it is the same at two looks", async () => {
+    const s = await setup([["a@x.vn", "An", 1, "x"]]);
+    await tick(0);
+    s.tab.rows.push(["g@x.vn"]);
+    await tick(6);
+    s.tab.rows[2] = ["g@x.vn", "Giang"]; // the person typed on
+    expect(await tick(7)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 2, pending: 1 });
+    expect(await tick(8)).toBe(0); // the next look is the normal one, later
+    expect(await tick(12)).toBe(1);
+    expect((await runs(s.id))[0]!.trigger.data!.row).toMatchObject({ Email: "g@x.vn", Tên: "Giang" });
+  });
+  it("a blank row between rows is skipped, rows after it still run", async () => {
+    const s = await setup([["a@x.vn", "An", 1, "x"]]);
+    await tick(0);
+    s.tab.rows.push([], ["h@x.vn", "H", 8, "x"]);
+    await tick(6);
+    expect(await tick(7)).toBe(1);
+    expect((await runs(s.id)).map((r) => r.trigger.data!.row_number)).toEqual([4]);
+  });
+  it("rows removed above the mark lower it; nothing old runs again; a new row after that does run", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"], ["b@x.vn", "B", 2, "x"], ["c@x.vn", "C", 3, "x"]]);
+    await tick(0);
+    const epoch = (await cursor(s.id))!.epoch;
+    s.tab.rows.splice(1, 2); // two rows deleted above the last one
+    expect(await tick(6)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 2 });
+    expect((await cursor(s.id))!.epoch).not.toBe(epoch);
+    s.tab.rows.push(["n@x.vn", "N", 9, "x"]);
+    await tick(7);
+    expect(await tick(8)).toBe(1);
+    expect((await runs(s.id)).map((r) => r.trigger.data!.row_number)).toEqual([3]);
+    // the whole data deleted: the mark goes back to row 1
+    s.tab.rows.splice(1);
+    expect(await tick(20)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 1 });
+    s.tab.rows.push(["z@x.vn", "Z", 1, "x"]);
+    await tick(26);
+    expect(await tick(27)).toBe(1);
+    expect((await runs(s.id)).map((r) => r.trigger.data!.row_number)).toEqual([3, 2]);
+  });
+  it("editing the last row that was handled does not run anything again", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"], ["b@x.vn", "B", 2, "x"]]);
+    await tick(0);
+    s.tab.rows[2] = ["b@x.vn", "B sửa", 2, "x"];
+    expect(await tick(6)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 3 });
+    expect(await runs(s.id)).toEqual([]);
+  });
+  it("row 1 changed (a column added): the mark is taken again, the rows there run nothing", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"]]);
+    await tick(0);
+    s.tab.rows[0] = [...HEAD, "Ghi chú"];
+    s.tab.rows.push(["m@x.vn", "M", 2, "x", "mới"]);
+    expect(await tick(6)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 3, pending: 0 });
+    expect(await runs(s.id)).toEqual([]);
+    s.tab.rows.push(["p@x.vn", "P", 3, "x", "ghi chú"]);
+    await tick(12);
+    expect(await tick(13)).toBe(1);
+    expect((await runs(s.id))[0]!.trigger.data!.row).toMatchObject({ "Ghi chú": "ghi chú" });
+  });
+  it("an empty sheet waits for a header; at most 100 rows a poll, the rest on the next look", async () => {
+    const empty = fid();
+    fake.add(empty, "Trống", [{ sheetId: 2, title: "Khách", rows: [] }], [rt(org.userA1.id)]);
+    const src = (await userA1("automation.sheet_source.create", { kind: "personal", file_id: empty })).id;
+    const a = await userA1("automation.automation.create", { kind: "personal", name: "Trống", flow: { nodes: [node("t1", "trigger.sheet.row_added", { source_id: src, sheet_id: 2 })], edges: [] } });
+    await userA1("automation.automation.publish", { id: a.id, etag: a.draft_etag });
+    expect(await tick(0)).toBe(0);
+    expect(await cursor(a.id)).toMatchObject({ cursor: 0, status: "ok" });
+    const tb = fake.tab(empty, 2);
+    tb.rows.push(HEAD);
+    await tick(6);
+    expect(await cursor(a.id)).toMatchObject({ cursor: 1 });
+    for (let i = 0; i < 150; i++) tb.rows.push([`r${i}@x.vn`, "N", i, "x"]);
+    await tick(12);
+    expect(await tick(13)).toBe(100);
+    expect(await tick(14)).toBe(0); // the last 50: first look
+    expect(await cursor(a.id)).toMatchObject({ cursor: 101, pending: 50 });
+    expect(await tick(15)).toBe(50);
+    expect(await cursor(a.id)).toMatchObject({ cursor: 151 });
+  });
+  it("switching off and on, or publishing again, takes the mark again: rows added meanwhile do not run", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"]]);
+    await tick(0);
+    await s.who("automation.automation.set_status", { id: s.id, status: "paused" });
+    expect(await cursor(s.id)).toBeUndefined();
+    s.tab.rows.push(["p@x.vn", "P", 1, "x"]);
+    await s.who("automation.automation.set_status", { id: s.id, status: "active" });
+    await tick(6);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 3 });
+    s.tab.rows.push(["q@x.vn", "Q", 1, "x"]);
+    const a = await s.who("automation.automation.get", { id: s.id });
+    await s.who("automation.automation.publish", { id: s.id, etag: a.draft_etag });
+    expect(await cursor(s.id)).toBeUndefined();
+    await tick(12);
+    expect(await cursor(s.id)).toMatchObject({ cursor: 4 });
+    expect(await runs(s.id)).toEqual([]);
+  });
+  it("a deleted tab stops the trigger and says so once; when the tab is back it goes on by itself", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"]]);
+    await tick(0);
+    const saved = [...s.tab.rows];
+    fake.files.get(s.file)!.tabs.length = 0;
+    await tick(6);
+    expect(await cursor(s.id)).toMatchObject({ status: "error", error_code: "sheet_range" });
+    const failed = (await runs(s.id)).filter((r) => r.status === "failed");
+    expect(failed).toHaveLength(1);
+    await tick(20); // not asked again before half an hour
+    await tick(40);
+    expect((await runs(s.id)).filter((r) => r.status === "failed")).toHaveLength(1);
+    const attention = await s.who("automation.attention.list", {});
+    expect(JSON.stringify(attention)).toContain("sheet_range");
+    fake.files.get(s.file)!.tabs.push({ sheetId: 2, title: "Khách", rows: [...saved, ["new@x.vn", "N", 1, "x"]] as never });
+    await tick(80);
+    expect(await cursor(s.id)).toMatchObject({ status: "ok", error_code: null });
+    expect(await tick(81)).toBe(1);
+  });
+  it("the person who picked the file lost Google: the trigger stops with that reason", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"]], org.mgrB, "Của B");
+    await tick(0);
+    await t.c.db.db.execute(sql`UPDATE ws_google_links SET status = 'revoked' /*scope:system*/ WHERE user_id = ${org.mgrB.id}::uuid`);
+    await tick(6);
+    expect(await cursor(s.id)).toMatchObject({ status: "error", error_code: "google_revoked" });
+    await t.c.db.db.execute(sql`UPDATE ws_google_links SET status = 'ok' /*scope:system*/ WHERE user_id = ${org.mgrB.id}::uuid`);
+  });
+  it("a passing Google error (too fast, no network) is asked again at the next poll, no stop, no notice", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"]]);
+    await tick(0);
+    fake.hooks.failNext.push({ method: "sheetRead", error: new (await import("@soe/shared")).AppError("internal_error", "quá nhịp", { reason: "sheet_busy", status: 429 }) });
+    expect(await tick(6)).toBe(0);
+    expect(await cursor(s.id)).toMatchObject({ status: "ok" });
+    expect((await runs(s.id)).filter((r) => r.status === "failed")).toHaveLength(0);
+  });
+  it("reads the tail only, and automations on the same file and mark share one read", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"], ["b@x.vn", "B", 2, "x"], ["c@x.vn", "C", 3, "x"]]);
+    // a second automation on the same file and tab, same person
+    const flow2 = { nodes: [node("t1", "trigger.sheet.row_added", { source_id: s.src, sheet_id: 2 })], edges: [] };
+    const b = await s.who("automation.automation.create", { kind: "personal", name: "Hai", flow: flow2 });
+    await s.who("automation.automation.publish", { id: b.id, etag: b.draft_etag });
+    await tick(0);
+    await tick(6);
+    fake.calls.length = 0;
+    await tick(12);
+    const reads = fake.calls.filter((c) => c.startsWith("read ") && c.includes("Khách"));
+    expect(reads.some((c) => /!A1:.*20002/.test(c))).toBe(false);
+    // the header of this tab is read once for the two automations (other tests' automations may be asked in the same tick: a different mark, a different range)
+    expect(reads.filter((c) => c.includes("!A4:D145"))).toHaveLength(1);
+    expect(fake.calls.filter((c) => c === `meta ${s.file}`)).toHaveLength(1);
+  });
+  it("a trial run takes the last row of the sheet as the sample; an empty sheet has nothing to try with", async () => {
+    const s = await setup([["a@x.vn", "A", 1, "x"], ["z@x.vn", "Z", 26, "y"]]);
+    const flow = (await s.who("automation.automation.get", { id: s.id })).draft;
+    const a = await s.who("automation.automation.create", { kind: "personal", name: "Thử", flow });
+    const r = await s.who("automation.draft.test", { id: a.id });
+    expect(r.steps[0].output).toMatchObject({ row_number: 3, row: { Email: "z@x.vn", "Số tiền": 26 } });
+    s.tab.rows.splice(1);
+    const r2 = await s.who("automation.draft.test", { id: a.id });
+    expect(r2.status).toBe("skipped");
+  });
+  it("a source taken away from the automation stops the trigger; a made-up value of POLL_MS is the five minutes of the design", async () => {
+    expect(POLL_MS).toBe(5 * MIN);
+    const s = await setup([["a@x.vn", "A", 1, "x"]]);
+    await tick(0);
+    const src = await s.who("automation.sheet_source.list", {});
+    const mine = src.items.find((x: { id: string }) => x.id === s.src);
+    await s.who("automation.sheet_source.delete", { id: s.src, version: mine.version });
+    await tick(6);
+    expect(await cursor(s.id)).toMatchObject({ status: "error", error_code: "sheet_source_gone" });
   });
 });

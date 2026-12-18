@@ -38,6 +38,7 @@ export { purgeRuns, runScheduleTick, runDateOffsetTick } from "./maintenance";
 export { automationConnectionOperations } from "./connections";
 export { automationSheetOperations } from "./sheet-ops";
 export { bindSheetConfig } from "./sheet";
+export { runSheetTick } from "./sheet-trigger";
 export { automationWebhookOperations, registerHookRoutes } from "./webhooks";
 export { closeJsPool, setJsPoolSize } from "./js-pool";
 
