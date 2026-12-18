@@ -361,13 +361,13 @@ test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp 
   await userS.shot("h-workload-ngay-1440");
   // the real dark mode, chosen the way a user does (applyTheme sets every variable, not only data-theme)
   await page.goto("/tai-khoan/giao-dien");
-  await page.getByTestId("mode-dark").click();
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/me/prefs/theme")), page.getByTestId("mode-dark").click()]);
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.goto("/workhub?v=workload");
   await expect(page.getByTestId("workload-chart")).toBeVisible();
   await page.getByTestId("workload-day-" + vnDay(0)).click();
   await userS.shot("h-workload-toi");
   await page.goto("/tai-khoan/giao-dien");
-  await page.getByTestId("mode-light").click();
+  await Promise.all([page.waitForResponse((r) => r.url().includes("/me/prefs/theme")), page.getByTestId("mode-light").click()]);
   await expect(page.locator("html")).not.toHaveAttribute("data-theme", "dark");
 });
