@@ -564,13 +564,14 @@ test("xếp chồng như Google, chữ canh từ trên xuống, hai khối trên
   expect(b.x - col.x).toBeGreaterThan(col.width * 0.4);
   expect(a.width).toBeGreaterThan(col.width * 0.5);
   expect(a.x + a.width).toBeGreaterThan(b.x + 10);
-  expect(Math.abs(b.x + b.width - (col.x + col.width))).toBeLessThanOrEqual(3);
+  expect(Math.abs(b.x + b.width - (col.x + col.width - 10))).toBeLessThanOrEqual(3); // the 10px margin at the right of the day
   // late over a long block: steps in a little and takes almost all the width
   expect(c.x - a.x).toBeGreaterThan(8);
   expect(c.x - a.x).toBeLessThan(col.width * 0.25);
-  expect(Math.abs(c.x + c.width - (col.x + col.width))).toBeLessThanOrEqual(3);
+  expect(Math.abs(c.x + c.width - (col.x + col.width - 10))).toBeLessThanOrEqual(3); // the 10px margin at the right of the day
   // a block that follows the long one (13:00 after 13:00) is not overlapping: the whole width
-  expect(d.width).toBeGreaterThan(col.width - 6);
+  expect(d.width).toBeGreaterThan(col.width - 16);
+  expect(d.x + d.width).toBeLessThanOrEqual(col.x + col.width - 9); // no block goes into the margin
   // hover lifts a block over the ones around it
   await one("Khối dài đầu ngày").hover({ position: { x: 6, y: 100 } });
   expect(await one("Khối dài đầu ngày").evaluate((el) => getComputedStyle(el).zIndex)).toBe("4");

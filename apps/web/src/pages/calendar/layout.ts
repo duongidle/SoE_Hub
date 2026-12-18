@@ -85,5 +85,5 @@ function stack<T>(cluster: Placed<T>[], step: number): void {
   }
 }
 
-/** CSS position of a stacked block inside its day: a hair of room at the sides. */
-export const spotOf = (p: { left: number; width: number }): { left: string; width: string } => ({ left: `calc(${p.left * 100}% + 1px)`, width: `calc(${p.width * 100}% - 2px)` });
+/** CSS position of a stacked block inside the lane of its day (the lane already leaves the right margin, see `TimeColumn`): 2px of room at the left, none at the right. */
+export const spotOf = (p: { left: number; width: number }): { left: string; width: string } => ({ left: `calc(${p.left * 100}% + 2px)`, width: `calc(${p.width * 100}% - 2px)` });

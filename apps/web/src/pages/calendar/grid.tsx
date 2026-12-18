@@ -78,7 +78,7 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
   const [drag, setDrag] = useState<{ from: number; to: number; y0: number; moved: boolean } | null>(null);
   const minuteAt = (clientY: number): number => Math.min(1440, Math.max(0, ((clientY - box.current!.getBoundingClientRect().top) / HOUR_PX) * 60));
   return (
-    <div ref={box} className="relative min-w-0 flex-1 border-l border-border" data-testid={`cal-day-${day}`}
+    <div ref={box} className="@container relative min-w-0 flex-1 border-l border-border" data-testid={`cal-day-${day}`}
       onPointerDown={onCreate ? (e) => {
         if (e.button !== 0 || e.pointerType !== "mouse" || !(e.target as HTMLElement).closest("[data-slot]")) return;
         const m = minuteAt(e.clientY);
@@ -99,8 +99,11 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
       onPointerCancel={() => setDrag(null)}>
       {Array.from({ length: SLOTS }, (_, i) => <Slot key={i} day={day} minute={i * SLOT} />)}
       {lunchMin && <div aria-label={`Nghỉ trưa ${lunch!.start} - ${lunch!.end}`} data-testid="cal-lunch" className="pointer-events-none absolute inset-x-0 z-[1] overflow-hidden [background-image:repeating-linear-gradient(135deg,color-mix(in_srgb,var(--border)_75%,var(--card))_0_5px,var(--lane)_5px_10px)]" style={{ top: (lunchMin.start / 60) * HOUR_PX, height: ((lunchMin.end - lunchMin.start) / 60) * HOUR_PX }} />}
-      {children}
-      {drag?.moved && <div aria-hidden data-testid="cal-ghost" className="pointer-events-none absolute inset-x-1 z-[3] rounded-md bg-primary/25 ring-1 ring-primary" style={{ top: (Math.min(drag.from, drag.to) / 60) * HOUR_PX, height: Math.max(8, (Math.abs(drag.to - drag.from) / 60) * HOUR_PX) }} />}
+      {/* The lane: the width the blocks are laid out in. It stops `LANE_GAP` short of the right line of the day (about 10px; 4px in a narrow column), so the blocks of two days next to each other never touch; the empty strip stays part of the day (drag or click there still creates). */}
+      <div data-testid="cal-lane" className="pointer-events-none absolute inset-y-0 left-0 right-1 @min-[8rem]:right-2.5 [&>*:not(.pointer-events-none)]:pointer-events-auto">
+        {children}
+        {drag?.moved && <div aria-hidden data-testid="cal-ghost" className="pointer-events-none absolute inset-x-0.5 z-[3] rounded-md bg-primary/25 ring-1 ring-primary" style={{ top: (Math.min(drag.from, drag.to) / 60) * HOUR_PX, height: Math.max(8, (Math.abs(drag.to - drag.from) / 60) * HOUR_PX) }} />}
+      </div>
       {day === today && <div aria-hidden className="pointer-events-none absolute -left-1 right-0 z-10 h-0.5 bg-bad-dot" style={{ top: (nowMin / 60) * HOUR_PX }}><span className="absolute left-0 -top-[3px] size-2 rounded-full bg-bad-dot" /></div>}
     </div>
   );
@@ -109,7 +112,7 @@ export function TimeColumn({ day, today, nowMin, lunch, onCreate, children }: { 
 /** The strip of whole-day items of a day (a drop target for "set the day"). */
 export function DayStripBox({ day, children }: { day: string; children?: React.ReactNode }) {
   const { setNodeRef, isOver } = useDroppable({ id: dayId(day) });
-  return <div ref={setNodeRef} data-testid={`cal-strip-${day}`} className={cn("flex min-h-[34px] min-w-0 flex-1 flex-col gap-[3px] border-l border-border p-1", isOver && "bg-primary-soft")}>{children}</div>;
+  return <div ref={setNodeRef} data-testid={`cal-strip-${day}`} className={cn("@container min-w-0 flex-1 border-l border-border", isOver && "bg-primary-soft")}><div className="flex min-h-[34px] flex-col gap-[3px] py-1 pl-0.5 pr-1 @min-[8rem]:pr-2.5">{children}</div></div>;
 }
 
 /** Ngày, N ngày, Tuần: the heads of the days, the strip of whole-day items and the hours. `column(day)` and `strip(day)` are the host's items. */

@@ -126,7 +126,7 @@ export function CalendarPage() {
     const s = toMinutes(temp.startTime);
     const e = temp.endDate > temp.startDate ? 1440 : Math.max(s + 15, toMinutes(temp.endTime));
     return (
-      <div key="temp" {...{ [ANCHOR_ATTR]: "" }} data-testid="cal-temp" className="pointer-events-none absolute inset-x-0.5 z-[5] overflow-hidden rounded-md px-1.5 py-0.5 text-[11px] leading-[1.35] shadow-md" style={{ ...solid(mine), top: (s / 60) * HOUR_PX, height: Math.max(20, ((e - s) / 60) * HOUR_PX - 2) }}>
+      <div key="temp" {...{ [ANCHOR_ATTR]: "" }} data-testid="cal-temp" className="pointer-events-none absolute left-0.5 right-0 z-[5] overflow-hidden rounded-md px-1.5 py-0.5 text-[11px] leading-[1.35] shadow-md" style={{ ...solid(mine), top: (s / 60) * HOUR_PX, height: Math.max(20, ((e - s) / 60) * HOUR_PX - 2) }}>
         <span className="block truncate font-medium">{tempText}</span>
         <span className="block truncate opacity-90">{temp.startTime} - {temp.endDate > temp.startDate ? hhmm(0) : temp.endTime}</span>
       </div>
