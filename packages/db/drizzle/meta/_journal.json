@@ -568,6 +568,13 @@
       "when": 1798928400000,
       "tag": "0080_workhub_calendar_view_to_gantt",
       "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1799014800000,
+      "tag": "0081_gcal_auto_sync",
+      "breakpoints": true
     }
   ]
 }

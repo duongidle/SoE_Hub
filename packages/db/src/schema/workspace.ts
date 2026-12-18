@@ -839,6 +839,12 @@ export const wsGoogleLinks = pgTable("ws_google_links", {
   scopes: text("scopes").array().notNull().default(sql`'{}'::text[]`),
   calendarOn: boolean("calendar_on").notNull().default(false),
   driveOn: boolean("drive_on").notNull().default(false),
+  /** "Đồng bộ Workhub vào Google Calendar" (10V): the open tasks I am assigned with a Lịch làm are written to my calendar by themselves. Off by default. */
+  tasksAuto: boolean("tasks_auto").notNull().default(false),
+  /** The calendar the automatic events go to; null = the primary calendar. */
+  tasksAutoCalendar: text("tasks_auto_calendar"),
+  /** `private` | `default`: how the automatic events show to others. */
+  tasksAutoVisibility: text("tasks_auto_visibility").notNull().default("private"),
   refreshTokenEnc: text("refresh_token_enc").notNull(),
   calendarIds: text("calendar_ids").array().notNull().default(sql`'{}'::text[]`),
   /** `ok` | `revoked` (Google refused the token: connect again). */
@@ -893,10 +899,23 @@ export const wsTaskGcal = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }).notNull(),
     lastSyncAt: timestamp("last_sync_at", { withTimezone: true, mode: "date" }),
     lastError: text("last_error"),
+    /** True: written by the automatic sync (10V), not by a click on "Ghi vào Google Calendar". Only these are removed by "Gỡ các việc đã tự ghi". */
+    auto: boolean("auto").notNull().default(false),
     createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("ws_task_gcal_task_user_uq").on(t.taskId, t.userId), uniqueIndex("ws_task_gcal_event_uq").on(t.userId, t.calendarId, t.eventId)],
+);
+
+/** A task the person took off their Google Calendar by hand, or whose event they deleted in Google: the automatic sync (10V) never writes it again. A manual "Ghi vào Google Calendar" removes the mark. */
+export const wsTaskGcalSkip = pgTable(
+  "ws_task_gcal_skip",
+  {
+    taskId: uuid("task_id").notNull().references(() => wsTasks.id),
+    userId: uuid("user_id").notNull().references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.taskId, t.userId] })],
 );
 
 /** A form response that made a task (design 5.3): idempotent per response. `kind` = `task` or `overflow` (counted in the "N phiếu mới" task). */
