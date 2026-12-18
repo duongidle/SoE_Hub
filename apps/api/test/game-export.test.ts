@@ -195,7 +195,7 @@ describe("co-organisers", () => {
     // runs rooms (trial and real)
     const trial = await coorg("game.room.open", { form_id: formId, trial: true });
     await host("game.room.join", { pin: trial.state.pin, nickname: "Chủ chơi thử" });
-    expect((await fails(p1("game.room.join", { pin: trial.state.pin, nickname: "Lạ" }))).code).toBe("not_found");
+    expect((await p1("game.room.join", { pin: trial.state.pin, nickname: "Lạ" })).nickname).toBe("Lạ");
     const real = await coorg("game.room.open", { form_id: formId });
     // the owner, not playing, runs the room of the co-organiser, and the other way round
     const st = await host("game.room.state", { room_id: real.state.room_id });

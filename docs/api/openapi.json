@@ -27871,7 +27871,7 @@
     "/api/v1/game/rooms": {
       "post": {
         "operationId": "game.room.open",
-        "summary": "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, chỉ chủ game vào được và phòng bị xoá khi kết thúc.",
+        "summary": "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, ai có PIN (trừ Guest) cũng vào được như phòng thật; không vào lịch sử, không ghi Datahub, bị xoá sau khi kết thúc.",
         "tags": [
           "game"
         ],

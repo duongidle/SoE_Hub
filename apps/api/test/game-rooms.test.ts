@@ -5,6 +5,7 @@ import { as, fails } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
 import { FormConfigSchema, checkGame } from "../src/modules/form/config";
+import { sweepGameRooms } from "../src/modules/game/maintenance";
 
 let t: TestApp;
 let org: Org;
@@ -330,15 +331,30 @@ describe("room: the flow", () => {
 });
 
 describe("trial room", () => {
-  it("only the host gets in; the room is deleted when it ends", async () => {
-    const r = await openRoom({ trial: true });
-    expect((await fails(p1("game.room.join", { pin: r.pin, nickname: "A" }))).code).toBe("not_found");
+  it("anybody with the PIN gets in (not a guest) and plays it through; the room goes after the grace time, not at once", async () => {
+    const r = await openRoom({ trial: true, blocks: [q("x", "single_select", { options: opts(3), answer: "o1", points_mode: 1000 })] });
+    expect((await fails(guest("game.room.join", { pin: r.pin, nickname: "Khách" }))).code).toBe("forbidden");
+    expect((await fails(p1("game.room.join", { pin: "000000", nickname: "A" }))).code).toBe("not_found");
+    expect((await p1("game.room.join", { pin: r.pin, nickname: "A" })).nickname).toBe("A");
     expect((await host("game.room.join", { pin: r.pin, nickname: "Thử" })).nickname).toBe("Thử");
-    expect(((await host("game.room.state", { room_id: r.id })).state as { trial: boolean }).trial).toBe(true);
-    const e = await host("game.room.end", { room_id: r.id, seq: r.seq });
+    expect(((await p1("game.room.state", { room_id: r.id })).state as { trial: boolean }).trial).toBe(true);
+    const st = await host("game.room.start", { room_id: r.id, seq: r.seq });
+    await shift(r.id, { open: -100, deadline: 9900 });
+    await p1("game.answer.submit", { room_id: r.id, question_index: 0, answer: "o1" });
+    await shift(r.id, { open: -20000, deadline: -1000 });
+    const rev = await host("game.room.reveal", { room_id: r.id, seq: st.state.seq });
+    const lb = await host("game.room.next", { room_id: r.id, seq: rev.state.seq });
+    const e = await host("game.room.next", { room_id: r.id, seq: lb.state.seq });
     expect(e.state.status).toBe("ended");
+    // The player still reads the last screen and the own result.
+    expect((await p1("game.room.state", { room_id: r.id })).state.status).toBe("ended");
+    expect((await p1("game.player.me", { room_id: r.id })).seq).toBeGreaterThanOrEqual(e.state.seq);
+    expect((await fails(p2("game.room.join", { pin: r.pin, nickname: "Muộn" }))).code).toBe("not_found");
+    expect((await host("game.room.history", { form_id: r.formId })).items.some((x: { room_id: string }) => x.room_id === r.id)).toBe(false);
+    // The sweep deletes it once the grace time is over.
+    await run(sql`/*scope:system*/ UPDATE game_rooms SET ended_at = now() - interval '11 minutes' WHERE id = ${r.id}::uuid`);
+    await sweepGameRooms(t.c.db.db);
     expect(await room(r.id)).toBeUndefined();
-    expect((await fails(host("game.room.state", { room_id: r.id }))).code).toBe("not_found");
   });
   it("the list gives the last room opened (a trial does not count) and the cover picture", async () => {
     const r = await openRoom({ trial: true });

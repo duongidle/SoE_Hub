@@ -265,23 +265,43 @@ test("(c) câu 3 gõ đáp án: người không trả lời bị hết giờ, c�
   expect(mine).toMatchObject({ score: total, rank: 1 });
 });
 
-test("(d) chơi thử: người ngoài nhập PIN bị chặn, chủ vào chơi được", async () => {
-  const t = await host.call<{ state: { room_id: string; pin: string } }>("POST", "/game/rooms", { form_id: S.gameId, trial: true });
-  await sOut.page.goto(`/play?pin=${t.state.pin}`);
-  await sOut.page.getByTestId("play-nickname").fill("Khách");
-  await sOut.page.getByTestId("play-join").click();
-  await expect(sOut.page.getByTestId("play-error")).toHaveText("Không có phòng với mã PIN này.");
-  await sCo.page.goto(`/play?pin=${t.state.pin}`);
-  await sCo.page.getByTestId("play-nickname").fill("Thử");
-  await sCo.page.getByTestId("play-join").click();
-  await expect(sCo.page.getByTestId("play-error")).toHaveText("Không có phòng với mã PIN này.");
-  const hp = await sHost.context.newPage();
-  await hp.goto(`/play?pin=${t.state.pin}`);
-  await hp.getByTestId("play-nickname").fill("Chủ thử");
-  await hp.getByTestId("play-join").click();
-  await expect(hp.getByTestId("play-lobby")).toBeVisible();
-  await hp.close();
-  await host.call("POST", `/game/rooms/${t.state.room_id}/end`, { seq: (await host.call<{ state: { seq: number } }>("GET", `/game/rooms/${t.state.room_id}/state`)).state.seq, cancel: true });
+test("(d) chơi thử: chủ bấm Chơi thử, người khác nhập PIN vào chơi tới hạng cuối; Guest không vào, PIN sai báo không có phòng", async () => {
+  const h = sHost.page;
+  await h.goto("/gamification");
+  await h.getByTestId("game-row").filter({ hasText: S.name! }).getByTestId("game-trial").click();
+  await expect(h.getByTestId("host-trial").first()).toBeVisible();
+  const pin = ((await h.getByTestId("host-pin").textContent()) ?? "").replace(/\D/g, "");
+  expect(pin).toMatch(/^\d{6}$/);
+  await s4.page.goto("/play?pin=000000");
+  await s4.page.getByTestId("play-nickname").fill("Thử 4");
+  await s4.page.getByTestId("play-join").click();
+  await expect(s4.page.getByTestId("play-error")).toHaveText("Không có phòng với mã PIN này.");
+  await s4.page.goto(`/play?pin=${pin}`);
+  await s4.page.getByTestId("play-nickname").fill("Thử 4");
+  await s4.page.getByTestId("play-join").click();
+  await expect(s4.page.getByTestId("play-lobby")).toBeVisible();
+  await h.getByTestId("host-start").click();
+  await expect(s4.page.getByTestId("play-tiles")).toBeVisible({ timeout: 20_000 });
+  await tile(s4, "Đáp án 2").click();
+  await expect(s4.page.getByTestId("play-result")).toHaveAttribute("data-kind", "right", { timeout: 15_000 });
+  const skip = async () => {
+    await h.getByTestId("host-skip").click();
+    if (await h.getByTestId("host-confirm-yes").isVisible().catch(() => false)) await h.getByTestId("host-confirm-yes").click();
+    await expect(h.getByTestId("host-board")).toBeVisible();
+  };
+  await h.getByTestId("host-next").click();
+  await expect(h.getByTestId("host-board")).toBeVisible();
+  await h.getByTestId("host-next").click();
+  await expect(h.getByTestId("host-skip")).toBeVisible();
+  await skip();
+  await h.getByTestId("host-next").click();
+  await expect(h.getByTestId("host-skip")).toBeVisible();
+  await skip();
+  await h.getByTestId("host-next").click();
+  await expect(h.getByTestId("host-podium")).toBeVisible();
+  // Phòng chơi thử xoá sau vài phút: người chơi vẫn thấy màn hạng cuối, không rơi vào "Phòng không còn".
+  await expect(s4.page.getByTestId("play-final-rank")).toHaveText("1", { timeout: 15_000 });
+  await expect(s4.page.getByTestId("play-gone")).toHaveCount(0);
 });
 
 test("(e) trình soạn: thời gian và mức điểm là hai ô số trên một hàng, gõ số tự do hoặc chọn nhanh", async () => {

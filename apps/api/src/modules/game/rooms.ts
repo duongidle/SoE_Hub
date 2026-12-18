@@ -83,14 +83,13 @@ export async function revealRoom(ctx: Pick<Ctx, "db">, room: RoomRow): Promise<R
 }
 
 /**
- * The room is over: a trial room is deleted at once (design module14 8a), any other stays for the history. Returns the state the host last saw.
+ * The room is over: a trial room stays only a few minutes, so the players still read the last screen and their own result, then the sweep deletes it (design module14 8a); any other stays for the history. Returns the state the host last saw.
  * The business event "phòng kết thúc" goes through the outbox (design module14 11), for a room that ended (not a cancelled or a trial one).
  */
 async function finish(ctx: Ctx, room: RoomRow, status: "ended" | "cancelled"): Promise<{ state: PublicState; host: HostExtras }> {
   const next = await move(ctx, room, { status, ended_at: new Date() });
   const view = await hostView(ctx, next);
-  if (room.trial) await ctx.db.execute(sql`/*scope:system*/ DELETE FROM game_rooms WHERE id = ${room.id}::uuid`);
-  else if (status === "ended") await ctx.emit("game.room.ended", { aggregateType: "game_room", aggregateId: room.id, payload: { room_id: room.id, form_id: room.formId, host_id: room.hostId, players: view.state.player_count, questions: room.questions.length } });
+  if (!room.trial && status === "ended") await ctx.emit("game.room.ended", { aggregateType: "game_room", aggregateId: room.id, payload: { room_id: room.id, form_id: room.formId, host_id: room.hostId, players: view.state.player_count, questions: room.questions.length } });
   return view;
 }
 
@@ -184,7 +183,7 @@ export const roomOperations = [
 
   defineCommand({
     name: "game.room.open",
-    summary: "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, chỉ chủ game vào được và phòng bị xoá khi kết thúc.",
+    summary: "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, ai có PIN (trừ Guest) cũng vào được như phòng thật; không vào lịch sử, không ghi Datahub, bị xoá sau khi kết thúc.",
     ...HOST,
     input: z.object({ form_id: Id, trial: z.boolean().optional() }),
     output: StateOut,
@@ -221,8 +220,8 @@ export const roomOperations = [
     http: { method: "POST", path: "/game/rooms/join" },
     handler: async (ctx, i) => {
       const room = await loadRoom(ctx.db, sql`pin = ${i.pin} AND status NOT IN ('ended', 'cancelled')`);
-      // A trial room answers "not found" to everybody but its host: nobody learns it exists.
-      if (!room || (room.trial && room.hostId !== ctx.actor.userId && !(await canEditForm(ctx.db, room.formId, ctx.actor.userId)))) throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
+      // A trial room is joined like a real one (design module14 8a, Dương 18/12).
+      if (!room) throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
       if (room.hostId === ctx.actor.userId && !room.trial) throw new AppError("conflict", "Bạn đang dẫn phòng này, không vào chơi được.", { reason: "is_host" });
       const me = (await ctx.db.execute(sql`/*scope:system*/ SELECT nickname, kicked FROM game_players WHERE room_id = ${room.id}::uuid AND user_id = ${ctx.actor.userId}::uuid`)).rows[0] as { nickname: string; kicked: boolean } | undefined;
       if (me?.kicked) throw new AppError("forbidden", "Bạn đã được mời ra khỏi phòng này.", { reason: "kicked" });
