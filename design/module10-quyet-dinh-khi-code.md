@@ -787,3 +787,13 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 - **Lưới:** cuộn mở lưới lùi 12px để nhãn giờ đầu không bị cắt dưới dải "Cả ngày".
 - **Không làm:** nút Tạo kiểu menu trên thanh trên (đã chuyển sang cột trái; trên điện thoại là nút + nhỏ); chú thích/hint mới (Dương không muốn).
 - **Test:** `apps/api/test/calendar-events.test.ts` (`calendar.event.to_task`, `task_id`), `calendar-read.test.ts` (pref `calendar.quick`); e2e `calendar.spec.ts` thêm "kéo 9:00-10:00, tab Việc, Setup, Enter" (kèm nhớ tab, sheet 375px) và "Tạo việc từ thẻ sự kiện"; `workhub-google.spec.ts` thay "Gắn vào deal" bằng "Tạo việc".
+
+## 10U-F
+
+- **Màu đặc (Dương 18/12, ảnh thật: lịch màu #9fe1e7 ra khối "mờ căm"):** `color-model.ts` ánh xạ `colorId` 1-11 và màu lịch của Google vào mười màu đậm (Tomato, Flamingo, Tangerine, Banana, Sage, Basil, Peacock, Blueberry, Lavender, Grape). Màu lạ: gần nhất theo sắc độ, xám hoặc trắng hoặc không đọc được thì Blueberry; Lavender chỉ khi Google gọi đúng nó (quá nhạt để đoán). Graphite (id 8) thành Blueberry.
+- **Chữ:** trắng; Chuối chữ tối (#1F1F1F, tương phản ≥ 4.5). Trắng trên Sage, Quýt, Hồng, Peacock chỉ đạt khoảng 2.6-3.6 (dưới 4.5): giữ như Google, ngưỡng của test là 2.5.
+- **Trạng thái:** đã qua không mờ; chưa trả lời = nền đặc + sọc chéo mảnh (`darker()`); từ chối = gạch ngang chữ. Việc Workhub, "Hạn:", kéo thả: `bg-primary` chữ trắng. Lịch người khác: màu đặc theo người (`PEOPLE_COLORS` cùng bảng), "Bận" cũng đặc.
+- **Nhãn giờ đầu:** `pt-3` thật trong vùng cuộn thay cho lùi 12px.
+- **Hộp nhanh tab Sự kiện:** ô chọn lịch bỏ (mặc định lịch chính; chọn lịch ở "Thêm tuỳ chọn"); thay bằng `GuestField` ("Thêm khách") và nút "Thêm Google Meet". Có khách thì Lưu hỏi "Gửi email mời cho khách?" (`WriteDialog`, anh em của popup).
+- **Thẻ sự kiện:** "Mở trong Google Calendar" thành icon ở hàng icon; Meet = nút nhỏ "Tham gia Google Meet" + link rút gọn + icon chép (toast "Đã chép link"); khách: "Người tổ chức" ở dòng phụ, quá 5 khách gập "+N khách khác".
+- **Test:** `apps/web/test/calendar-colors.test.ts`; e2e `calendar.spec.ts` thêm "màu đặc như Google" (kiểm màu nền từng khối không xám/trắng/trong suốt) và "hộp nhanh tab Sự kiện: thêm khách ...".

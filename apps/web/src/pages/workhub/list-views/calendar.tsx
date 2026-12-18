@@ -31,7 +31,7 @@ function Chip({ task, onOpen, className, style, children, plain }: { task: Task;
   return (
     <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuPropsOf(task.id))} style={style} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
       onClick={() => onOpen(task.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(task.id); }}
-      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", !plain && (task.kind === "meeting" ? "bg-ai-bg text-ai ring-1 ring-inset ring-ai-dot/25" : "bg-primary-soft text-primary-hover ring-1 ring-inset ring-primary/20"), !isOpenStatus(task.status) && "line-through opacity-60", isDragging && "opacity-30", className)}>
+      className={cn("touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", !plain && "bg-primary text-primary-foreground", !isOpenStatus(task.status) && "line-through opacity-60", isDragging && "opacity-30", className)}>
       {children ?? task.name}
     </div>
   );

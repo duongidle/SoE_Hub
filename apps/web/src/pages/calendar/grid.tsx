@@ -116,7 +116,7 @@ export function DayStripBox({ day, children }: { day: string; children?: React.R
 export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCreate, onDayHead }: { days: string[]; today: string; nowMin: number; lunch?: Range; mode: CalMode; column: (day: string) => React.ReactNode; strip: (day: string) => React.ReactNode; onCreate?: (day: string, start: number, end: number) => void; /** A click on the head of a day opens that day (Ngày), like Google. */ onDayHead?: (day: string) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
   // Open an hour before now (when today is in view), else at 8:00.
-  useEffect(() => { if (scroller.current) scroller.current.scrollTop = Math.max(0, ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX - 12); }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX; }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <>
       <div className="flex">
@@ -133,7 +133,7 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
         <div className="flex w-12 shrink-0 items-start justify-end px-1 pt-1.5 whitespace-nowrap text-[10px] text-faint">Cả ngày</div>
         {days.map((d) => <DayStripBox key={d} day={d}>{strip(d)}</DayStripBox>)}
       </div>
-      <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto" data-testid="cal-scroll">
+      <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto pt-3" data-testid="cal-scroll">
         <div className="flex" style={{ height: 24 * HOUR_PX }}>
           <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] leading-none tabular-nums text-faint" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
           {days.map((d) => <TimeColumn key={d} day={d} today={today} nowMin={nowMin} lunch={lunch} onCreate={onCreate}>{column(d)}</TimeColumn>)}

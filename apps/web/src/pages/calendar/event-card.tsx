@@ -1,6 +1,6 @@
 import { idToPath } from "@soe/shared";
 import { useNavigate } from "@tanstack/react-router";
-import { Clock, ExternalLink, ListChecks, ListPlus, MapPin, Pencil, Repeat, Trash2, Users, Video, X } from "lucide-react";
+import { Clock, Copy, ExternalLink, ListChecks, ListPlus, MapPin, Pencil, Repeat, Trash2, Users, Video, X } from "lucide-react";
 import { useState } from "react";
 import { Button } from "@/components/ui/form";
 import { ErrorState } from "@/components/ui/states";
@@ -12,6 +12,7 @@ import { describeRecurrence } from "./recurrence-model";
 import { vnDateOf } from "../workhub/model";
 import { WriteDialog } from "./write-dialog";
 import { AnchoredPanel } from "./anchored";
+import { modernColor } from "./color-model";
 import { ToTaskDialog } from "./to-task-dialog";
 
 type Response = "accepted" | "declined" | "tentative";
@@ -33,6 +34,7 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
   const { remove } = useEventWrites();
   const [asking, setAsking] = useState(false);
   const [toTask, setToTask] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const go = useNavigate();
   const connect = useConnectGoogle();
   const respond = useRespond();
@@ -52,6 +54,7 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
     <>
     <AnchoredPanel anchor={anchor} label={e?.summary || "Sự kiện"} onClose={onClose} locked={asking || toTask} dim={asking || toTask} testid="event-panel">
       <div className="mb-2 flex items-center justify-end gap-0.5" data-testid="event-actions">
+        {e?.html_link && <a href={e.html_link} target="_blank" rel="noreferrer" aria-label="Mở trong Google Calendar" title="Mở trong Google Calendar" className="grid size-8 place-items-center rounded-lg text-foreground hover:bg-muted" data-testid="event-open-google"><ExternalLink size={16} aria-hidden /></a>}
         {e && e.can_edit && !e.soe_task_id && <Button variant="ghost" aria-label="Sửa" title="Sửa" className={icon} onClick={() => onEdit(e, draftFromEvent(e))} data-testid="event-edit"><Pencil size={16} aria-hidden /></Button>}
         {e && e.can_edit && !e.soe_task_id && <Button variant="ghost" aria-label="Xoá" title="Xoá" className={icon} onClick={() => setAsking(true)} data-testid="event-delete"><Trash2 size={16} aria-hidden /></Button>}
         {e && (taskId
@@ -68,23 +71,38 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
       ) : (
         <>
           <div className="mb-2 flex items-start gap-2.5">
-            <span aria-hidden className="mt-1.5 size-3 shrink-0 rounded-[4px]" style={{ backgroundColor: cal?.color ?? "var(--primary)" }} />
+            <span aria-hidden className="mt-1.5 size-3 shrink-0 rounded-[4px]" style={{ backgroundColor: modernColor(cal?.color) }} />
             <h2 className="min-w-0 text-lg font-medium leading-snug [overflow-wrap:anywhere]" data-testid="event-title-text">{e.summary || "(Không có tiêu đề)"}</h2>
           </div>
         <div className="flex flex-col gap-2.5" data-testid="event-card">
           <Row icon={Clock} label="Thời gian">
-            <div className="flex items-center gap-2">{cal?.color && <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: cal.color }} />}<span data-testid="event-when">{whenText(e)}</span></div>
+            <div className="flex items-center gap-2">{cal?.color && <span aria-hidden className="size-2.5 shrink-0 rounded-full" style={{ backgroundColor: modernColor(cal.color) }} />}<span data-testid="event-when">{whenText(e)}</span></div>
             {rec && <div className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground" data-testid="event-recurrence"><Repeat size={12} aria-hidden />{rec}</div>}
           </Row>
           {e.location && <Row icon={MapPin} label="Địa điểm">{e.location}</Row>}
-          {e.meet_link && <Row icon={Video} label="Google Meet"><a href={e.meet_link} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary-hover" data-testid="event-meet-join">Tham gia</a></Row>}
+          {e.meet_link && (
+            <Row icon={Video} label="Google Meet">
+              <div className="flex flex-col gap-1">
+                <a href={e.meet_link} target="_blank" rel="noreferrer" className="inline-flex h-8 items-center self-start rounded-lg bg-primary px-3 text-xs font-medium text-primary-foreground hover:bg-primary-hover" data-testid="event-meet-join">Tham gia Google Meet</a>
+                <div className="flex items-center gap-1 text-xs text-foreground/80">
+                  <span className="min-w-0 truncate" data-testid="event-meet-link">{e.meet_link.replace(/^https?:\/\//, "")}</span>
+                  <button type="button" aria-label="Chép link" title="Chép link" className="grid size-7 shrink-0 place-items-center rounded-md hover:bg-muted" data-testid="event-meet-copy"
+                    onClick={() => { void navigator.clipboard.writeText(e.meet_link!).then(() => notify.ok("Đã chép link"), () => notify.error("Không chép được link")); }}><Copy size={14} aria-hidden /></button>
+                </div>
+              </div>
+            </Row>
+          )}
           {e.description && <p className="whitespace-pre-wrap rounded-lg bg-muted/50 px-3 py-2 text-sm [overflow-wrap:anywhere]">{plainText(e.description)}</p>}
           {e.attendees.length > 0 && (
             <Row icon={Users} label="Khách">
               <ul className="flex flex-col gap-1">
-                {e.attendees.map((a) => (
-                  <li key={a.email} className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate">{a.name || a.email}{a.organizer ? " (người tổ chức)" : ""}</span><span className="shrink-0 text-xs text-muted-foreground">{RESPONSE[a.response_status]}</span></li>
+                {(showAll ? e.attendees : e.attendees.slice(0, 5)).map((a) => (
+                  <li key={a.email} className="flex items-start justify-between gap-3" data-testid="event-guest">
+                    <span className="min-w-0 flex-1"><span className="block truncate">{a.name || a.email}</span>{a.organizer && <span className="block text-xs text-muted-foreground">Người tổ chức</span>}</span>
+                    <span className="shrink-0 text-xs text-muted-foreground">{RESPONSE[a.response_status]}</span>
+                  </li>
                 ))}
+                {!showAll && e.attendees.length > 5 && <li><button type="button" className="text-xs text-primary hover:underline" onClick={() => setShowAll(true)} data-testid="event-guests-more">+{e.attendees.length - 5} khách khác</button></li>}
               </ul>
             </Row>
           )}
@@ -109,7 +127,6 @@ export function EventCard({ calendarId, eventId, calendars, anchorEl, onEdit, on
           {e.organizer && !e.attendees.some((a) => a.organizer) && <p className="text-xs text-muted-foreground">Người tổ chức: {e.organizer.name || e.organizer.email}</p>}
           {cal && <p className="text-xs text-muted-foreground">Lịch: {cal.summary}</p>}
           {e.soe_task_id && <p className="text-xs text-muted-foreground">Sự kiện này được ghi từ một việc trong Workhub. Sửa ở việc đó.</p>}
-          {e.html_link && <a href={e.html_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-xs text-primary hover:underline">Mở trong Google Calendar<ExternalLink size={12} aria-hidden /></a>}
         </div>
 
         </>

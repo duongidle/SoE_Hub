@@ -1,6 +1,7 @@
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useState } from "react";
 import { cn } from "@/lib/utils";
+import { modernColor } from "./color-model";
 import { weekdayName } from "../workhub/model";
 import { monthGrid } from "../workhub/list-views/calendar-model";
 import type { CalendarInfo } from "./api";
@@ -49,7 +50,7 @@ export function CalendarList({ calendars, onToggle, tasksOn, onTasks, busy }: { 
       <h3 className="mb-1 px-1 text-[13px] font-semibold">Lịch của tôi</h3>
       {sorted.map((c) => (
         <label key={c.id} className="flex min-h-8 cursor-pointer items-center gap-2 rounded-md px-1 text-sm hover:bg-muted">
-          <input type="checkbox" checked={c.selected} disabled={busy} onChange={() => onToggle(c.id)} style={{ accentColor: c.color ?? undefined }} className="size-4 shrink-0" data-testid="calendar-tick" />
+          <input type="checkbox" checked={c.selected} disabled={busy} onChange={() => onToggle(c.id)} style={{ accentColor: modernColor(c.color) }} className="size-4 shrink-0" data-testid="calendar-tick" />
           <span className="min-w-0 truncate">{c.summary}</span>
         </label>
       ))}

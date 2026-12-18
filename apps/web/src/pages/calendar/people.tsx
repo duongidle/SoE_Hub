@@ -7,6 +7,7 @@ import { api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
 import { vnDateOf, vnTime } from "../workhub/model";
 import { CAL, CALENDAR_POLL_MS, usePeopleSearch } from "./api";
+import { textOn } from "./color-model";
 import { isEmail } from "./event-model";
 import type { Timed } from "./layout";
 
@@ -19,7 +20,7 @@ export interface PersonEvents { email: string; access: Access; items: PersonItem
 
 const MAX_PEOPLE = 10;
 /** One colour per person, in the order they were added (none of them is the blue of my own calendar). */
-export const PEOPLE_COLORS = ["#d81b60", "#8e24aa", "#00897b", "#f4511e", "#6d4c41", "#039be5", "#7cb342", "#e67c73", "#5e35b1", "#c0ca33"];
+export const PEOPLE_COLORS = ["#8E24AA", "#F4511E", "#0B8043", "#E67C73", "#039BE5", "#D50000", "#33B679", "#7986CB", "#F6BF26", "#3F51B5"];
 export const colorOfPerson = (people: Overlaid[], email: string): string => PEOPLE_COLORS[Math.max(0, people.findIndex((p) => p.email === email)) % PEOPLE_COLORS.length]!;
 
 const KEY = [CAL, "overlay"] as const;
@@ -73,8 +74,8 @@ export function PersonChip({ entry, onOpen, className, style, children }: { entr
   const w = entry.who;
   return (
     <button type="button" onClick={() => onOpen(entry)} data-testid="cal-person-event" data-email={w.email} aria-label={`${w.name}: ${w.label}`} title={`${w.name}: ${w.label}`}
-      style={{ backgroundColor: `color-mix(in srgb, ${w.color} ${w.busyOnly ? 30 : 14}%, var(--card))`, borderLeft: `3px solid ${w.color}`, ...style }}
-      className={cn("overflow-hidden rounded-md text-left text-[11px] leading-[1.35] text-foreground", className)}>
+      style={{ backgroundColor: w.color, color: textOn(w.color), ...style }}
+      className={cn("overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", className)}>
       {children ?? <span className="block truncate">{w.label}</span>}
     </button>
   );

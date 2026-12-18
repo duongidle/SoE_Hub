@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test, type Page, type Route } from "@playwright/test";
 import { API, Session, type ProjectName } from "./helpers";
-import { createAdmin, seedPeople } from "./seed";
+import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
  * Stage 10U-B1 (menu Lịch). There is no Google in the test stack, so the commands of the Lịch (`/calendar/*`) and the state of the link are answered by the browser
@@ -318,7 +318,7 @@ test("kéo 9:00-10:00 trên lưới, tab Việc, gõ Setup, Enter: việc có L�
   await page.route(/\/api\/v1\/workspace\/tasks\/[^/]+\/gcal$/, (r) => r.request().method() === "GET" ? r.fulfill({ contentType: "application/json", body: JSON.stringify({ data: { linked: true, visibility: "private", calendar_id: "primary", last_error: null, last_sync_at: null, can_write: true, blocked: null } }) }) : r.fallback());
   await page.goto("/lich");
   await page.getByRole("radio", { name: "Tuần", exact: true }).click();
-  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56 - 12; });
+  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56; });
   const box = (await page.getByTestId(`cal-day-${today}`).boundingBox())!;
   const y = (m: number) => box.y + (m / 60) * 56;
   const x = box.x + box.width / 2;
@@ -390,4 +390,75 @@ test("thẻ sự kiện: Tạo việc chép tên, chọn list, ưu tiên; làm x
   expect(calls.find((c) => /\/task$/.test(c.path))!.body).toEqual({ calendar_id: "primary", name: "Chuẩn bị giao ban", priority: "high" });
   await expect(page.getByTestId("event-open-task")).toBeVisible();
   await expect(page.getByTestId("event-to-task")).toHaveCount(0);
+});
+
+const dayOf = (n: number) => new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(Date.parse(`${today}T12:00:00+07:00`) + n * 86_400_000));
+
+test("màu đặc như Google: lịch xanh nhạt vẫn ra khối đậm, đã qua không mờ, chưa trả lời có sọc, từ chối gạch", async () => {
+  const page = leadS.page;
+  const ev = (id: string, title: string, h: string, e: string, d: number, extra: Record<string, unknown> = {}) => ({ id: null, calendar_id: "primary", event_id: id, title, start: at(h, dayOf(d)), end: at(e, dayOf(d)), all_day: false, busy: true, source: "cache", ...extra });
+  const items = [
+    ev("p1", "Giao ban", "08:30", "09:30", -3), ev("p2", "Họp khách hàng", "10:00", "11:30", -3), ev("p3", "Review deal", "14:00", "15:00", -2),
+    ev("p4", "Đào tạo nội bộ", "09:00", "12:00", -2), ev("p5", "Họp nhóm", "15:30", "16:30", -1), ev("p6", "Chốt số liệu", "10:00", "11:00", -1),
+    ev("n1", "Họp chưa trả lời", "13:00", "14:30", 0, { response_status: "needsAction" }), ev("n2", "Demo sản phẩm", "09:00", "10:00", 1, { response_status: "needsAction" }),
+    ev("d1", "Họp đã từ chối", "16:00", "17:00", 0, { response_status: "declined" }), ev("f1", "Họp tuần sau", "10:00", "11:00", 2),
+    { id: null, calendar_id: "primary", event_id: "a1", title: "Nghỉ phép", start: at("00:00", dayOf(-1)), end: at("00:00", dayOf(0)), all_day: true, busy: false, source: "cache" },
+  ];
+  const cals = [{ id: "primary", summary: "Lịch của tôi", primary: true, color: "#9fe1e7", selected: true }];
+  await fakeCalendar(page, { items, people: { "minh@congty.vn": { access: "details", items: [PERSON("Họp của Minh", "11:30", "12:30"), PERSON(null, "15:00", "16:00")] } } });
+  await page.route(/\/api\/v1\/calendar\/events(\?|$)/, (r) => r.request().method() === "GET" ? r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { linked: true, state: "ok", calendars: cals, calendars_loaded: true, items, last_sync_at: null, last_error: null, syncing: false } }) }) : r.fallback());
+  for (const [name, a, b, d] of [["Việc setup", "09:00", "10:00", 0], ["Việc báo cáo", "14:00", "15:30", -1]] as const) {
+    await (await new ApiClient(API).login(email("lead"), PASSWORD())).call("POST", "/workspace/tasks", { name, plan_start: at(a, dayOf(d)), plan_end: at(b, dayOf(d)) });
+  }
+  await (await new ApiClient(API).login(email("lead"), PASSWORD())).call("POST", "/workspace/tasks", { name: "Việc có hạn", due_date: dayOf(1) });
+  await page.goto("/lich");
+  await expect(page.getByTestId("cal-event").filter({ hasText: "Họp khách hàng" })).toBeVisible();
+  await expect(page.getByTestId("cal-task").first()).toBeVisible();
+  // every block is a solid, dark colour: never pale, white, grey or see-through
+  const blocks = await page.locator('[data-testid="cal-event"], [data-testid="cal-task"]').evaluateAll((els) => els.map((el) => { const cs = getComputedStyle(el); return { t: (el.textContent ?? "").slice(0, 24), bg: cs.backgroundColor, op: cs.opacity }; }));
+  expect(blocks.length).toBeGreaterThan(8);
+  for (const b of blocks) {
+    expect(b.op, b.t).toBe("1");
+    const m = b.bg.match(/\d+(\.\d+)?/g)!.map(Number);
+    const [r, g, bl] = m as [number, number, number];
+    expect(m[3] ?? 1, b.t).toBe(1);
+    expect(Math.max(r, g, bl) - Math.min(r, g, bl), `${b.t} ${b.bg}`).toBeGreaterThan(60); // not grey or white
+  }
+  await expect(page.getByTestId("cal-event").filter({ hasText: "Họp đã từ chối" })).toHaveClass(/line-through/);
+  await leadS.shot("lich-mau-dac-tuan");
+  await page.getByRole("radio", { name: "Tháng", exact: true }).click();
+  await expect(page.getByRole("radio", { name: "Tháng", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.waitForTimeout(250);
+  await leadS.shot("lich-mau-dac-thang");
+});
+
+test("hộp nhanh tab Sự kiện: thêm khách, lưu hỏi gửi email; thẻ: icon mở Google, chép link Meet, khách gọn", async () => {
+  const page = leadS.page;
+  const calls = await fakeCalendar(page, { details: { ev1: { recurrence: [], attendees: [1, 2, 3, 4, 5, 6, 7].map((i) => ({ email: `k${i}@congty.vn`, name: i === 1 ? "Người tổ chức rất dài tên" : null, response_status: "accepted", self: false, organizer: i === 1, optional: false, resource: false })) } } });
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+  await page.goto("/lich");
+  await page.getByRole("radio", { name: "Tuần", exact: true }).click();
+  await page.getByTestId("calendar-create").click();
+  await page.getByTestId("quick-title").fill("Họp có khách");
+  await expect(page.getByRole("combobox", { name: "Lịch" })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "Thêm khách" }).fill("minh");
+  await page.getByRole("option", { name: /Minh Trần/ }).click();
+  await expect(page.getByTestId("guest-chip")).toHaveCount(1);
+  await leadS.shot("lich-tao-nhanh-khach");
+  await page.getByTestId("quick-save").click();
+  await expect(page.getByTestId("write-dialog")).toContainText("Gửi email mời cho khách?");
+  await page.getByTestId("send-all").click();
+  await expect.poll(() => calls.find((c) => c.method === "POST" && c.path === "/events")).toBeTruthy();
+  const body = calls.find((c) => c.method === "POST" && c.path === "/events")!.body as { send_updates: string; attendees: { email: string }[] };
+  expect(body.send_updates).toBe("all");
+  expect(body.attendees.map((a) => a.email)).toEqual(["minh@congty.vn"]);
+  await page.getByTestId("cal-event").filter({ hasText: "Giao ban đầu ngày" }).click();
+  await expect(page.getByTestId("event-open-google")).toHaveAttribute("href", /.+/);
+  await expect(page.getByTestId("event-meet-link")).toHaveText("meet.google.com/abc-defg-hij");
+  await page.getByTestId("event-meet-copy").click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe("https://meet.google.com/abc-defg-hij");
+  await expect(page.getByTestId("event-guest")).toHaveCount(5);
+  await expect(page.getByTestId("event-guests-more")).toHaveText("+2 khách khác");
+  await expect(page.getByTestId("event-card")).toContainText("Người tổ chức");
+  await leadS.shot("lich-the-su-kien-gon");
 });

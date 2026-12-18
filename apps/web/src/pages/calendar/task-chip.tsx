@@ -13,7 +13,7 @@ export function TaskChip({ task, onOpen, className, style, children }: { task: T
   return (
     <div ref={setNodeRef} {...attributes} {...listeners} style={style} role="button" tabIndex={0} aria-label={`Mở việc ${task.name}`} data-testid="cal-task" data-task-id={task.id}
       onClick={() => onOpen(task.id)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(task.id); }}
-      className={cn("group touch-manipulation overflow-hidden rounded-md border text-left text-[11px] leading-[1.35]", task.kind === "meeting" ? "border-ai-dot/30 bg-ai-bg text-ai" : "border-primary/25 bg-primary-soft text-primary-hover", !open && "line-through opacity-60", isDragging && "opacity-30", className)}>
+      className={cn("group touch-manipulation overflow-hidden rounded-md bg-primary text-left text-[11px] leading-[1.35] text-primary-foreground", !open && "line-through", isDragging && "opacity-30", className)}>
       <span className="flex min-w-0 items-start gap-1"><span aria-hidden className="mt-[3px] size-2.5 shrink-0 rounded-full border-[1.5px] border-current" /><span className="min-w-0 flex-1">{children ?? <span className="block truncate font-medium">{task.name}</span>}</span></span>
     </div>
   );

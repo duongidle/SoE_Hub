@@ -3,21 +3,16 @@ import { useRef } from "react";
 import { cn } from "@/lib/utils";
 import type { CalItem } from "./api";
 import { resizedEnd } from "../workhub/list-views/calendar-model";
+import { darker, modernColor, textOn } from "./color-model";
 import { HOUR_PX } from "./grid";
 
-const mix = (c: string, pct: number, base: string): string => `color-mix(in srgb, ${c} ${pct}%, ${base})`;
-
-/** The colour of a calendar as the chip paints it (design module10 8.3, mockup Lich.dc.html): a pale fill of the calendar colour, a thin border, bold text of the same tone. No thick edge. */
-export const chipStyle = (color: string | null | undefined, busy: boolean, response?: CalItem["response_status"]): React.CSSProperties => {
-  const c = color || "var(--primary)";
-  const text = mix(c, 58, "var(--foreground)");
-  // Not answered yet: an outline on the card colour, dashed, like Google.
-  if (response === "needsAction") return { backgroundColor: "var(--card)", border: `1px dashed ${mix(c, 75, "transparent")}`, color: text };
-  return { backgroundColor: mix(c, busy ? 16 : 7, "var(--card)"), border: `1px solid ${mix(c, busy ? 34 : 24, "transparent")}`, color: text };
+/** The block of an event (design module10 8.3, 10U-F): a solid colour of the modern palette of Google, white text (dark on Banana). Not answered yet: the same colour with thin darker stripes. Never pale, white or grey; an event that is over is not dimmed. */
+export const chipStyle = (color: string | null | undefined, _busy: boolean, response?: CalItem["response_status"]): React.CSSProperties => {
+  const c = modernColor(color);
+  const base: React.CSSProperties = { backgroundColor: c, color: textOn(c) };
+  if (response === "needsAction") return { ...base, backgroundImage: `repeating-linear-gradient(135deg, ${darker(c)} 0 2px, transparent 2px 7px)` };
+  return base;
 };
-
-/** An event that is over: paler, so what is still ahead stands out. */
-export const isPast = (endIso: string): boolean => Date.parse(endIso) < Date.now();
 
 /** An event of Google on the grid: a click opens its card; with `dragId` it can be dragged to another hour or day. */
 export function EventChip({ item, day, color, dragId, onOpen, className, style, children }: { item: CalItem; day: string; color?: string | null; dragId?: string; onOpen: (i: CalItem, el: HTMLElement) => void; className?: string; style?: React.CSSProperties; children?: React.ReactNode }) {
@@ -26,7 +21,7 @@ export function EventChip({ item, day, color, dragId, onOpen, className, style, 
     <div ref={setNodeRef} {...attributes} {...listeners} role="button" tabIndex={0} aria-label={`Mở sự kiện ${item.title}`} data-testid="cal-event" data-event-id={item.event_id}
       onClick={(e) => onOpen(item, e.currentTarget)} onKeyDown={(e) => { if (e.key === "Enter" && e.target === e.currentTarget) onOpen(item, e.currentTarget); }}
       style={{ ...chipStyle(color, item.busy, item.response_status), ...style }}
-      className={cn("group touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", isDragging && "opacity-30", isPast(item.end) && "opacity-60", item.response_status === "declined" && "line-through opacity-60", className)}>
+      className={cn("group touch-manipulation overflow-hidden rounded-md text-left text-[11px] leading-[1.35]", isDragging && "opacity-30", item.response_status === "declined" && "line-through", className)}>
       {children ?? <span className="block truncate">{item.title}</span>}
     </div>
   );

@@ -171,7 +171,7 @@ export function CalendarPage() {
   const strip = (day: string) => (
     <>
       {allDayOf(entries, day).map((it) => (it.person ? personChip(it.person, "px-1.5 py-0.5") : it.ev ? evChip(it.ev, day, "px-1.5 py-0.5") : null))}
-      {dueOnly(tasks, day).map((t) => taskChip(t, `Hạn: ${t.name}`, "px-1.5 py-px opacity-80"))}
+      {dueOnly(tasks, day).map((t) => taskChip(t, `Hạn: ${t.name}`, "px-1.5 py-px"))}
       {tempChip(day)}
     </>
   );
@@ -234,11 +234,11 @@ export function CalendarPage() {
               <TimeGrid days={days} today={today} nowMin={nowMin} lunch={lunch} mode={mode} column={column} strip={strip} onCreate={canCreate ? createAt : undefined} onDayHead={toDay} />
             )}
           </div>
-          <DragOverlay>{moves.dragging ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={chipStyle(colors.get(moves.dragging.calendar_id), true)}>{moves.dragging.title}</div> : activeTask ? <div className="w-44 truncate rounded-md border border-primary/30 bg-primary-soft px-2 py-1 text-xs text-primary-hover shadow-lg">{activeTask.name}</div> : null}</DragOverlay>
+          <DragOverlay>{moves.dragging ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={chipStyle(colors.get(moves.dragging.calendar_id), true)}>{moves.dragging.title}</div> : activeTask ? <div className="w-44 truncate rounded-md bg-primary px-2 py-1 text-xs text-primary-foreground shadow-lg">{activeTask.name}</div> : null}</DragOverlay>
         </DndContext>
       </div>
       {draft && (
-        <QuickCreate key={draft.n} draft={draft.d} onDraft={(d) => setDraft({ d, n: draft.n })} calendars={calendars} anchor={anchorOfDraft} onClose={() => setDraft(null)}
+        <QuickCreate key={draft.n} draft={draft.d} onDraft={(d) => setDraft({ d, n: draft.n })} anchor={anchorOfDraft} onClose={() => setDraft(null)}
           onMore={(d) => { setDraft(null); panels.edit(d, null); }}
           onTaskCreated={(t) => { setTasksOn(true); void qc.invalidateQueries({ queryKey: ["ws"] }); const d = t.plan_start ? vnDateOf(t.plan_start) : t.due_date; if (d && (d < range.from || d > range.to)) setAnchor(d); }} />
       )}

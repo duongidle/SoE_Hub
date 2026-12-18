@@ -1,4 +1,4 @@
-import { Clock, X } from "lucide-react";
+import { Clock, Users, Video, X } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorText, Input, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
@@ -10,10 +10,12 @@ import { cn } from "@/lib/utils";
 import { post, useInboxPrefs, useMyLists } from "../workhub/api";
 import { isoWeekday } from "../workhub/model";
 import type { Task } from "../workhub/types";
-import { failed, useEventWrites, useQuickPref, type CalendarInfo } from "./api";
+import { failed, useEventWrites, useQuickPref, type SendUpdates } from "./api";
 import { AnchoredPanel } from "./anchored";
 import { endMs, startMs, timeProblem, toPayload, type Draft } from "./event-model";
 import { WhenFields } from "./event-form";
+import { GuestField } from "./guest-field";
+import { WriteDialog } from "./write-dialog";
 import { weekdayFull } from "./recurrence-model";
 
 type Tab = "event" | "task";
@@ -33,7 +35,7 @@ const PRIORITIES: { value: string; label: string }[] = [{ value: "", label: "Ưu
  * the hours as Lịch làm). The tab and the tick "Ghi vào Google Calendar" are remembered per person, so someone who makes tasks only drags, types and presses Enter.
  * `draft` lives in the page so the temporary block follows the time typed here.
  */
-export function QuickCreate({ draft, onDraft, calendars, anchor, onMore, onTaskCreated, onClose }: { draft: Draft; onDraft: (d: Draft) => void; calendars: CalendarInfo[]; anchor: () => HTMLElement | null; onMore: (d: Draft) => void; onTaskCreated: (t: Task) => void; onClose: () => void }) {
+export function QuickCreate({ draft, onDraft, anchor, onMore, onTaskCreated, onClose }: { draft: Draft; onDraft: (d: Draft) => void; anchor: () => HTMLElement | null; onMore: (d: Draft) => void; onTaskCreated: (t: Task) => void; onClose: () => void }) {
   const me = useMe().data?.user.id;
   const google = useGoogle();
   const lists = useMyLists();
@@ -53,7 +55,8 @@ export function QuickCreate({ draft, onDraft, calendars, anchor, onMore, onTaskC
   const problem = timeProblem(draft);
   const choose = (t: Tab) => { setTab(t); quick.save({ tab: t, gcal: gcalPick ?? quick.pref?.gcal ?? true }); };
 
-  const saveEvent = () => create.mutate({ ...toPayload(draft, false), calendar_id: draft.calendarId, send_updates: "none" }, { onSuccess: () => { quick.save({ tab: "event", gcal: quick.pref?.gcal ?? true }); notify.ok("Đã tạo sự kiện"); onClose(); }, onError: failed });
+  const [asking, setAsking] = useState(false);
+  const saveEvent = (updates: SendUpdates) => create.mutate({ ...toPayload(draft, false), calendar_id: draft.calendarId, send_updates: updates }, { onSuccess: () => { quick.save({ tab: "event", gcal: quick.pref?.gcal ?? true }); notify.ok("Đã tạo sự kiện"); onClose(); }, onError: failed });
   const saveTask = async () => {
     const name = draft.summary.trim();
     if (!name || !me) { return; }
@@ -74,10 +77,10 @@ export function QuickCreate({ draft, onDraft, calendars, anchor, onMore, onTaskC
       onClose();
     } catch (e) { setError(e); } finally { setBusy(false); }
   };
-  const save = () => { if (tab === "event") { if (!problem) saveEvent(); } else if (!problem) void saveTask(); };
-  const cals = calendars;
+  const save = () => { if (tab === "event") { if (!problem) { if (draft.attendees.length > 0) setAsking(true); else saveEvent("none"); } } else if (!problem) void saveTask(); };
   return (
-    <AnchoredPanel anchor={anchor} label="Tạo nhanh" onClose={onClose} testid="quick-create" locked={busy}>
+    <>
+    <AnchoredPanel anchor={anchor} label="Tạo nhanh" onClose={onClose} testid="quick-create" locked={busy || asking} dim={asking}>
       <div className="flex flex-col gap-3" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).getAttribute("aria-label") === "Tiêu đề") { e.preventDefault(); save(); } }}>
         <div className="flex items-center justify-between gap-2">
           <Segmented label="Loại" role="radio" value={tab} onChange={choose} items={[{ value: "event", label: "Sự kiện", testid: "quick-tab-event" }, { value: "task", label: "Việc", testid: "quick-tab-task" }]} />
@@ -93,11 +96,16 @@ export function QuickCreate({ draft, onDraft, calendars, anchor, onMore, onTaskC
           </div>
         </div>
         {tab === "event" ? (
-          cals.length > 1 && (
-            <Select value={draft.calendarId} onChange={(e) => set({ calendarId: e.target.value })} aria-label="Lịch">
-              {cals.map((c) => <option key={c.id} value={c.id}>{c.summary}{c.primary ? " (chính)" : ""}</option>)}
-            </Select>
-          )
+          <div className="flex flex-col gap-2.5">
+            <div className="flex items-start gap-2.5">
+              <Users size={16} aria-hidden className="mt-2.5 shrink-0 text-muted-foreground" />
+              <div className="min-w-0 flex-1"><GuestField guests={draft.attendees} onChange={(attendees) => set({ attendees })} ownerEmail={google.data?.email} /></div>
+            </div>
+            <div className="flex items-center gap-2.5">
+              <Video size={16} aria-hidden className="shrink-0 text-muted-foreground" />
+              <Button variant={draft.meet ? "primary" : "secondary"} className="!min-h-8 text-xs" aria-pressed={draft.meet} onClick={() => set({ meet: !draft.meet })} data-testid="quick-meet">{draft.meet ? "Có Google Meet" : "Thêm Google Meet"}</Button>
+            </div>
+          </div>
         ) : (
           <div className="flex flex-col gap-2.5">
             <div className="flex gap-2">
@@ -124,5 +132,7 @@ export function QuickCreate({ draft, onDraft, calendars, anchor, onMore, onTaskC
         </div>
       </div>
     </AnchoredPanel>
+    {asking && <WriteDialog title="Tạo sự kiện" action="Lưu" recurring={false} guests askText="Gửi email mời cho khách?" busy={create.isPending} onConfirm={(_s, updates) => { setAsking(false); saveEvent(updates); }} onClose={() => setAsking(false)} />}
+    </>
   );
 }

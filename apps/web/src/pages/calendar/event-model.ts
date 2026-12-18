@@ -127,8 +127,7 @@ export function reminderLabel(m: number): string {
 /** The 11 colours of an event in Google: id, name, colour. */
 export const EVENT_COLORS: { id: string; name: string; color: string }[] = [
   { id: "1", name: "Oải hương", color: "#7986cb" }, { id: "2", name: "Xô thơm", color: "#33b679" }, { id: "3", name: "Nho", color: "#8e24aa" }, { id: "4", name: "Hồng hạc", color: "#e67c73" },
-  { id: "5", name: "Chuối", color: "#f6bf26" }, { id: "6", name: "Quýt", color: "#f4511e" }, { id: "7", name: "Khổng tước", color: "#039be5" }, { id: "8", name: "Than chì", color: "#616161" },
-  { id: "9", name: "Việt quất", color: "#3f51b5" }, { id: "10", name: "Húng quế", color: "#0b8043" }, { id: "11", name: "Cà chua", color: "#d50000" },
+  { id: "5", name: "Chuối", color: "#f6bf26" }, { id: "6", name: "Quýt", color: "#f4511e" }, { id: "7", name: "Khổng tước", color: "#039be5" },  { id: "9", name: "Việt quất", color: "#3f51b5" }, { id: "10", name: "Húng quế", color: "#0b8043" }, { id: "11", name: "Cà chua", color: "#d50000" },
 ];
 
 /** A loose test for "this looks like an email" (the server checks again). */
