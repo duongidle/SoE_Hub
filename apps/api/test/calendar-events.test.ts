@@ -38,7 +38,7 @@ const signals = async (): Promise<number> => {
   await drainOutbox(t);
   return Number(((await t.c.db.db.execute(sql`SELECT count(*)::int AS n FROM outbox /*scope:system*/ WHERE event = 'ws.calendar.changed' AND payload->>'user_id' = ${org.userA1.id}`)).rows[0] as { n: number }).n);
 };
-const asEvent = (d: EventDetail): GoogleEvent => ({ id: d.id, status: d.status, summary: d.summary, allDay: d.allDay, busy: d.busy, soeTaskId: d.soeTaskId, start: "date" in d.start ? d.start.date : d.start.dateTime, end: "date" in d.end ? d.end.date : d.end.dateTime });
+const asEvent = (d: EventDetail): GoogleEvent => ({ id: d.id, status: d.status, summary: d.summary, allDay: d.allDay, busy: d.busy, soeTaskId: d.soeTaskId, start: "date" in d.start ? d.start.date : d.start.dateTime, end: "date" in d.end ? d.end.date : d.end.dateTime, selfResponse: d.attendees.find((a) => a.self)?.responseStatus ?? null });
 
 const fake: GoogleApi = {
   authUrl: ({ state: s, scopes }) => {
@@ -334,6 +334,18 @@ describe("answering an invitation", () => {
     expect(log.pop()).toMatchObject({ op: "respond", id: "M", send: "all", body: "tentative" });
     put(base("solo"));
     expect((await fails(a1("calendar.event.respond", { calendar_id: CAL, event_id: "solo", response: "accepted" }))).details.reason).toBe("calendar_cannot_respond");
+  });
+  it("my own answer is kept in the cache and listed as response_status; an event I am not a guest of has none", async () => {
+    reset();
+    put(base("inv", { organizer: { email: "chu@example.com", name: null, self: false }, attendees: [guestOf("chu@example.com", "accepted"), guestOf(ME, "needsAction", true)] }));
+    put(base("own"));
+    await a1("calendar.sync", {});
+    const answers = async () => Object.fromEntries(((await a1("calendar.event.list", { from: day(9), to: day(11) })) as { items: { event_id: string; response_status: string | null }[] }).items.map((i) => [i.event_id, i.response_status]));
+    expect(await answers()).toEqual({ inv: "needsAction", own: null });
+    await a1("calendar.event.respond", { calendar_id: CAL, event_id: "inv", response: "declined" });
+    expect(await answers()).toEqual({ inv: "declined", own: null });
+    const row = (await t.c.db.db.execute(sql`SELECT self_response FROM ws_calendar_events /*scope:system*/ WHERE event_id = 'inv' AND user_id = ${org.userA1.id}::uuid`)).rows[0] as { self_response: string };
+    expect(row.self_response).toBe("declined");
   });
 });
 

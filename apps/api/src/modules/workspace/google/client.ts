@@ -37,6 +37,8 @@ export interface GoogleEvent {
   visibility?: string | null;
   /** The id of the Workhub task when this event was made by SoE Hub (private extended property `soe_task`). */
   soeTaskId?: string | null;
+  /** My own answer to the invitation; null when I am not a guest (only mine is kept, never the guest list). */
+  selfResponse?: ResponseStatus | null;
 }
 /** What Workhub writes into an event: name, hours, the link back, the display choice, and the mark (`soeTaskId`). No guests, no emails. */
 export interface EventInput { summary: string; start: Date; end: Date; description: string; visibility: "private" | "default"; soeTaskId: string; soeUserId: string }
@@ -175,13 +177,15 @@ function realApi(cfg: Config): GoogleApi {
   const auth = (t: string) => ({ headers: { authorization: `Bearer ${t}` } });
   const send = (t: string, method: string, body?: unknown) => ({ method, headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const evUrl = (cal: string, id?: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events${id ? `/${encodeURIComponent(id)}` : ""}`;
-  const FIELDS = "id,status,summary,start,end,transparency,etag,updated,visibility,extendedProperties/private";
-  type Raw = { id: string; status?: string; summary?: string; transparency?: string; etag?: string; updated?: string; visibility?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; extendedProperties?: { private?: Record<string, string> } };
+  const FIELDS = "id,status,summary,start,end,transparency,etag,updated,visibility,extendedProperties/private,attendees(self,responseStatus)";
+  type Raw = { id: string; status?: string; summary?: string; transparency?: string; etag?: string; updated?: string; visibility?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; extendedProperties?: { private?: Record<string, string> }; attendees?: { email?: string; displayName?: string; responseStatus?: string; self?: boolean; organizer?: boolean; optional?: boolean; resource?: boolean }[] };
+  /** My own answer (the attendee marked `self`); null when I am not a guest. */
+  const selfAnswer = (a: Raw["attendees"]): ResponseStatus | null => { const m = a?.find((x) => x.self); return m ? ((m.responseStatus as ResponseStatus | undefined) ?? "needsAction") : null; };
   const toEvent = (e: Raw): GoogleEvent | null => {
     const s = e.start?.dateTime ?? e.start?.date;
     const en = e.end?.dateTime ?? e.end?.date;
     if (!s || !en) return null;
-    return { id: e.id, status: e.status ?? "confirmed", summary: e.summary ?? null, start: s, end: en, allDay: !e.start?.dateTime, busy: e.transparency !== "transparent", etag: e.etag ?? null, updated: e.updated ?? null, visibility: e.visibility ?? null, soeTaskId: e.extendedProperties?.private?.soe_task ?? null };
+    return { id: e.id, status: e.status ?? "confirmed", summary: e.summary ?? null, start: s, end: en, allDay: !e.start?.dateTime, busy: e.transparency !== "transparent", etag: e.etag ?? null, updated: e.updated ?? null, visibility: e.visibility ?? null, soeTaskId: e.extendedProperties?.private?.soe_task ?? null, selfResponse: selfAnswer(e.attendees) };
   };
   const written = (e: Raw): WrittenEvent => ({ id: e.id, etag: e.etag ?? null, updated: e.updated ?? null, visibility: e.visibility ?? null });
   /** A write Google refuses (no write access to this calendar, calendar not found) is the person's to fix; the rest is an error of Google. */

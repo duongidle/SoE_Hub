@@ -1,0 +1,1 @@
+ALTER TABLE "ws_calendar_events" ADD COLUMN "self_response" text;

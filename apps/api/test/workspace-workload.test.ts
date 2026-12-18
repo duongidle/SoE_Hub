@@ -92,6 +92,15 @@ describe("capacity", () => {
     expect(w.days[1]).toMatchObject({ meeting_min: 150, capacity_min: 330 });
     // the meeting the person only attends is a block of time without a name
     expect(w.days[1]!.meetings.map((m) => m.name)).toEqual(["Họp nội bộ", null]);
+    // a Google event I declined does not cut the capacity (Google counts it as free); one I accepted or that has no answer does
+    const tue = addDays(monday, 1);
+    await db().execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response) /*scope:system*/ VALUES
+      (${newId()}::uuid, ${A1()}::uuid, 'c', 'dec', 'Đã từ chối', ${at(tue, "09:00").toISOString()}::timestamptz, ${at(tue, "10:00").toISOString()}::timestamptz, false, true, 'declined'),
+      (${newId()}::uuid, ${A1()}::uuid, 'c', 'acc', 'Đã nhận', ${at(tue, "10:00").toISOString()}::timestamptz, ${at(tue, "10:30").toISOString()}::timestamptz, false, true, 'accepted'),
+      (${newId()}::uuid, ${A1()}::uuid, 'c', 'own', 'Của mình', ${at(tue, "11:00").toISOString()}::timestamptz, ${at(tue, "11:15").toISOString()}::timestamptz, false, true, NULL)`);
+    w = await get(userA1);
+    expect(w.days[1]!.meeting_min).toBe(150 + 30 + 15);
+    await db().execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${A1()}::uuid AND calendar_id = 'c'`);
     // the Leader sees the same numbers
     const lead = await get(leaderA, { person_id: A1() });
     expect(lead.days[1]).toMatchObject({ meeting_min: 150, capacity_min: 330 });

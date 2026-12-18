@@ -547,6 +547,13 @@
       "when": 1797549606078,
       "tag": "0077_game_theme_red",
       "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1797554778583,
+      "tag": "0078_parallel_hellion",
+      "breakpoints": true
     }
   ]
 }

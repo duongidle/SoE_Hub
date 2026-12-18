@@ -32,7 +32,7 @@ export function useEventMoves() {
     let ev: EventDetail;
     try { ev = await qc.fetchQuery({ queryKey: [CAL, "event", item.calendar_id, item.event_id], queryFn: () => fetchEvent(item.calendar_id, item.event_id), staleTime: 10_000 }); } catch (e) { failed(e); return; }
     if (ev.soe_task_id) { notify.error("Sự kiện này được ghi từ một việc trong Workhub. Sửa ở việc đó."); return; }
-    if (!ev.can_edit) { notify.error("Bạn không có quyền sửa sự kiện này."); return; }
+    if (!ev.can_edit) { notify.error("Không có quyền sửa sự kiện này."); return; }
     const p = { ev, item, patch };
     if (ev.recurrence.length > 0 || ev.recurring_event_id || isInstanceId(item.event_id) || ev.attendees.some((a) => !a.self && !a.resource)) setPending(p);
     else apply(p, "this", "none");

@@ -10,7 +10,7 @@ import { requireMember, type Ctx } from "../tasks";
 import { viewerOf } from "../visibility";
 import { AHEAD_DAYS, BACK_DAYS, eventBounds, syncUser } from "./calendar";
 import { session } from "./events";
-import { googleApi, googleConfigured, SCOPES, type GoogleCalendar, type PeerEvent } from "./client";
+import { googleApi, googleConfigured, SCOPES, type GoogleCalendar, type PeerEvent, type ResponseStatus } from "./client";
 import { accessTokenFor, getLink, hasCalendarScope, linkState, type LinkRow } from "./link";
 
 /**
@@ -39,6 +39,8 @@ export const CalendarItem = z.object({
   title: z.string(),
   start: z.string(), end: z.string(), all_day: z.boolean(), busy: z.boolean(),
   source: z.enum(["cache", "google"]),
+  /** My own answer when I am a guest of the event (`needsAction`, `accepted`, `declined`, `tentative`); null otherwise. */
+  response_status: z.enum(["needsAction", "accepted", "declined", "tentative"]).nullable(),
 });
 const CalendarInfo = z.object({ id: z.string(), summary: z.string(), primary: z.boolean(), color: z.string().nullable(), selected: z.boolean() });
 const ListOut = z.object({
@@ -74,14 +76,14 @@ export function rangeOf(from: string, to: string): { min: Date; max: Date } {
   return { min, max };
 }
 
-type CacheRow = { id: string; calendar_id: string; event_id: string; title: string; starts_at: Date; ends_at: Date; all_day: boolean; busy: boolean };
+type CacheRow = { id: string; calendar_id: string; event_id: string; title: string; starts_at: Date; ends_at: Date; all_day: boolean; busy: boolean; self_response: string | null };
 /** The one place that reads the cache for a range: used by `calendar.event.list` and by the older `workspace.google.event.list`. */
 export async function cachedItems(db: Executor, userId: string, min: Date, max: Date, calendarIds?: string[]): Promise<z.infer<typeof CalendarItem>[]> {
   const arr = calendarIds ? "{" + calendarIds.map((c) => '"' + c.replace(/["\\]/g, "") + '"').join(",") + "}" : null;
   const only = arr !== null ? sql` AND calendar_id = ANY(${arr}::text[])` : sql``;
-  const r = await db.execute(sql`SELECT id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy FROM ws_calendar_events /*scope:system*/
+  const r = await db.execute(sql`SELECT id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response FROM ws_calendar_events /*scope:system*/
     WHERE user_id = ${userId}::uuid AND starts_at < ${max.toISOString()}::timestamptz AND ends_at > ${min.toISOString()}::timestamptz${only} ORDER BY starts_at, id LIMIT 2000`);
-  return (r.rows as unknown as CacheRow[]).map((x) => ({ id: x.id, calendar_id: x.calendar_id, event_id: x.event_id, title: x.title, start: new Date(x.starts_at).toISOString(), end: new Date(x.ends_at).toISOString(), all_day: x.all_day, busy: x.busy, source: "cache" as const }));
+  return (r.rows as unknown as CacheRow[]).map((x) => ({ id: x.id, calendar_id: x.calendar_id, event_id: x.event_id, title: x.title, start: new Date(x.starts_at).toISOString(), end: new Date(x.ends_at).toISOString(), all_day: x.all_day, busy: x.busy, source: "cache" as const, response_status: (x.self_response as ResponseStatus | null) ?? null }));
 }
 
 // ---- calendars of the person (colour, name): read from Google, kept in memory for a few minutes ----------------------------------------------------
@@ -171,7 +173,7 @@ export async function listCalendar(ctx: Ctx, cfg: Config, i: { from: string; to:
           if (e.soeTaskId || e.status === "cancelled") continue;
           const t = eventBounds(e);
           if (!(t.end > t.start)) continue;
-          items.push({ id: null, calendar_id: cal, event_id: e.id, title: (e.summary ?? "(Không có tiêu đề)").slice(0, 300), start: t.start.toISOString(), end: t.end.toISOString(), all_day: e.allDay, busy: e.busy, source: "google" });
+          items.push({ id: null, calendar_id: cal, event_id: e.id, title: (e.summary ?? "(Không có tiêu đề)").slice(0, 300), start: t.start.toISOString(), end: t.end.toISOString(), all_day: e.allDay, busy: e.busy, source: "google", response_status: e.selfResponse ?? null });
         }
       }
     }

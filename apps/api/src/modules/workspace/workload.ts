@@ -151,9 +151,9 @@ async function readPeople(db: Executor, v: Viewer, ids: string[], from: string, 
     if (r.rn > MAX_TASKS) d.truncated = true;
     else d.pub.push(r);
   }
-  // Google Calendar cache of these people: busy events around the range (the capacity is cut by the hours of each day).
+  // Google Calendar cache of these people: busy events I did not decline (Google counts a declined one as free) around the range (the capacity is cut by the hours of each day).
   const cal = (await db.execute(sql`SELECT user_id, title, starts_at, ends_at FROM ws_calendar_events /*scope:system*/
-    WHERE user_id = ANY(${uuidArray(ids)}) AND busy AND starts_at < (${to}::date + 2)::timestamptz AND ends_at > (${from}::date - 1)::timestamptz ORDER BY starts_at LIMIT 20000`)).rows as { user_id: string; title: string; starts_at: Date; ends_at: Date }[];
+    WHERE user_id = ANY(${uuidArray(ids)}) AND busy AND self_response IS DISTINCT FROM 'declined' AND starts_at < (${to}::date + 2)::timestamptz AND ends_at > (${from}::date - 1)::timestamptz ORDER BY starts_at LIMIT 20000`)).rows as { user_id: string; title: string; starts_at: Date; ends_at: Date }[];
   for (const r of cal) out.get(r.user_id)?.cal.push({ title: r.title, start: new Date(r.starts_at), end: new Date(r.ends_at) });
   const linked = (await db.execute(sql`SELECT user_id FROM ws_google_links /*scope:system*/ WHERE user_id = ANY(${uuidArray(ids)}) AND calendar_on AND status = 'ok'`)).rows as { user_id: string }[];
   for (const r of linked) out.get(r.user_id)!.calendarLinked = true;

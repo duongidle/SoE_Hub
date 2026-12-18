@@ -226,6 +226,13 @@ test("Lịch: họp Google dùng nguồn chung của menu Lịch, sửa được
   await page.getByRole("radio", { name: "Ngày", exact: true }).click();
   await expect(page.getByTestId("cal-event").first()).toBeVisible();
   await expect(page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" })).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Ngày", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(page.getByRole("radio", { name: "Tuần", exact: true })).toHaveAttribute("aria-checked", "false");
+  // The event has the whole width of the day: nothing overlaps it.
+  const col = (await page.getByTestId(/^cal-day-/).first().boundingBox())!;
+  const chip = (await page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" }).boundingBox())!;
+  expect(chip.width).toBeGreaterThan(col.width * 0.9);
+  await page.waitForTimeout(250); // the segmented control fades its chosen pill (130 ms): shoot when it is still
   await leadS.shot("calendar-google");
   // A click opens the same card as the Lịch menu: edit it here, or stick it to a deal.
   await page.getByTestId("cal-event").filter({ hasText: "Họp giao ban" }).click();

@@ -154,6 +154,7 @@ export async function session(ctx: Ctx, cfg: Config, write: boolean): Promise<Se
 const cacheShape = (e: EventDetail): GoogleEvent => ({
   id: e.id, status: e.status, summary: e.summary, allDay: e.allDay, busy: e.busy, soeTaskId: e.soeTaskId,
   start: "date" in e.start ? e.start.date : e.start.dateTime, end: "date" in e.end ? e.end.date : e.end.dateTime,
+  selfResponse: e.attendees.find((a) => a.self)?.responseStatus ?? null,
 });
 const isSeries = (e: Pick<EventDetail, "recurrence" | "recurringEventId">): boolean => e.recurrence.length > 0 || !!e.recurringEventId;
 
@@ -315,8 +316,8 @@ export async function respondCalendarEvent(ctx: Ctx, cfg: Config, i: { calendar_
   const target = i.scope === "all" && cur.recurringEventId ? cur.recurringEventId : cur.id;
   const e = await s.api.respondEvent(s.token, cal, target, i.response, i.send_updates);
   if (!e) throw new AppError("conflict", "Không trả lời được: sự kiện không còn hoặc bạn không nằm trong danh sách khách.", { reason: "calendar_cannot_respond" });
-  // Only an answer changed (the cache keeps no answers), so nothing to rewrite there; the screens reload.
-  await emitCalendarChanged(ctx, s.me);
+  // The cache keeps my own answer: one event is rewritten, a whole series is read again for the window.
+  await afterWrite(ctx, cfg, s, cal, target === cur.id ? { put: [e] } : { series: true });
   return detailOut(cal, target === cur.id ? e : { ...cur, attendees: e.attendees });
 }
 

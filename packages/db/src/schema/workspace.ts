@@ -862,6 +862,8 @@ export const wsCalendarEvents = pgTable(
     endsAt: timestamp("ends_at", { withTimezone: true, mode: "date" }).notNull(),
     allDay: boolean("all_day").notNull().default(false),
     busy: boolean("busy").notNull().default(true),
+    /** My own answer to the invitation (accepted, declined, tentative, needsAction); null when I am not a guest. Only mine, never the guest list. */
+    selfResponse: text("self_response"),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("ws_calendar_events_uq").on(t.userId, t.calendarId, t.eventId), index("ws_calendar_events_user_idx").on(t.userId, t.startsAt)],

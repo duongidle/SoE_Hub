@@ -15,14 +15,18 @@ export const allDayOf = <T extends Timed>(items: T[], day: string): T[] => items
 /** The timed items of `day` as blocks (minutes from midnight), cut at the edges of the day, at least 15 minutes tall; items that overlap in time go side by side. */
 export function timedBlocks<T extends Timed>(items: T[], day: string): Placed<T>[] {
   const d0 = dayStartMs(day);
-  const raw: Placed<T>[] = items
+  return placeBlocks(items
     .filter((e) => !e.all_day && touchesDay(e, day))
     .map((e) => {
       const start = Math.max(0, Math.round((Date.parse(e.start) - d0) / 60_000));
       const end = Math.min(1440, Math.round((Date.parse(e.end) - d0) / 60_000));
-      return { item: e, start, end: Math.max(end, start + 15), col: 0, cols: 1 };
-    })
-    .sort((a, b) => a.start - b.start || b.end - a.end);
+      return { item: e, start, end: Math.max(end, start + 15) };
+    }));
+}
+
+/** Side-by-side columns for blocks already in minutes, whatever their kind (tasks and events together): only blocks that overlap in time share the width. */
+export function placeBlocks<T>(blocks: { item: T; start: number; end: number }[]): Placed<T>[] {
+  const raw: Placed<T>[] = blocks.map((b) => ({ ...b, col: 0, cols: 1 })).sort((a, b) => a.start - b.start || b.end - a.end);
   let cluster: Placed<T>[] = [];
   let clusterEnd = -1;
   const close = () => { const cols = Math.max(1, ...cluster.map((b) => b.col + 1)); for (const b of cluster) b.cols = cols; cluster = []; };

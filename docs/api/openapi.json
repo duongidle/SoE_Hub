@@ -96961,6 +96961,22 @@
                                   "cache",
                                   "google"
                                 ]
+                              },
+                              "response_status": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "enum": [
+                                      "needsAction",
+                                      "accepted",
+                                      "declined",
+                                      "tentative"
+                                    ]
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
                               }
                             },
                             "required": [
@@ -96972,7 +96988,8 @@
                               "end",
                               "all_day",
                               "busy",
-                              "source"
+                              "source",
+                              "response_status"
                             ],
                             "additionalProperties": false
                           }

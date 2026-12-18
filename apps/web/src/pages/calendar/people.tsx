@@ -36,6 +36,8 @@ export function useOverlay(from: string, to: string) {
   });
   const [off, setOff] = useState<string[]>([]);
   const emails = people.map((p) => p.email);
+  /** The list as saved right now (two quick adds must not start from the same old list). */
+  const latest = (): Overlaid[] => qc.getQueryData<Overlaid[]>(KEY) ?? people;
   const events = useQuery({
     queryKey: [CAL, "people-events", emails.join(","), from, to], enabled: emails.length > 0, staleTime: 20_000,
     queryFn: () => api<{ people: PersonEvents[] }>("GET", `/calendar/people/events${qs({ emails: emails.join(","), from, to })}`),
@@ -47,11 +49,12 @@ export function useOverlay(from: string, to: string) {
     people, off, access, loading: events.isLoading,
     add: (p: Overlaid) => {
       const email = p.email.trim().toLowerCase();
-      if (people.some((x) => x.email === email)) return;
-      if (people.length >= MAX_PEOPLE) { notify.error(`Xem được tối đa ${MAX_PEOPLE} người cùng lúc.`); return; }
-      save.mutate([...people, { email, name: p.name ?? null }]);
+      const now = latest();
+      if (now.some((x) => x.email === email)) return;
+      if (now.length >= MAX_PEOPLE) { notify.error(`Xem được tối đa ${MAX_PEOPLE} người cùng lúc.`); return; }
+      save.mutate([...now, { email, name: p.name ?? null }]);
     },
-    remove: (email: string) => { save.mutate(people.filter((p) => p.email !== email)); setOff((o) => o.filter((e) => e !== email)); },
+    remove: (email: string) => { save.mutate(latest().filter((p) => p.email !== email)); setOff((o) => o.filter((e) => e !== email)); },
     toggle: (email: string) => setOff((o) => (o.includes(email) ? o.filter((e) => e !== email) : [...o, email])),
     shown,
   };

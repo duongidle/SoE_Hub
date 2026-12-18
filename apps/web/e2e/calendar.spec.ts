@@ -110,6 +110,8 @@ test("menu Lịch: thanh trái, lưới tuần, sự kiện theo màu lịch, th
   await page.setViewportSize({ width: 375, height: 800 });
   await page.getByRole("radio", { name: "Ngày", exact: true }).click();
   await expect(page.getByTestId("cal-event").first()).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Ngày", exact: true })).toHaveAttribute("aria-checked", "true");
+  await page.waitForTimeout(250); // the segmented control fades its chosen pill (130 ms): shoot when it is still
   await leadS.shot("lich-375");
   await page.setViewportSize({ width: 1280, height: 800 });
 });

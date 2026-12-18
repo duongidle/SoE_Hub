@@ -14,7 +14,7 @@ import { useCalendarList, type CalItem, type CalendarList } from "../../calendar
 import { chipStyle, EventChip, EventResizeEdge } from "../../calendar/event-chip";
 import { resizedWhen } from "../../calendar/event-model";
 import { CalendarToolbar, HOUR_PX, MonthCellBox, MonthGrid, TimeGrid, useCalendarNav, useNowMinute } from "../../calendar/grid";
-import { allDayOf, timedBlocks } from "../../calendar/layout";
+import { allDayOf, placeBlocks, timedBlocks } from "../../calendar/layout";
 import { useEventMoves, useEventPanels } from "../../calendar/use-event-moves";
 import { dayBlocks, dueOnly, onDay, parseDropId, resizedEnd, trayOf, type Block } from "./calendar-model";
 import type { TaskMoves } from "./moves";
@@ -57,33 +57,37 @@ function ResizeEdge({ block, onDrag, onDone }: { block: Block; onDrag: (end: num
 
 /** What a day of the grid holds for Workhub: the tasks (left) and the Google meetings (right, read only). */
 function DayItems({ day, tasks, events, onOpen, ev, onResize }: { day: string; tasks: Task[]; events: CalItem[]; onOpen: (id: string) => void; ev: EventHooks; onResize: (t: Task, day: string, endMinute: number) => void }) {
-  const blocks = useMemo(() => dayBlocks(tasks, day), [tasks, day]);
-  const meets = useMemo(() => timedBlocks(events, day), [events, day]);
-  // With Google meetings on the day, the tasks keep the left part and the meetings (read only) the right part, so neither covers the other.
-  const lane = meets.length > 0 ? 62 : 100;
+  // Tasks and Google events are laid out together: only the ones that overlap in time share the width of the day.
+  const placed = useMemo(() => placeBlocks<{ task: Task } | { ev: CalItem }>([
+    ...dayBlocks(tasks, day).map((b) => ({ item: { task: b.task }, start: b.start, end: b.end })),
+    ...timedBlocks(events, day).map((m) => ({ item: { ev: m.item }, start: m.start, end: m.end })),
+  ]), [tasks, events, day]);
   const [grow, setGrow] = useState<{ id: string; end: number } | null>(null);
+  const spot = (p: { start: number; col: number; cols: number }, end: number) => ({ top: (p.start / 60) * HOUR_PX, height: Math.max(20, ((end - p.start) / 60) * HOUR_PX - 2), left: `calc(${(p.col / p.cols) * 100}% + 2px)`, width: `calc(${100 / p.cols}% - 4px)` });
   return (
     <>
-      {meets.map((m) => {
-        const e = m.item;
-        const key = `${e.calendar_id}|${e.event_id}`;
-        const grown = ev.moves.grow?.key === key ? ev.moves.grow.end : m.end;
+      {placed.map((p) => {
+        if ("ev" in p.item) {
+          const e = p.item.ev;
+          const key = `${e.calendar_id}|${e.event_id}`;
+          const grown = ev.moves.grow?.key === key ? ev.moves.grow.end : p.end;
+          return (
+            <EventChip key={key} item={e} day={day} color={ev.colors.get(e.calendar_id)} dragId={`ev|${key}|${day}`} onOpen={ev.onEvent} className="absolute z-[2] flex flex-col px-1.5 py-0.5" style={spot(p, grown)}>
+              <span className="block truncate font-medium">{e.title || "(Không có tiêu đề)"}</span>
+              <span className="block truncate opacity-80">{vnTime(e.start)} - {vnTime(e.end)}</span>
+              <EventResizeEdge item={e} start={p.start} end={p.end} onDrag={(end) => ev.moves.setGrow(end === null ? null : { key, end })} onDone={(end) => void ev.moves.commit(e, resizedWhen(day, end))} />
+            </EventChip>
+          );
+        }
+        const t = p.item.task;
         return (
-          <EventChip key={key} item={e} day={day} color={ev.colors.get(e.calendar_id)} dragId={`ev|${key}|${day}`} onOpen={ev.onEvent} className="absolute z-[2] flex flex-col px-1.5 py-0.5"
-            style={{ top: (m.start / 60) * HOUR_PX, height: Math.max(20, ((grown - m.start) / 60) * HOUR_PX - 2), left: `calc(${lane + ((100 - lane) * m.col) / m.cols}% + 1px)`, width: `calc(${(100 - lane) / m.cols}% - 3px)` }}>
-            <span className="block truncate font-medium">{e.title || "(Không có tiêu đề)"}</span>
-            <span className="block truncate opacity-80">{vnTime(e.start)} - {vnTime(e.end)}</span>
-            <EventResizeEdge item={e} start={m.start} end={m.end} onDrag={(end) => ev.moves.setGrow(end === null ? null : { key, end })} onDone={(end) => void ev.moves.commit(e, resizedWhen(day, end))} />
-          </EventChip>
+          <Chip key={t.id} task={t} onOpen={onOpen} className="absolute z-[2] flex flex-col rounded-lg px-[7px] py-1" style={spot(p, grow?.id === t.id ? grow.end : p.end)}>
+            <span className="block truncate font-medium">{t.kind === "meeting" ? "[Họp] " : ""}{t.name}</span>
+            <span className="block truncate opacity-80">{vnTime(t.plan_start!)}{t.plan_end ? `–${vnTime(t.plan_end)}` : ""}</span>
+            {canDrag(t) && <ResizeEdge block={{ task: t, start: p.start, end: p.end, col: p.col, cols: p.cols }} onDrag={(end) => setGrow(end === null ? null : { id: t.id, end })} onDone={(end) => onResize(t, day, end)} />}
+          </Chip>
         );
       })}
-      {blocks.map((b: Block) => (
-        <Chip key={b.task.id} task={b.task} onOpen={onOpen} className="absolute z-[2] flex flex-col rounded-lg px-[7px] py-1" style={{ top: (b.start / 60) * HOUR_PX, height: Math.max(20, (((grow?.id === b.task.id ? grow.end : b.end) - b.start) / 60) * HOUR_PX - 2), left: `calc(${((b.col / b.cols) * lane)}% + 3px)`, width: `calc(${lane / b.cols}% - 6px)` }}>
-          <span className="block truncate font-medium">{b.task.kind === "meeting" ? "[Họp] " : ""}{b.task.name}</span>
-          <span className="block truncate opacity-80">{vnTime(b.task.plan_start!)}{b.task.plan_end ? `–${vnTime(b.task.plan_end)}` : ""}</span>
-          {canDrag(b.task) && <ResizeEdge block={b} onDrag={(end) => setGrow(end === null ? null : { id: b.task.id, end })} onDone={(end) => onResize(b.task, day, end)} />}
-        </Chip>
-      ))}
     </>
   );
 }

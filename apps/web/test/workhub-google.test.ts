@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { googleReturn, isDriveLink, parsePicked } from "../src/lib/google-model";
-import { allDayOf as googleAllDay, timedBlocks as googleDayBlocks } from "../src/pages/calendar/layout";
+import { allDayOf as googleAllDay, placeBlocks, timedBlocks as googleDayBlocks } from "../src/pages/calendar/layout";
 import { DAILY_CAP_MAX, insertToken, parseCap, questionLabels, unknownTokens } from "../src/pages/form/task-options-model";
 
 const ev = (id: string, start: string, end: string, extra = {}) => ({ id, calendar_id: "c", title: id, start, end, all_day: false, busy: true, ...extra });
@@ -48,6 +48,15 @@ describe("Google: meetings on the Lịch", () => {
     expect(googleAllDay([e], "2026-12-13").length).toBe(0);
     expect(googleAllDay([e], "2026-12-15").length).toBe(0);
     expect(googleDayBlocks([e], "2026-12-14")).toEqual([]);
+  });
+});
+
+describe("Lịch: tasks and Google events share one layout", () => {
+  it("blocks that only touch (10:00 end, 10:00 start) keep the whole width; only blocks that overlap share it", () => {
+    const apart = placeBlocks([{ item: "task", start: 540, end: 600 }, { item: "event", start: 600, end: 660 }]);
+    expect(apart.map((b) => [b.item, b.col, b.cols])).toEqual([["task", 0, 1], ["event", 0, 1]]);
+    const overlap = placeBlocks([{ item: "task", start: 540, end: 630 }, { item: "event", start: 600, end: 660 }, { item: "later", start: 700, end: 730 }]);
+    expect(overlap.map((b) => [b.item, b.col, b.cols])).toEqual([["task", 0, 2], ["event", 1, 2], ["later", 0, 1]]);
   });
 });
 

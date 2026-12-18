@@ -74,7 +74,7 @@ export function EventCard({ calendarId, eventId, calendars, footer, onEdit, onCl
           {canRespond && (
             <div className="flex flex-col gap-2 rounded-lg bg-muted/50 px-3 py-2" data-testid="event-respond">
               <div className="flex flex-wrap items-center gap-2 text-sm">
-                <span className="mr-1">Bạn có tham dự không?</span>
+                <span className="mr-1">Tham dự</span>
                 {ANSWERS.map((a) => (
                   <Button key={a.value} variant={mine!.response_status === a.value ? "primary" : "secondary"} className="!min-h-8 text-xs" aria-pressed={mine!.response_status === a.value} loading={respond.isPending && respond.variables?.response === a.value}
                     onClick={() => (recurring ? setAskScope(a.value) : answer(a.value, "this"))} data-testid={`respond-${a.value}`}>{a.label}</Button>
@@ -92,7 +92,6 @@ export function EventCard({ calendarId, eventId, calendars, footer, onEdit, onCl
           {e.organizer && !e.attendees.some((a) => a.organizer) && <p className="text-xs text-muted-foreground">Người tổ chức: {e.organizer.name || e.organizer.email}</p>}
           {cal && <p className="text-xs text-muted-foreground">Lịch: {cal.summary}</p>}
           {e.soe_task_id && <p className="text-xs text-muted-foreground">Sự kiện này được ghi từ một việc trong Workhub. Sửa ở việc đó.</p>}
-          {!e.can_edit && !e.soe_task_id && <p className="text-xs text-muted-foreground">Bạn không có quyền sửa sự kiện này.</p>}
           {footer}
           {e.html_link && <a href={e.html_link} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 self-start text-xs text-primary hover:underline">Mở trong Google Calendar<ExternalLink size={12} aria-hidden /></a>}
         </div>

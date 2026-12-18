@@ -8,7 +8,7 @@ import { emitCalendarChanged } from "../events";
 import { reconcileUser } from "./task-calendar";
 
 /**
- * Google Calendar cache (design module10 8.2): only hours, title and busy flag are kept in `ws_calendar_events` (no description, no attendees). The window
+ * Google Calendar cache (design module10 8.2): only hours, title, busy flag and my own answer (`self_response`) are kept in `ws_calendar_events` (no description, no attendees). The window
  * is a week back and `AHEAD_DAYS` ahead; an event Google no longer lists in the window (cancelled, moved out, calendar unchecked) is deleted here.
  */
 export const BACK_DAYS = 7;
@@ -27,9 +27,9 @@ export async function cacheEvent(db: Executor, userId: string, cal: string, e: G
   if (e.soeTaskId || e.status === "cancelled") return false;
   const b = eventBounds(e);
   if (!(b.end > b.start)) return false;
-  await db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy) /*scope:system*/
-    VALUES (${newId()}::uuid, ${userId}::uuid, ${cal}, ${e.id}, ${(e.summary ?? "(Không có tiêu đề)").slice(0, 300)}, ${b.start.toISOString()}::timestamptz, ${b.end.toISOString()}::timestamptz, ${e.allDay}, ${e.busy})
-    ON CONFLICT (user_id, calendar_id, event_id) DO UPDATE SET title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, all_day = EXCLUDED.all_day, busy = EXCLUDED.busy, updated_at = now()`);
+  await db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response) /*scope:system*/
+    VALUES (${newId()}::uuid, ${userId}::uuid, ${cal}, ${e.id}, ${(e.summary ?? "(Không có tiêu đề)").slice(0, 300)}, ${b.start.toISOString()}::timestamptz, ${b.end.toISOString()}::timestamptz, ${e.allDay}, ${e.busy}, ${e.selfResponse ?? null})
+    ON CONFLICT (user_id, calendar_id, event_id) DO UPDATE SET title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, all_day = EXCLUDED.all_day, busy = EXCLUDED.busy, self_response = EXCLUDED.self_response, updated_at = now()`);
   return true;
 }
 export async function uncacheEvent(db: Executor, userId: string, cal: string, eventId: string): Promise<void> {
@@ -63,7 +63,7 @@ export interface SyncResult { events: number; calendars: number }
 
 /** A short fingerprint of the cached events of one person: two equal fingerprints mean the sync changed nothing the screens show. */
 async function cacheDigest(db: Executor, userId: string): Promise<string> {
-  const r = await db.execute(sql`SELECT coalesce(md5(string_agg(calendar_id || '|' || event_id || '|' || title || '|' || starts_at::text || '|' || ends_at::text || '|' || all_day::text || '|' || busy::text, ',' ORDER BY calendar_id, event_id)), '') AS d
+  const r = await db.execute(sql`SELECT coalesce(md5(string_agg(calendar_id || '|' || event_id || '|' || title || '|' || starts_at::text || '|' || ends_at::text || '|' || all_day::text || '|' || busy::text || '|' || coalesce(self_response, ''), ',' ORDER BY calendar_id, event_id)), '') AS d
     FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   return (r.rows[0] as { d: string }).d;
 }
