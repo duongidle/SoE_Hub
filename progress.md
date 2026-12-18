@@ -334,3 +334,4 @@ Nối Lịch + Drive ở Cài đặt → Tài khoản của tôi; chọn lịch,
 - Grid và trình đọc màn hình: có bắt buộc bảng DOM song song không. Cột Mã dòng `#<số>` hay uuid ở export/API.
 - Đối soát công thức: ngân sách 1.000.000 dòng/đêm, chờ 5 s là giá trị tự chọn.
 - Deal: cây tạo trước 4.4 giữ `Đã thu` là cột thường; bảng Tiền về "chỉ Manager" làm bằng khoá phân chia theo cột `Người xem` luôn trống.
+- [x] Sửa mốc `when` migration 0077/0078 (18/12, Sonnet): `pnpm exec vitest run packages/db/test/journal.test.ts` pass (fail trước sửa), `pnpm db:migrate` rồi DB dev 79 dòng, có `self_response`.
