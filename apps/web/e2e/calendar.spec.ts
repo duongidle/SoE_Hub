@@ -129,6 +129,9 @@ test("menu Lịch: thanh trái, lưới tuần, sự kiện theo màu lịch, th
 
 test("tạo sự kiện: hộp nhanh gửi đúng giờ; hộp đầy đủ có khách, lặp lại tuỳ chỉnh, hỏi gửi email", async () => {
   const page = leadS.page;
+  // The time of the day must not decide the test ("Tạo" picks the next free half hour): the browser clock is 10:00 of the day in Vietnam and runs on from there.
+  await page.clock.install({ time: new Date(`${today}T10:00:00+07:00`) });
+  await page.clock.resume();
   const calls = await fakeCalendar(page);
   await page.goto("/lich");
   await page.getByRole("radio", { name: "Tuần", exact: true }).click();
@@ -761,4 +764,36 @@ async function dragToPoint(page: Page, from: Locator, x: number, y: number) {
   await page.mouse.move(x, y, { steps: 12 });
   await page.waitForTimeout(150);
   await page.mouse.up();
+}
+
+for (const [hm, how] of [["20:30", "button"], ["22:30", "button"], ["02:00", "button"], ["22:30", "slot"]] as const) {
+  test(`tạo sự kiện lúc ${hm} (${how === "button" ? "nút Tạo" : "bấm ô 22h"}): hộp nằm trong màn hình, đứng yên, nút Lưu bấm được`, async () => {
+    const page = leadS.page;
+    await page.clock.setSystemTime(new Date(`${today}T${hm}:00+07:00`));
+    const calls = await fakeCalendar(page);
+    await page.goto("/lich");
+    await page.getByRole("radio", { name: "Tuần", exact: true }).click();
+    if (how === "button") await page.getByTestId("calendar-create").click();
+    else {
+      const col = page.getByTestId(`cal-day-${today}`);
+      await page.getByTestId("cal-scroll").evaluate((e) => { e.scrollTop = e.scrollHeight; });
+      const b = (await col.boundingBox())!;
+      const sc = (await page.getByTestId("cal-scroll").boundingBox())!;
+      await page.mouse.click(b.x + 20, sc.y + sc.height - 30);
+    }
+    const box = page.getByTestId("quick-create");
+    await expect(box).toBeVisible();
+    const vh = page.viewportSize()!.height;
+    const inView = async () => { const r = (await box.boundingBox())!; return r.y >= 0 && r.y + r.height <= vh; };
+    await expect.poll(inView).toBe(true);
+    await page.waitForTimeout(400); // the box has settled (fade-in)
+    const still = (await box.boundingBox())!;
+    await page.waitForTimeout(600);
+    expect(await box.boundingBox()).toEqual(still); // does not jump
+    await page.getByTestId("cal-scroll").evaluate((e) => { e.scrollTop = 0; }); // the block scrolls out of sight: the box stays on screen
+    await expect.poll(inView).toBe(true);
+    await page.getByTestId("quick-title").fill(`Sự kiện ${hm}`);
+    await page.getByTestId("quick-save").click();
+    await expect.poll(() => calls.find((c) => c.method === "POST" && c.path === "/events")).toBeTruthy();
+  });
 }
