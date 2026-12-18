@@ -44,13 +44,19 @@ function Card({ task, me, today, onOpen, onTick, move }: { task: Task; me: strin
   const off = waiting || (open && !mine);
   const label = !open ? `Mở lại: ${task.name}` : task.kind === "meeting" ? `Đã họp: ${task.name}` : `Xong: ${task.name}`;
   return (
-    <div ref={setNodeRef} {...attributes} {...withMenu(listeners, act?.menuProps(task))} data-testid="board-card" data-task-id={task.id} className={cn("flex touch-manipulation flex-col gap-1.5 rounded-xl border border-border-soft bg-card px-2.5 pb-2 pt-2.5 shadow-[0_1px_3px_rgba(30,27,58,.04)]", picked && "border-primary bg-primary-soft", isDragging && "opacity-40", !open && "opacity-70")}>
+    <div ref={setNodeRef} {...attributes} {...withMenu({ ...listeners, onPointerDown: (e: React.PointerEvent<HTMLElement>) => { e.currentTarget.dataset.downX = String(e.clientX); e.currentTarget.dataset.downY = String(e.clientY); /* a click that ends far from here is the end of a drag, not an open */ (listeners?.onPointerDown as ((e: React.PointerEvent<HTMLElement>) => void) | undefined)?.(e); } } as typeof listeners, act?.menuProps(task))} onClick={(e) => {
+        if ((e.target as HTMLElement).closest('input,[role="checkbox"]')) return;
+        const dx = e.clientX - Number(e.currentTarget.dataset.downX ?? e.clientX);
+        const dy = e.clientY - Number(e.currentTarget.dataset.downY ?? e.clientY);
+        if (isDragging || (e.detail > 0 && Math.hypot(dx, dy) > 5)) return; // detail 0 = a click from the keyboard (Enter on the name)
+        if (!act?.click(task, e)) onOpen(task.id);
+      }} data-testid="board-card" data-task-id={task.id} className={cn("flex cursor-pointer touch-manipulation flex-col gap-1.5 rounded-xl border border-border-soft bg-card px-2.5 pb-2 pt-2.5 shadow-[0_1px_3px_rgba(30,27,58,.04)]", picked && "border-primary bg-primary-soft", isDragging && "opacity-40", !open && "opacity-70")}>
       <div className="flex items-start gap-2">
-        {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} onPointerDown={(e) => e.stopPropagation()} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]" />}
+        {act && (act.on || act.selected.size > 0) && <input type="checkbox" checked={picked} onChange={() => act.toggle(task.id)} onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()} aria-label={`Chọn việc ${task.name}`} data-testid="row-select" className="mt-0.5 size-4 shrink-0 accent-[var(--primary)]" />}
         <button type="button" role="checkbox" aria-checked={!open} aria-label={label} disabled={off} title={waiting ? "Đang chờ duyệt" : open && !mine ? "Chỉ người nhận đánh dấu xong" : undefined} onClick={(e) => { e.stopPropagation(); onTick(task); }} onPointerDown={(e) => e.stopPropagation()} className="-m-1.5 grid size-[26px] shrink-0 place-items-center rounded-full disabled:cursor-not-allowed">
           <PriorityRing priority={task.priority} done={!open} waiting={waiting} className={cn(off && open && "opacity-70")} />
         </button>
-        <button type="button" onClick={(e) => { if (!act?.click(task, e)) onOpen(task.id); }} aria-label={`Mở việc ${task.name}`} className="min-w-0 flex-1 text-left text-[13px] leading-[1.4] [overflow-wrap:anywhere]"><span className={cn(!open && "text-muted-foreground")}>{task.name}</span></button>
+        <button type="button" onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }} aria-label={`Mở việc ${task.name}`} className="min-w-0 flex-1 text-left text-[13px] leading-[1.4] [overflow-wrap:anywhere]"><span className={cn(!open && "text-muted-foreground")}>{task.name}</span></button>
       </div>
       <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 pl-[22px]">
         <DueChip task={task} today={today} />

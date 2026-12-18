@@ -166,6 +166,41 @@ test("Kanban ở Việc của tôi: không nút Cột, cột cuộn trong khung,
   await leadS.shot("h-kanban-list-nhom");
 });
 
+test("Kanban: bấm bất kỳ đâu trên thẻ mở việc; nút tròn không mở; kéo thả không mở", async () => {
+  const page = leadS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/workhub?list=${listId}&xem=board`);
+  const card = page.getByTestId("board-card").filter({ hasText: T("Việc B") });
+  const panel = page.getByTestId("task-panel");
+  await expect(card).toBeVisible();
+  // a click on the empty part of the card (bottom right corner, far from the name) opens it
+  const box = (await card.boundingBox())!;
+  await page.mouse.click(box.x + box.width - 6, box.y + box.height - 5);
+  await expect(panel.getByLabel("Tên việc")).toHaveValue(T("Việc B"));
+  await page.keyboard.press("Escape");
+  await expect(panel).toHaveCount(0);
+  // the round tick marks done and does not open
+  await card.getByRole("checkbox").first().click();
+  await expect(panel).toHaveCount(0);
+  await expect(card).toHaveCount(0); // done: it leaves the open tasks of the board
+  // a drag that ends where it began does not open it either (another card)
+  const card2 = page.getByTestId("board-card").filter({ hasText: T("Việc A") });
+  const b2 = (await card2.boundingBox())!;
+  await page.mouse.move(b2.x + b2.width - 10, b2.y + b2.height - 6);
+  await page.mouse.down();
+  await page.mouse.move(b2.x + b2.width - 10, b2.y + b2.height + 60, { steps: 8 });
+  await page.mouse.move(b2.x + b2.width - 10, b2.y + b2.height - 6, { steps: 8 });
+  await page.waitForTimeout(200);
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(panel).toHaveCount(0);
+  // the name button still takes the keyboard: Enter opens once
+  await card2.getByRole("button", { name: /^Mở việc/ }).focus();
+  await page.keyboard.press("Enter");
+
+  await expect(panel.getByLabel("Tên việc")).toHaveValue(T("Việc A"));
+});
+
 test("cài đặt: công tắc Thấy việc của người khác và Tổng quan", async () => {
   const page = leadS.page;
   await page.goto(`/workhub?list=${listId}`);

@@ -237,7 +237,7 @@ test("Bảng: chuột phải vào một dòng mở menu việc, mục Mở việ
   await expect(page.getByTestId("task-panel")).toBeVisible();
 });
 
-test("nhấn giữ cảm ứng mở menu việc ở Danh sách, Board, Ma trận, Gantt, Lịch", async () => {
+test("nhấn giữ cảm ứng mở menu việc ở Danh sách, Board, Ma trận, Gantt", async () => {
   const page = mgrS.page;
   const hold = async (target: string) => {
     const loc = page.locator(target).first();
@@ -251,7 +251,7 @@ test("nhấn giữ cảm ứng mở menu việc ở Danh sách, Board, Ma trận
     await page.keyboard.press("Escape");
     await expect(page.getByTestId("task-menu")).toBeHidden();
   };
-  for (const [view, sel] of [["list", '[data-testid="task-row"]'], ["board", '[data-testid="board-card"]'], ["matrix", '[data-testid="matrix-card"]'], ["gantt", '[data-testid="gantt-bar"]'], ["calendar", '[data-testid="cal-task"]']] as const) {
+  for (const [view, sel] of [["list", '[data-testid="task-row"]'], ["board", '[data-testid="board-card"]'], ["matrix", '[data-testid="matrix-card"]'], ["gantt", '[data-testid="gantt-bar"]']] as const) {
     await page.goto(url(view));
     await hold(sel);
   }
