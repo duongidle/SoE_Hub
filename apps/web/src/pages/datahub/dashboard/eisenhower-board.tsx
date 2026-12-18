@@ -60,7 +60,7 @@ export function EisenhowerBoard({ view, format, canOpen, onOpenCell }: { view: E
           const cell = view.cells.find((c) => c.key === id)!;
           const look = CELL_LOOK[id];
           return (
-            <section key={id} aria-label={MATRIX_LABEL[id]} data-testid={`eisenhower-${id}`} className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl", small ? "px-1 py-1" : "p-2.5", id === "q4" ? "bg-muted" : look.box)}>
+            <section key={id} aria-label={MATRIX_LABEL[id]} data-testid={`eisenhower-${id}`} className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl", small ? "px-1 py-1" : "p-2.5", look.box)}>
               <header className={cn("flex min-w-0 items-baseline", small ? "gap-0.5" : "gap-1.5")}>
                 <Tip label={`${MATRIX_LABEL[id]}: ${look.hint}`} side="top"><span className={cn("min-w-0 truncate font-semibold", small ? "text-[11px] tracking-tight" : "text-sm", look.tag)}>{small ? SHORT[id] : MATRIX_LABEL[id]}</span></Tip>
                 <span className="ml-auto shrink-0">

@@ -67,6 +67,7 @@ export const sameLayout = (a: Item[], b: Item[]): boolean => a.length === b.leng
 export const MIN_SIZE: Record<string, { w: number; h: number }> = {
   kpi: { w: 2, h: 2 },
   note: { w: 2, h: 1 },
+  eisenhower: { w: 3, h: 3 }, // three columns keep the short cell names whole (checked in stage3c2)
   pie: { w: 3, h: 3 },
   donut: { w: 3, h: 3 },
 };

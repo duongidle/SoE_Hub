@@ -34,6 +34,6 @@ export const CELL_LOOK: Record<MatrixCellId, { no: string; hint: string; box: st
   q1: { no: "I", hint: "Làm ngay", box: "bg-bad-bg/60", tag: "text-bad" },
   q2: { no: "II", hint: "Xếp lịch để làm", box: "bg-warn-bg/60", tag: "text-warn" },
   q3: { no: "III", hint: "Làm nhanh hoặc nhờ người khác", box: "bg-info-bg/60", tag: "text-info" },
-  q4: { no: "IV", hint: "Để sau", box: "bg-workspace", tag: "text-gray" },
+  q4: { no: "IV", hint: "Để sau", box: "bg-muted", tag: "text-gray" },
 };
 

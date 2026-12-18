@@ -152,6 +152,14 @@ test("Ma trận: kéo theo trục Quan trọng đổi ưu tiên; người nhận
   await page.goto(url("matrix"));
   await expect(page.getByTestId("matrix-q3").getByTestId("matrix-card")).toHaveCount(1); // D: gấp, ưu tiên trung bình
   await expect(page.getByTestId("view-matrix")).toHaveText("Ma trận Eisenhower");
+  // chế độ tối: bốn ô cùng đọc được (ô IV không còn nền sáng)
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  for (const q of ["q1", "q2", "q3", "q4"]) await expect(page.getByTestId(`matrix-${q}`)).toBeVisible();
+  const q4bg = await page.getByTestId("matrix-q4").evaluate((el) => getComputedStyle(el).backgroundColor);
+  const rgb = q4bg.match(/\d+/g)!.slice(0, 3).map(Number);
+  expect(Math.max(...rgb)).toBeLessThan(120);
+  await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/matrix-dark.png" });
+  await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
   await page.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/mm-list.png" });
   await expect(page.getByTestId("matrix-q2").getByTestId("matrix-card")).toHaveCount(2); // A và E
   const cardB = page.locator(`[data-testid="matrix-card"][data-task-id="${task.B!.id}"]`); // visible without scrolling the page
