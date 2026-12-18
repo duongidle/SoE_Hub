@@ -302,7 +302,7 @@ export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
     case "trigger.task.created": if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
     case "trigger.task.status_changed": if (filled(c.to_status)) row("Chuyển sang", [v(String(word("to_status", c.to_status)))]); if (filled(c.list_id)) row("List", [v(lk.list(c.list_id))]); break;
     case "trigger.task.decided": row("Kết quả", [v(c.decision === "approved" ? "Được duyệt" : c.decision === "returned" ? "Bị trả lại" : "Duyệt hoặc trả lại")]); break;
-    case "trigger.date_offset": table("Bảng", c.table_id); sentence("Nhắc"); break;
+    case "trigger.date_offset": table("Bảng", c.table_id); if (filled(c.column) && typeof c.amount === "number") sentence("Nhắc"); break;
     case "trigger.schedule": sentence("Chạy"); break;
     case "trigger.manual": if (filled(c.table_id)) table("Bảng", c.table_id); break;
     case "trigger.webhook":
