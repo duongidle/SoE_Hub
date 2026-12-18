@@ -73,11 +73,19 @@ test("Kết nối: thêm, khoá không hiện lại, sửa tên, xoá", async ()
 
 test("Mẫu: dùng mẫu tạo automation nháp", async () => {
   const page = s.page;
+  const mgr0 = await new ApiClient(API).login(email("mgr"), PASSWORD());
   await page.goto("/automation/mau");
   await expect(page.getByTestId("template-list")).toBeVisible();
-  await page.getByTestId("template-use").first().click();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.screenshot({ path: "/private/tmp/claude-501/s/056527334973/scratchpad/au-mau-1440.png" });
+  await page.getByRole("searchbox", { name: "Tìm mẫu" }).fill("zzzkhongco");
+  await expect(page.getByTestId("template-row")).toHaveCount(0);
+  await page.getByRole("searchbox", { name: "Tìm mẫu" }).fill("");
+  const before = (await mgr0.raw<{ data: unknown[] }>("/automations?limit=200")).data.length;
+  await page.getByTestId("template-row").first().click(); // the whole row works, once
   await expect(page.getByTestId("automation-builder")).toBeVisible();
   await expect(page.getByTestId("leaf-chip")).toHaveText("Nháp");
+  expect((await mgr0.raw<{ data: unknown[] }>("/automations?limit=200")).data.length).toBe(before + 1);
 });
 
 test("Lượt chạy: bộ lọc, lượt không khớp ẩn, mở chi tiết nếu có", async () => {

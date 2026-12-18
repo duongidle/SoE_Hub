@@ -24,6 +24,7 @@ import { ChainLine, TriggerCell } from "./chain";
 import { FailedCard, PausedCard } from "./attention";
 import { CreateDialog, useTreeRights } from "./create-dialog";
 import { NodeIcon, toneOf } from "./meta";
+import { useUseTemplate } from "./templates";
 import { AutomationNav } from "./nav";
 import { RUN_LABEL } from "./status";
 import { useChains } from "./trigger-sentences";
@@ -84,13 +85,7 @@ function Health({ a, className }: { a: AutoSummary; className?: string }) {
 
 /** A template as a small tile of "Bắt đầu nhanh từ mẫu": one click makes a draft and opens it. */
 function TemplateTile({ t }: { t: TemplateInfo }) {
-  const nav = useNavigate();
-  const qc = useQueryClient();
-  const use = useMutation({
-    mutationFn: () => api<AutoDetail>("POST", `/automation-templates/${t.key}/use`, {}),
-    onSuccess: (d) => { void qc.invalidateQueries({ queryKey: [AU, "list"] }); notify.ok("Đã tạo automation nháp từ mẫu"); void nav({ to: "/automation/$id", params: { id: d.id } }); },
-    onError: (e) => notify.error(errorMessage(e)),
-  });
+  const use = useUseTemplate(t);
   return (
     <li className="contents">
       <button type="button" onClick={() => use.mutate()} disabled={use.isPending} className="flex cursor-pointer items-start gap-3 rounded-card bg-card p-3.5 text-left shadow-surface transition-shadow hover:shadow-surface-hover disabled:opacity-60" data-testid="template-tile">
