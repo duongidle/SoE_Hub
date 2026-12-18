@@ -214,6 +214,7 @@ test("cài đặt cá nhân: công tắc Đồng bộ Workhub vào Google Calend
   // off: asked, and a close without choosing changes nothing
   await sw.click();
   await expect(page.getByTestId("google-auto-off")).toBeVisible();
+  await page.waitForTimeout(500); // the dialog fades in: shoot it settled
   await leadS.shot("google-auto-off");
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("google-auto-off")).toHaveCount(0);
