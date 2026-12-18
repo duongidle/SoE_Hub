@@ -4,6 +4,7 @@ import { History } from "lucide-react";
 import { useState } from "react";
 import { lineDiff } from "@/components/rich-editor/anchors";
 import { Button, Modal } from "@/components/ui/form";
+import { Segmented } from "@/components/ui/segmented";
 import { notify } from "@/components/ui/toast";
 import { ApiError, api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
@@ -48,10 +49,7 @@ function VersionDialog({ target, editable, currentText, getVersion, onRestored, 
         </ul>
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-1" role="group" aria-label="Cách xem">
-              <Button variant={mode === "view" ? "secondary" : "ghost"} aria-pressed={mode === "view"} onClick={() => setMode("view")}>Bản này</Button>
-              <Button variant={mode === "diff" ? "secondary" : "ghost"} aria-pressed={mode === "diff"} onClick={() => setMode("diff")}>So với hiện tại</Button>
-            </div>
+            <Segmented role="pressed" label="Cách xem" value={mode} onChange={setMode} items={[{ value: "view", label: "Bản này" }, { value: "diff", label: "So với hiện tại" }]} />
             {editable && id && id !== items[0]?.id && <Button onClick={() => void restore()} data-testid="version-restore">Khôi phục bản này</Button>}
           </div>
           <div className="max-h-[50vh] min-h-24 overflow-y-auto rounded-[10px] border border-border bg-muted/30 p-3" data-testid="version-preview">
