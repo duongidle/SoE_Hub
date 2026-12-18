@@ -11,7 +11,9 @@ import { StageDialog } from "./host-screens";
 
 export interface RoomResults {
   room: { id: string; form_id: string; pin: string; status: string; trial: boolean; host_name: string; created_at: string; ended_at: string | null; exported_at: string | null; question_total: number };
-  players: { player_id: string; user_id: string | null; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
+  /** The boxes the door of the room asked (a public game). */
+  fields: { key: string; label: string; required: boolean }[];
+  players: { player_id: string; user_id: string | null; info: Record<string, string>; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
   questions: { index: number; id: string; label: string; kind: string; skipped: boolean; answered: number; right: number; wrong: number }[];
 }
 export const roomResults = (roomId: string) => api<RoomResults>("GET", `/game/rooms/${roomId}/results`);
@@ -23,11 +25,11 @@ export function ResultsDialog({ roomId, onClose }: { roomId: string; onClose: ()
       {q.error ? <p className="err">{q.error instanceof Error ? q.error.message : "Không tải được kết quả."}</p> : !q.data ? <p className="sub">Đang tải…</p> : (
         <>
           <div className="gh-scroll">
-            <table className="gh-tab" data-testid="host-results-table">
-              <thead><tr><th className="num">Hạng</th><th>Biệt danh</th><th>Họ tên</th><th className="num">Điểm</th><th className="num">Câu đúng</th></tr></thead>
+            <table className="gh-tab nowrap" data-testid="host-results-table">
+              <thead><tr><th className="num">Hạng</th><th>Biệt danh</th>{!q.data.fields.some((f) => f.key === "full_name") && <th>Họ tên</th>}{q.data.fields.map((f) => <th key={f.key}>{f.label}</th>)}<th className="num">Điểm</th><th className="num">Câu đúng</th></tr></thead>
               <tbody>
                 {q.data.players.filter((p) => !p.kicked).map((p) => (
-                  <tr key={p.player_id}><td className="num">{p.rank}</td><td>{p.nickname}</td><td>{p.full_name}</td><td className="num">{p.score.toLocaleString("vi-VN")}</td><td className="num">{p.correct_count}/{q.data.room.question_total}</td></tr>
+                  <tr key={p.player_id}><td className="num">{p.rank}</td><td>{p.nickname}</td>{!q.data.fields.some((f) => f.key === "full_name") && <td>{p.full_name}</td>}{q.data.fields.map((f) => <td key={f.key} data-testid={`host-info-${f.key}`}>{p.info[f.key] ?? ""}</td>)}<td className="num">{p.score.toLocaleString("vi-VN")}</td><td className="num">{p.correct_count}/{q.data.room.question_total}</td></tr>
                 ))}
               </tbody>
             </table>

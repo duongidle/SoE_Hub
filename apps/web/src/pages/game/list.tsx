@@ -26,7 +26,8 @@ const isLive = (s: string) => !["ended", "cancelled"].includes(s);
 interface RoomBrief { room_id: string; pin: string; status: string; host_id: string; host_name: string; players: number; created_at: string; ended_at: string | null; exported_at: string | null; is_mine: boolean }
 interface Results {
   room: { id: string; pin: string; status: string; host_name: string; created_at: string; ended_at: string | null; exported_at: string | null; question_total: number };
-  players: { player_id: string; user_id: string | null; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
+  fields: { key: string; label: string; required: boolean }[];
+  players: { player_id: string; user_id: string | null; info: Record<string, string>; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
   questions: { index: number; id: string; label: string; kind: string; skipped: boolean; answered: number; right: number; wrong: number }[];
 }
 
@@ -77,14 +78,15 @@ function ResultsDialog({ roomId, onClose }: { roomId: string; onClose: () => voi
             <h3 className="mb-1 text-sm font-semibold">Người chơi</h3>
             {d.players.length === 0 ? <p className="text-sm text-muted-foreground">Chưa có người chơi.</p> : (
               <div className="overflow-x-auto rounded-xl border border-border-soft">
-                <table className="w-full text-sm">
-                  <thead><tr className="border-b border-border-soft text-left text-xs text-muted-foreground"><th className="px-3 py-2">Hạng</th><th className="px-3 py-2">Biệt danh</th><th className="px-3 py-2">Họ tên</th><th className="px-3 py-2 text-right">Điểm</th><th className="px-3 py-2 text-right">Câu đúng</th></tr></thead>
+                <table className="w-full min-w-max text-sm" data-testid="game-results-players">
+                  <thead><tr className="border-b border-border-soft text-left text-xs text-muted-foreground"><th className="px-3 py-2">Hạng</th><th className="px-3 py-2">Biệt danh</th>{!d.fields.some((f) => f.key === "full_name") && <th className="px-3 py-2">Họ tên</th>}{d.fields.map((f) => <th key={f.key} className="px-3 py-2">{f.label}</th>)}<th className="px-3 py-2 text-right">Điểm</th><th className="px-3 py-2 text-right">Câu đúng</th></tr></thead>
                   <tbody>
                     {d.players.map((p) => (
                       <tr key={p.player_id} className="border-b border-border-soft last:border-b-0">
                         <td className="num px-3 py-1.5">{p.kicked ? "—" : p.rank}</td>
                         <td className="px-3 py-1.5 font-medium">{p.nickname}</td>
-                        <td className="px-3 py-1.5">{p.full_name}</td>
+                        {!d.fields.some((f) => f.key === "full_name") && <td className="px-3 py-1.5">{p.full_name}</td>}
+                        {d.fields.map((f) => <td key={f.key} className="px-3 py-1.5" data-testid={`result-info-${f.key}`}>{p.info[f.key] ?? ""}</td>)}
                         <td className="num px-3 py-1.5 text-right">{p.score.toLocaleString("vi-VN")}</td>
                         <td className="num px-3 py-1.5 text-right">{p.correct_count}/{p.answered_count}</td>
                       </tr>

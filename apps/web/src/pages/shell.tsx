@@ -83,7 +83,6 @@ const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
   { prefix: "/form", permission: "form:form:create" },
   { prefix: "/onboarding", permission: "onboarding:path:read" },
   { prefix: "/gamification", permission: "game:room:play" },
-  { prefix: "/play", permission: "game:room:play" },
   { prefix: "/automation", permission: "automation:automation:use" },
   { prefix: "/knowledge/soan", permission: "knowledge:article:post" },
   { prefix: "/knowledge", permission: "knowledge:article:read" },
@@ -107,6 +106,7 @@ const ROUTE_PERMISSIONS: { prefix: string; permission: string }[] = [
 /** "a|b" means any one of the permissions. */
 export const canAny = (me: Parameters<typeof can>[0], permission: string) => permission.split("|").some((p) => can(me, p));
 const isPublic = (path: string) => PUBLIC_PATHS.includes(path);
+const isPlayPath = (path: string) => path === "/play" || path.startsWith("/play/");
 const requiredPermission = (path: string) => ROUTE_PERMISSIONS.find((r) => path === r.prefix || path.startsWith(`${r.prefix}/`))?.permission ?? null;
 
 /** The settings entry a path belongs to (longest match), or null. `/tai-khoan/*` (tokens, notification settings) belongs to Cài đặt too. */
@@ -258,7 +258,7 @@ export function Shell() {
   useSearchHotkey();
 
   useEffect(() => {
-    if (meQ.isLoading || path.startsWith("/f/")) return;
+    if (meQ.isLoading || path.startsWith("/f/") || isPlayPath(path)) return;
     if (!me) {
       if (!isPublic(path)) void nav({ href: `/dang-nhap?next=${encodeURIComponent(path + location.searchStr)}`, replace: true });
     } else if (me.must_set_password) {
@@ -271,6 +271,8 @@ export function Shell() {
 
   // The page of a person filling a form stands alone, with or without a login.
   if (path.startsWith("/f/") && shown.startsWith("/f/")) return <div className="min-h-dvh"><Outlet /></div>;
+  // The phone of a player (/play) stands alone too: no frame of the app, open to people who are not signed in and to Guests (design module14 14.2).
+  if (isPlayPath(path) && isPlayPath(shown)) return <Outlet />;
   if (meQ.isLoading) return <p className="p-6 text-sm text-muted-foreground">Đang tải...</p>;
   if (meQ.error) return <p className="p-6 text-sm text-bad" role="alert">Không kết nối được máy chủ. Tải lại trang sau ít phút.</p>;
 

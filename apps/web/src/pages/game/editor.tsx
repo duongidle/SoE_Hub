@@ -8,7 +8,7 @@ import { rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useS
 import { CSS } from "@dnd-kit/utilities";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate, useParams } from "@tanstack/react-router";
-import { ChartColumn, Check, CheckCheck, CircleAlert, CircleDot, Copy, FlaskConical, GripVertical, ImagePlus, ListChecks, Music2, Plus, RefreshCw, Share2, ToggleLeft, Trash2, Type, X } from "lucide-react";
+import { ChartColumn, Check, CheckCheck, CircleAlert, CircleDot, Copy, FlaskConical, GripVertical, ImagePlus, ListChecks, Music2, Plus, RefreshCw, Share2, ToggleLeft, Trash2, Type, Users, X } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Button, ConfirmDialog, errorMessage, Modal, PageTitle, Select } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -25,6 +25,8 @@ import { CoEditorsDialog, editorKeys, type EditorList } from "@/pages/form/co-ed
 import { type FormConfig, type FormDetail, formKeys, type PublishIssue, type Question } from "@/pages/form/model";
 import "./editor.css";
 import { MusicDialog, musicCount } from "./editor-music";
+import { accessOf, PlayersDialog } from "./editor-players";
+import { boxesOfIssue, rowsFrom } from "./players";
 import { tileLook } from "./host-model";
 import { Shape } from "./host-screens";
 import { ThemeDecor } from "./decor";
@@ -216,6 +218,8 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
   const [dropping, setDropping] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
   const [musicOpen, setMusicOpen] = useState(false);
+  const [playersOpen, setPlayersOpen] = useState(false);
+  const [rev, setRev] = useState(0);
   const [local, setLocal] = useState<Record<string, { url: string; name: string; size: number }>>({});
   const [name, setName] = useState(d.name);
   const verRef = useRef(d.version);
@@ -273,6 +277,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
     setConflict(false);
     setBlocked(null);
     setCfg(fresh.draft);
+    setRev((n) => n + 1);
     setHasUnpub(fresh.has_unpublished);
     setSave("saved");
     void qc.invalidateQueries({ queryKey: gameKeys.list });
@@ -319,7 +324,13 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
   const publish = useMutation({
     mutationFn: async () => { await flush(); if (conflictRef.current) throw new Error("Đã có người sửa, tải lại."); const why = saveBlocker(cfg); if (why) throw new Error(why); return api("POST", `/forms/${id}/publish`); },
     onSuccess: async () => { setIssues([]); setPublishError(null); notify.ok("Đã phát hành"); await reload(); },
-    onError: (e) => { setPublishError(e); setIssues(e instanceof ApiError ? ((e.details?.issues as PublishIssue[] | undefined) ?? []) : []); },
+    onError: (e) => {
+      const list = e instanceof ApiError ? ((e.details?.issues as PublishIssue[] | undefined) ?? []) : [];
+      setPublishError(e);
+      setIssues(list);
+      // A wrong box of the door is fixed in its own dialog, which opens on the box.
+      if (list.some((i) => i.code === "game_fields" || i.code === "game_access")) setPlayersOpen(true);
+    },
   });
   const trial = useMutation({
     mutationFn: async () => { await flush(); return api<{ state: { room_id: string } }>("POST", "/game/rooms", { form_id: id, trial: true }); },
@@ -337,6 +348,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
   const said = (i: PublishIssue) => (i.block_id ? `Câu ${num(i.block_id)}: ${i.message.replace(/^Câu "[^"]*": /, "")}` : i.message);
   const issueFor = (qid: string) => issues.filter((i) => i.block_id === qid).map((i) => i.message.replace(/^Câu "[^"]*": /, "").replace(/^./, (c) => c.toUpperCase()));
   const general = issues.filter((i) => !i.block_id);
+  const flagged = issues.filter((i) => i.code === "game_fields").flatMap((i) => boxesOfIssue(i.message, rowsFrom(cfg.game?.fields)));
   const issueIds = new Set(issues.map((i) => i.block_id).filter(Boolean));
   const num = (qid: string) => questions.findIndex((x) => x.id === qid) + 1;
 
@@ -355,6 +367,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
       <PageTitle rename={owner ? (n) => { const t = n.trim(); if (t && t !== d.name) rename.mutate(t); } : undefined} actions={
         <>
           <Button variant="ghost" onClick={() => setSharing(true)} data-testid="game-share"><Share2 size={14} aria-hidden /> Chia sẻ</Button>
+          <Button variant="ghost" onClick={() => setPlayersOpen(true)} data-testid="game-players"><Users size={14} aria-hidden /> {accessOf(cfg) === "public" ? "Công khai" : "Nội bộ"}</Button>
           <Button variant="ghost" onClick={() => setMusicOpen(true)} data-testid="game-music"><Music2 size={14} aria-hidden /> Nhạc và giao diện{musicCount(cfg) > 0 ? ' (' + musicCount(cfg) + ')' : ""}</Button>
           {published && <Button variant="secondary" onClick={() => trial.mutate()} loading={trial.isPending} data-testid="game-trial"><FlaskConical size={14} aria-hidden /> Chơi thử</Button>}
           <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={conflict || (published && !hasUnpub)} data-testid="game-publish">
@@ -375,7 +388,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
           <p className="font-medium text-bad">Chưa phát hành được</p>
           <ul className="mt-1 flex flex-col gap-1">
             {issues.filter((i) => i.block_id).map((i, n) => <li key={n}><button type="button" className="text-left underline" onClick={() => setSel(i.block_id!)}>{said(i)}</button></li>)}
-            {general.map((i, n) => <li key={`g${n}`}>{i.message}</li>)}
+            {general.map((i, n) => <li key={`g${n}`}>{i.code === "game_fields" || i.code === "game_access" ? <button type="button" className="text-left underline" onClick={() => setPlayersOpen(true)} data-testid="issue-players">{i.message}</button> : i.message}</li>)}
             {issues.length === 0 && <li>{errorMessage(publishError)}</li>}
           </ul>
         </div>
@@ -414,6 +427,7 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
         </section>
       </div>
 
+      <PlayersDialog key={rev} open={playersOpen} cfg={cfg} onChange={change} onClose={() => setPlayersOpen(false)} flagged={flagged} />
       {musicOpen && <MusicDialog formId={id} cfg={cfg} onChange={change} onClose={() => setMusicOpen(false)} />}
       {adding && <AddKindDialog onPick={add} onClose={() => setAdding(false)} />}
       {dropping && <ConfirmDialog title="Xoá câu hỏi" message={`Xoá câu ${num(dropping)}?`} confirmLabel="Xoá" onConfirm={() => remove(dropping)} onClose={() => setDropping(null)} />}

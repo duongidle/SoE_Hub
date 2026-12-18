@@ -34,7 +34,7 @@ export interface Question extends Block {
 export interface Quiz { enabled: boolean; scale: "100" | "raw"; pass?: { type: "points" | "percent"; value: number } | null; max_attempts: number; show: "none" | "score" | "score_answers" }
 export interface Appearance { cover?: string; logo?: string; accent?: string; width?: "narrow" | "medium" | "wide"; thank_you?: { text?: string; redirect_url?: string; again?: boolean } }
 /** A game only: the look and the background music (apps/web/src/pages/game/music.ts). */
-export interface GameConfig { theme?: string; music?: Record<string, unknown> }
+export interface GameConfig { theme?: string; music?: Record<string, unknown>; access?: string; fields?: { key: string; label?: string; required: boolean }[] }
 export interface FormConfig { schema?: string; title: string; description: string; appearance: Appearance; quiz?: Quiz; game?: GameConfig; blocks: Block[] }
 
 export const ACCENTS: Record<string, { label: string; hex: string }> = {

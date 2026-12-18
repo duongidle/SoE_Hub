@@ -78,6 +78,14 @@
 .gp-back:active { background: rgba(255, 255, 255, 0.18); }
 .gp-back svg { width: 24px; height: 24px; }
 .gp-entry { flex: 1; justify-content: center; }
+/* A door with several boxes is longer than the screen: it starts at the top and the column scrolls. */
+.gp-entry.long { justify-content: flex-start; gap: 10px; padding-bottom: 16px; }
+.gp-entry.long .gp-input { min-height: 48px; font-size: 17px; }
+.gp-field { display: flex; flex-direction: column; gap: 4px; }
+.gp-field .gp-label { margin: 0; font-size: 14px; }
+.gp-ferr { margin: 0; font-size: 14px; font-weight: 800; background: rgba(190, 18, 60, 0.95); border-radius: 8px; padding: 4px 10px; }
+.gp-note { margin: 0; font-size: 14px; font-weight: 700; color: rgba(255, 255, 255, 0.9); text-align: center; }
+a.gp-btn { text-decoration: none; }
 .gp-label { font-size: 15px; font-weight: 900; color: rgba(255, 255, 255, 0.92); }
 .gp-input { width: 100%; min-height: 52px; border: 0; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 20px; font-weight: 800; color: #1e1b3a; background: #fff; box-shadow: 0 4px 0 rgba(20, 8, 60, 0.35); }
 .gp-input.pin { font-size: 28px; letter-spacing: 0.25em; text-align: center; }

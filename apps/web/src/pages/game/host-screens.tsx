@@ -1,5 +1,5 @@
 // The screens of the host (design module14 3, 6, 7; mockup soe-play-mockup-v4.html). All text and sizes follow the mockup; the state comes from host-model.
-import { ArrowRight, ChartColumn, Check, CircleCheck, CircleDot, Cloud, Database, Eye, Flame, Flower, Hexagon, Keyboard, List, ListChecks, Loader, Lock, LockOpen, Maximize, Medal, Moon, Play, SkipForward, Sparkles, Square, Star, ToggleLeft, Trophy, Type, Users, Volume2, VolumeX, X, Zap, Ellipsis, Trash2 } from "lucide-react";
+import { ArrowRight, Building2, ChartColumn, Check, CircleCheck, CircleDot, Cloud, Database, Eye, Flame, Flower, Globe, Hexagon, Keyboard, List, ListChecks, Loader, Lock, LockOpen, Maximize, Medal, Moon, Play, SkipForward, Sparkles, Square, Star, ToggleLeft, Trophy, Type, Users, Volume2, VolumeX, X, Zap, Ellipsis, Trash2 } from "lucide-react";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import qrcode from "qrcode-generator";
 import { type CSSProperties, type ReactNode, useContext, useEffect, useMemo, useState } from "react";
@@ -89,7 +89,7 @@ export function LobbyScreen({ s, players, busy, onLock, onStart, onCancel, onKic
   const shown = here.slice(0, CHIPS_MAX);
   return (
     <>
-      <Top s={s} brand onCancel={onCancel} busy={busy} extra={<span className="gh-pill" data-testid="host-lock-state">{s.lock_join ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{s.lock_join ? "Đã khoá" : "Đang mở cửa"}</span>} />
+      <Top s={s} brand onCancel={onCancel} busy={busy} extra={<><span className="gh-pill" data-testid="host-access">{s.access === "public" ? <Globe aria-hidden /> : <Building2 aria-hidden />}{s.access === "public" ? "Công khai" : "Nội bộ"}</span><span className="gh-pill" data-testid="host-lock-state">{s.lock_join ? <Lock aria-hidden /> : <LockOpen aria-hidden />}{s.lock_join ? "Đã khoá" : "Đang mở cửa"}</span></>} />
       <div className="gh-pinc">
         <JoinQr pin={s.pin} />
         <div className="big" data-testid="host-pin">{pinText(s.pin)}</div>

@@ -32,7 +32,8 @@ function readCookie(name: string): string | null {
 export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
   const headers: Record<string, string> = { accept: "application/json", ...extraHeaders };
   if (method !== "GET") {
-    const csrf = readCookie("soe_csrf");
+    // A caller that holds its own token (a player without an account) sends it; otherwise the session's.
+    const csrf = headers["x-csrf-token"] ?? readCookie("soe_csrf");
     if (csrf) headers["x-csrf-token"] = csrf;
   }
   if (body !== undefined) headers["content-type"] = "application/json";

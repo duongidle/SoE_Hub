@@ -2,6 +2,7 @@
 // numbers (`game.player.me`) must be asked for again, and the texts of the errors. The state and the clock are the host's (host-model.ts).
 import { ApiError } from "@/lib/api";
 import type { PublicQuestion, PublicState } from "./host-model";
+import type { DoorField } from "./players";
 
 /** `game.player.me` (apps/api game/answers.ts). */
 export interface MeView {
@@ -16,8 +17,12 @@ export interface MeView {
   current: { question_index: number; answered: boolean; answer: unknown } | null;
   seq: number;
 }
-/** `game.room.join`. */
-export interface JoinOut { room_id: string; nickname: string; state: PublicState }
+/** `game.room.join`: `csrf` is the token of a player without an account (sent back as the header `X-CSRF-Token` with every answer). */
+export interface JoinOut { room_id: string; nickname: string; player_id: string; anonymous: boolean; csrf: string | null; state: PublicState }
+/** `game.room.lookup`: what the door of a PIN is. `room_id` and `nickname` are set when this browser or account is already in the room. */
+export interface LookupOut { access: "internal" | "public"; login_required: boolean; trial: boolean; locked: boolean; fields: DoorField[]; room_id: string | null; nickname: string | null }
+/** `game.room.state` for a player: `you` is the seat of the caller. */
+export interface SeatOut { state: PublicState; you: { player_id: string; nickname: string; anonymous: boolean; csrf: string | null } | null }
 
 export const NICKNAME_MAX = 20;
 /** A typed answer is cut here on the phone (the server accepts up to 100, the answers the host accepts are 20 at most). */
@@ -92,25 +97,45 @@ export const gapText = (me: Pick<MeView, "above"> | null): string | null => (me?
 export const reasonOf = (e: unknown): string | null => (e instanceof ApiError ? String(e.details?.reason ?? "") || null : null);
 export const isKicked = (e: unknown): boolean => e instanceof ApiError && e.status === 403 && reasonOf(e) === "kicked";
 
-/** Short text for a failed join. */
-export function joinErrorText(e: unknown): string {
-  const r = reasonOf(e);
-  if (r === "locked") return "Phòng đã khoá.";
-  if (r === "nickname_taken") return "Biệt danh đã có người dùng.";
-  if (r === "kicked") return "Đã bị mời ra khỏi phòng.";
-  if (r === "is_host") return "Đang dẫn phòng này.";
+/** Short text for a failed lookup of a PIN. */
+export function lookupErrorText(e: unknown): string {
   if (e instanceof ApiError && e.status === 404) return "Không có phòng với mã PIN này.";
-  if (e instanceof ApiError && e.status === 403) return "Chưa có quyền vào phòng.";
-  return e instanceof Error ? e.message : "Chưa vào được phòng.";
+  if (reasonOf(e) === "pin_rate") return "Nhập sai nhiều lần. Thử lại sau ít phút.";
+  return e instanceof Error ? e.message : "Chưa mở được phòng.";
 }
+
+/** A failed join: the text, and the box it belongs to (`nickname` or a key of the door) when it is about one. */
+export interface JoinProblem { message: string; field: string | null }
+export function joinProblem(e: unknown): JoinProblem {
+  const r = reasonOf(e);
+  const field = e instanceof ApiError && typeof e.details?.field === "string" ? e.details.field : null;
+  if (r === "nickname_taken") return { message: "Biệt danh đã có người dùng.", field: "nickname" };
+  if ((r === "field_required" || r === "field_invalid") && field && e instanceof Error) return { message: e.message, field };
+  if (r === "locked") return { message: "Phòng đã khoá.", field: null };
+  if (r === "kicked") return { message: "Đã bị mời ra khỏi phòng.", field: null };
+  if (r === "is_host") return { message: "Đang dẫn phòng này.", field: null };
+  if (r === "room_full") return { message: "Phòng đã đủ người.", field: null };
+  if (r === "login_required") return { message: "Game này cần đăng nhập SoE Hub.", field: null };
+  if (r === "pin_rate") return { message: "Nhập sai nhiều lần. Thử lại sau ít phút.", field: null };
+  if (e instanceof ApiError && e.status === 404) return { message: "Không có phòng với mã PIN này.", field: null };
+  if (e instanceof ApiError && e.status === 403) return { message: "Chưa có quyền vào phòng.", field: null };
+  return { message: e instanceof Error ? e.message : "Chưa vào được phòng.", field: null };
+}
+
+/** Short text for a failed join. */
+export const joinErrorText = (e: unknown): string => joinProblem(e).message;
+
+/** The page to open after the sign-in the room asked for: back at the same PIN. */
+export const loginHref = (pin: string): string => `/dang-nhap?next=${encodeURIComponent(`/play?pin=${pin}`)}`;
 
 // ---- remembering the room (a page reload brings the person back) ----------------------------------------------------------------
 
+/** Only the room code is kept (per tab): the person comes back through the state of that room, which does not count as a wrong PIN. Nothing the person typed is kept. */
 export const roomMemoryKey = (pin: string): string => `soe-play:${pin}`;
-export function readMemory(store: Pick<Storage, "getItem">, pin: string): { nickname: string } | null {
+export function readMemory(store: Pick<Storage, "getItem">, pin: string): { roomId: string } | null {
   try {
-    const v = JSON.parse(store.getItem(roomMemoryKey(pin)) ?? "null") as { nickname?: unknown } | null;
-    return v && typeof v.nickname === "string" && v.nickname ? { nickname: cleanNickname(v.nickname) } : null;
+    const v = JSON.parse(store.getItem(roomMemoryKey(pin)) ?? "null") as { room_id?: unknown } | null;
+    return v && typeof v.room_id === "string" && v.room_id ? { roomId: v.room_id } : null;
   } catch {
     return null;
   }

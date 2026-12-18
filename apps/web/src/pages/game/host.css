@@ -157,6 +157,7 @@
 .gh-tab th, .gh-tab td { padding: 0.5cqw 1cqw; border-bottom: 0.1cqw solid #eceef5; text-align: left; }
 .gh-tab th { color: #646a82; font-size: 1.3cqw; position: sticky; top: 0; background: #fff; }
 .gh-tab td.num, .gh-tab th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.gh-tab.nowrap td { white-space: nowrap; }
 .gh-scroll { overflow: auto; max-height: 44cqw; display: flex; flex-direction: column; gap: 1.6cqw; }
 .gh-tab th { white-space: nowrap; }
 .gh-line { display: flex; align-items: center; gap: 0.8cqw; font-weight: 700; }

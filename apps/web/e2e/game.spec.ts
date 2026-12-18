@@ -89,7 +89,7 @@ test.beforeAll(async ({ browser }, info) => {
   sOut = await open("out", true);
   sCo = await open("p1", false);
   for (const s of [s1, s2, s3, s4, sOut]) {
-    s.allow(403, /\/game\/rooms\//).allow(404, /\/game\/rooms\/join/).allow(409, /\/game\/rooms\/join/);
+    s.allow(403, /\/game\/rooms\//).allow(404, /\/game\/rooms\/(join|lookup)/).allow(409, /\/game\/rooms\/join/);
   }
   sCo.allow(404, /./);
 });
@@ -125,8 +125,6 @@ test("(a) chủ mở phòng từ danh sách game; người chơi vào bằng PIN
   await expect(sOut.page.getByTestId("play-pin")).toHaveValue("123");
   await expect(sOut.page.getByTestId("play-submit")).toBeDisabled();
   await sOut.page.goto("/play?pin=000000");
-  await sOut.page.getByTestId("play-nickname").fill("Ai đó");
-  await sOut.page.getByTestId("play-join").click();
   await expect(sOut.page.getByTestId("play-error")).toHaveText("Không có phòng với mã PIN này.");
 
   await enter(s1, S.pin, NICK.p1);
@@ -145,7 +143,7 @@ test("(a) chủ mở phòng từ danh sách game; người chơi vào bằng PIN
   await sOut.page.goto(`/play?pin=${S.pin}`);
   await sOut.page.getByTestId("play-nickname").fill(NICK.p1);
   await sOut.page.getByTestId("play-join").click();
-  await expect(sOut.page.getByTestId("play-error")).toHaveText("Biệt danh đã có người dùng.");
+  await expect(sOut.page.getByTestId("play-nickname-error")).toHaveText("Biệt danh đã có người dùng.");
   // Phòng khoá.
   await host.call("POST", `/game/rooms/${S.roomId}/lock`, { locked: true });
   await sOut.page.getByTestId("play-nickname").fill("Muộn");
@@ -273,8 +271,6 @@ test("(d) chơi thử: chủ bấm Chơi thử, người khác nhập PIN vào c
   const pin = ((await h.getByTestId("host-pin").textContent()) ?? "").replace(/\D/g, "");
   expect(pin).toMatch(/^\d{6}$/);
   await s4.page.goto("/play?pin=000000");
-  await s4.page.getByTestId("play-nickname").fill("Thử 4");
-  await s4.page.getByTestId("play-join").click();
   await expect(s4.page.getByTestId("play-error")).toHaveText("Không có phòng với mã PIN này.");
   await s4.page.goto(`/play?pin=${pin}`);
   await s4.page.getByTestId("play-nickname").fill("Thử 4");

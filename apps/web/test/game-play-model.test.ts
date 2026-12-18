@@ -17,9 +17,10 @@ describe("entry", () => {
     expect(cleanNickname("  Hà   Vy  ")).toBe("Hà Vy");
     expect(cleanNickname("x".repeat(30))).toHaveLength(20);
   });
-  it("remembers the nickname per PIN, and survives bad data", () => {
+  it("remembers only the room per PIN, and survives bad data", () => {
     const store = (v: string | null) => ({ getItem: () => v });
-    expect(readMemory(store('{"nickname":"Vy"}'), "123456")).toEqual({ nickname: "Vy" });
+    expect(readMemory(store('{"room_id":"r1"}'), "123456")).toEqual({ roomId: "r1" });
+    expect(readMemory(store('{"nickname":"Vy"}'), "123456")).toBeNull();
     expect(readMemory(store("không phải json"), "123456")).toBeNull();
     expect(readMemory(store(null), "123456")).toBeNull();
   });

@@ -6,7 +6,7 @@ export type MusicSlot = (typeof MUSIC_SLOTS)[number];
 export const SLOT_LABEL: Record<MusicSlot, string> = { lobby: "Sảnh chờ", question: "Lúc trả lời câu hỏi", podium: "Bục vinh danh" };
 
 export type Music = { kind: "file"; file_id: string; name?: string } | { kind: "url"; url: string } | { kind: "youtube"; video_id: string; start?: number };
-export interface GameSettings { theme?: string; music?: Partial<Record<MusicSlot, Music | null>> }
+export interface GameSettings { theme?: string; music?: Partial<Record<MusicSlot, Music | null>>; access?: string; fields?: { key: string; label?: string; required: boolean }[] }
 
 export const AUDIO_MAX_BYTES = 10 * 1024 * 1024;
 const BY_EXT: Record<string, string> = { mp3: "audio/mpeg", m4a: "audio/mp4", ogg: "audio/ogg", oga: "audio/ogg" };

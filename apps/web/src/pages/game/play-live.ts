@@ -9,7 +9,8 @@ const SIGNALS = ["state", "kick", "reload"] as const;
 /** What the phone is told about the answer it sent. */
 export interface Sent { index: number; answer: string | string[] }
 
-export function usePlayerRoom(roomId: string, userId: string | null, first: { state: PublicState; t0: number; t1: number }) {
+/** `csrf` is the token of a player without an account; `playerId` is who the kick signal is about. */
+export function usePlayerRoom(roomId: string, userId: string | null, first: { state: PublicState; t0: number; t1: number; csrf: string | null; playerId: string }) {
   const [model, dispatch] = useReducer(hostReducer, initialModel, (m) => hostReducer(m, { type: "view", view: { state: first.state }, clock: clockSample(first.state.server_now, first.t0, first.t1) }));
   const [fatal, setFatal] = useState<ApiError | null>(null);
   const [kicked, setKicked] = useState(false);
@@ -56,9 +57,10 @@ export function usePlayerRoom(roomId: string, userId: string | null, first: { st
       es.addEventListener(kind, (ev) => {
         try {
           const sig = JSON.parse((ev as MessageEvent<string>).data) as Partial<GameSignal>;
-          // The signal names the player by code, which this screen does not keep yet (14J-B): ask the server, it answers "kicked" to the one sent out.
+          // A kick names the player: only that phone asks the server, which answers "kicked" (the others do not all reload at once).
           if (kind === "kick") {
-            dispatch({ type: "reload" });
+            const who = (sig.data as { player_id?: unknown } | undefined)?.player_id;
+            if (typeof who !== "string" || who === first.playerId) dispatch({ type: "reload" });
             return;
           }
           dispatch({ type: "signal", signal: { room_id: roomId, seq: typeof sig.seq === "number" ? sig.seq : 0, kind, audience: "all", data: sig.data } });
@@ -68,7 +70,7 @@ export function usePlayerRoom(roomId: string, userId: string | null, first: { st
       });
     }
     return () => es.close();
-  }, [roomId, userId, kicked]);
+  }, [roomId, userId, kicked, first.playerId]);
 
   useEffect(() => {
     if (model.online || kicked) return;
@@ -110,7 +112,7 @@ export function usePlayerRoom(roomId: string, userId: string | null, first: { st
       setSending(true);
       setProblem(null);
       try {
-        await api("POST", `/game/rooms/${roomId}/answers`, { question_index: index, answer });
+        await api("POST", `/game/rooms/${roomId}/answers`, { question_index: index, answer }, first.csrf ? { "x-csrf-token": first.csrf } : undefined);
         setSent({ index, answer });
       } catch (e) {
         if (reasonOf(e) === "question_closed") setClosedAt(index);
@@ -120,7 +122,7 @@ export function usePlayerRoom(roomId: string, userId: string | null, first: { st
         setSending(false);
       }
     },
-    [roomId],
+    [roomId, first.csrf],
   );
 
   return { model, me, fatal, kicked, sent, sending, problem, closedAt, submit };
