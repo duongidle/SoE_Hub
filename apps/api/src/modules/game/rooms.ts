@@ -232,16 +232,15 @@ export function roomOperations(cfg: Pick<Config, "AUTH_SECRET">) {
     http: { method: "GET", path: "/game/rooms/lookup" },
     handler: async (ctx, i) => {
       const ip = ctx.client?.ip ?? null;
-      assertPinAllowed(ip);
+      assertPinAllowed(ip, ctx.actor?.userId ?? null);
       if (ctx.actor) assertPlayChannel(ctx.actor);
       const room = await loadRoom(ctx.db, sql`pin = ${i.pin} AND status NOT IN ('ended', 'cancelled')`);
       if (!room) {
-        recordPinMiss(ip);
+        recordPinMiss(ip, ctx.actor?.userId ?? null);
         throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
       }
       const open = room.settings.access === "public";
       if (!open && !ctx.actor) {
-        recordPinMiss(ip);
         return { access: "internal" as const, login_required: true, trial: false, locked: false, fields: [], room_id: null, nickname: null };
       }
       const me = await findPlayer(ctx, room);
@@ -281,17 +280,16 @@ export function roomOperations(cfg: Pick<Config, "AUTH_SECRET">) {
     },
     handler: async (ctx, i) => {
       const ip = ctx.client?.ip ?? null;
-      assertPinAllowed(ip);
+      assertPinAllowed(ip, ctx.actor?.userId ?? null);
       if (ctx.actor) assertPlayChannel(ctx.actor);
       const found = await loadRoom(ctx.db, sql`pin = ${i.pin} AND status NOT IN ('ended', 'cancelled')`);
       // A trial room is joined like a real one (design module14 8a, Dương 18/12).
       if (!found) {
-        recordPinMiss(ip);
+        recordPinMiss(ip, ctx.actor?.userId ?? null);
         throw new AppError("not_found", "Không có phòng nào với mã PIN này.");
       }
       const open = found.settings.access === "public";
       if (!open && !ctx.actor) {
-        recordPinMiss(ip);
         throw new AppError("unauthenticated", "Phòng này cần đăng nhập SoE Hub.", { reason: "login_required" });
       }
       const out = async (room: RoomRow, p: { id: string; nickname: string; anonymous: boolean; token: string | null }, token: string | null) => ({

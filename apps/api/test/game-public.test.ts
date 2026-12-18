@@ -266,19 +266,57 @@ describe("what a player code can reach", () => {
 });
 
 describe("wrong PINs", () => {
-  it("only a wrong PIN counts: 100 people behind one IP all get in; 30 misses stop the guesser; another IP is free", async () => {
-    const r = await open({ access: "public" });
-    for (let n = 0; n < 100; n++) expect((await join(r.pin, `N${n}`, { ip: "203.0.113.5" })).status, String(n)).toBe(200);
-    for (let n = 0; n < PIN_GUARD.max; n++) expect((await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.7" })).status).toBe(404);
-    const blocked = await join(r.pin, "Dò", { ip: "203.0.113.7" });
-    expect(blocked.status).toBe(429);
-    expect(blocked.body.details).toMatchObject({ reason: "pin_rate" });
-    expect((await http({ url: `/game/rooms/lookup?pin=${r.pin}`, ip: "203.0.113.7" })).status).toBe(429);
-    expect((await join(r.pin, "Người khác", { ip: "203.0.113.8" })).status).toBe(200);
-    // An internal PIN asked without login counts as a miss too (it must not be a free way to test PINs).
+  it("only a wrong PIN counts: 100 people behind one IP all get in; the guesser is stopped at the limit; another IP is free", async () => {
+    const keep = { ...PIN_GUARD };
+    PIN_GUARD.max = 40;
+    try {
+      const r = await open({ access: "public" });
+      for (let n = 0; n < 100; n++) expect((await join(r.pin, `N${n}`, { ip: "203.0.113.5" })).status, String(n)).toBe(200);
+      for (let n = 0; n < PIN_GUARD.max; n++) expect((await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.7" })).status).toBe(404);
+      const blocked = await join(r.pin, "Dò", { ip: "203.0.113.7" });
+      expect(blocked.status).toBe(429);
+      expect(blocked.body.details).toMatchObject({ reason: "pin_rate" });
+      expect((await http({ url: `/game/rooms/lookup?pin=${r.pin}`, ip: "203.0.113.7" })).status).toBe(429);
+      expect((await join(r.pin, "Người khác", { ip: "203.0.113.8" })).status).toBe(200);
+    } finally {
+      Object.assign(PIN_GUARD, keep);
+    }
+  });
+
+  it("'login required' of an internal room is not a miss: people who are not signed in can ask as often as they like", async () => {
     const i = await open();
-    for (let n = 0; n < PIN_GUARD.max; n++) await http({ url: `/game/rooms/lookup?pin=${i.pin}`, ip: "203.0.113.9" });
-    expect((await http({ url: `/game/rooms/lookup?pin=${i.pin}`, ip: "203.0.113.9" })).status).toBe(429);
+    for (let n = 0; n < PIN_GUARD.max + 20; n++) expect((await http({ url: `/game/rooms/lookup?pin=${i.pin}`, ip: "203.0.113.9" })).data).toMatchObject({ login_required: true });
+    const j = await join(i.pin, "Chưa vào", { ip: "203.0.113.9" });
+    expect(j.body.details).toMatchObject({ reason: "login_required" });
+    // The same IP is still free to open a public room.
+    const pub = await open({ access: "public" });
+    expect((await join(pub.pin, "Vào được", { ip: "203.0.113.9" })).status).toBe(200);
+  });
+
+  it("a signed-in person is counted by account, not by IP; a blocked IP does not stop a player already in the room", async () => {
+    const keep = { ...PIN_GUARD };
+    PIN_GUARD.userMax = 5;
+    PIN_GUARD.max = 8;
+    try {
+      const pub = await open({ access: "public" });
+      const seated = await join(pub.pin, "Đã ngồi", { ip: "203.0.113.20" });
+      const cookie = seated.set[0]!.split(";")[0]!;
+      const csrf = seated.data.csrf as string;
+      for (let n = 0; n < PIN_GUARD.userMax; n++) expect((await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.20", dev: org.userA2.id })).status).toBe(404);
+      expect((await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.20", dev: org.userA2.id })).status).toBe(429);
+      // Signed-in misses never reached the IP: an anonymous person on it is still counted from zero.
+      expect((await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.20" })).status).toBe(404);
+      expect((await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.21", dev: org.userA1.id })).status).toBe(404);
+      for (let n = 0; n < PIN_GUARD.max; n++) await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.20" });
+      expect((await http({ url: "/game/rooms/lookup?pin=000000", ip: "203.0.113.20" })).status).toBe(429);
+      // The player who is in keeps playing from the blocked IP.
+      const st = await http({ url: `/game/rooms/${pub.id}/state`, ip: "203.0.113.20", cookie });
+      expect(st.status).toBe(200);
+      expect(st.data.you).toMatchObject({ nickname: "Đã ngồi" });
+      expect(csrf).toBeTruthy();
+    } finally {
+      Object.assign(PIN_GUARD, keep);
+    }
   });
 
   it("the memory of the guard is bounded", async () => {
@@ -286,8 +324,8 @@ describe("wrong PINs", () => {
     const keep = { ...PIN_GUARD };
     PIN_GUARD.mapMax = 50;
     for (let n = 0; n < 500; n++) recordPinMiss(`1.1.${Math.floor(n / 250)}.${n % 250}`);
-    for (let n = 0; n < 100; n++) recordPinMiss("9.9.9.9");
-    // The IP that missed 100 times keeps at most `max` entries and is stopped.
+    for (let n = 0; n < PIN_GUARD.max + 50; n++) recordPinMiss("9.9.9.9");
+    // The IP that missed more than the limit keeps at most `max` entries and is stopped.
     await expect(import("../src/modules/game/pin-guard").then((m) => m.assertPinAllowed("9.9.9.9"))).rejects.toMatchObject({ code: "rate_limited" });
     Object.assign(PIN_GUARD, keep);
   });
