@@ -425,7 +425,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
           )}
           <section aria-label="Bình luận" className="flex flex-col gap-1.5" data-testid="task-comments">
             <h3 className="text-sm font-semibold">Bình luận</h3>
-            <Comments target={{ type: "task", id: t.id, rowId }} composer={composer} />
+            <Comments target={{ type: "task", id: t.id, rowId, isPrivate: t.is_private }} composer={composer} />
           </section>
         </div>
       )}

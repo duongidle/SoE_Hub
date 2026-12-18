@@ -63574,6 +63574,10 @@
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
                   },
+                  "confirm_public": {
+                    "description": "Việc riêng tư: nhắc người khác sẽ thành việc công, gửi true để xác nhận (thiếu thì lỗi reason private_task_needs_confirm).",
+                    "type": "boolean"
+                  },
                   "parent_id": {
                     "type": "string",
                     "format": "uuid",
@@ -64049,6 +64053,10 @@
                               },
                               "full_name": {
                                 "type": "string"
+                              },
+                              "will_watch": {
+                                "description": "Chỉ với việc: người này chưa nằm trong việc, nhắc tên sẽ thêm vào người theo dõi.",
+                                "type": "boolean"
                               }
                             },
                             "required": [
@@ -64186,6 +64194,10 @@
                       "format": "uuid",
                       "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
                     }
+                  },
+                  "confirm_public": {
+                    "description": "Như workspace.comment.create.",
+                    "type": "boolean"
                   },
                   "file_ids": {
                     "description": "Đủ bộ file mới của bình luận (bỏ file nào thì file đó vào thùng rác); bỏ trống = giữ nguyên.",

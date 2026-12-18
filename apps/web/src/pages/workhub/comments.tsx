@@ -1,9 +1,9 @@
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { formatDateTime, formatRelative } from "@soe/shared";
 import { CornerDownRight, Download, Paperclip, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { Button, Textarea } from "@/components/ui/form";
+import { Button, ConfirmDialog, Textarea } from "@/components/ui/form";
 import { PersonChip, PersonOption } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
@@ -77,9 +77,29 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
     const t = setTimeout(() => setTerm(mq?.query ?? ""), 150);
     return () => clearTimeout(t);
   }, [mq?.query]);
-  const found = useQuery({ queryKey: ["ws-mentionable", target.type, target.id, term], enabled: !!mq && term.length > 0, queryFn: () => mentionable(target, term) });
-  const options: PersonInfo[] = mq && term === mq.query ? (found.data ?? []).slice(0, 6) : [];
-  const hi = mark.term === term ? mark.i : 0;
+  // "@" alone already asks (an empty word = the first people of the tree); typing on filters, and the old list stays until the new one comes (no flicker).
+  const meId = useMe().data?.user.id;
+  const found = useQuery({ queryKey: ["ws-mentionable", target.type, target.id, term], enabled: !!mq, placeholderData: keepPreviousData, queryFn: () => mentionable(target, term) });
+  // Escape closes the suggestions first (not the box, not the panel); a new "@" opens them again.
+  const [dismissed, setDismissed] = useState<number | null>(null);
+  const shown = !!mq && dismissed !== mq.start;
+  const list = (found.data ?? []).filter((p) => p.id !== meId).concat((found.data ?? []).filter((p) => p.id === meId)); // me last
+  // While the new word is still being fetched the old list stays, narrowed by the word typed so far (no flicker, no wrong first row).
+  const plain = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d").toLowerCase();
+  const options: (PersonInfo & { will_watch?: boolean })[] = shown ? list.filter((p) => !mq || plain(p.full_name).includes(plain(mq.query))).slice(0, 6) : [];
+  const nobody = shown && found.isSuccess && !found.isPlaceholderData && list.length === 0;
+  // The list opens up when there is not room below (the box is pinned at the foot of the panel), and stays inside the window.
+  const wrap = useRef<HTMLDivElement>(null);
+  const [up, setUp] = useState(false);
+  useLayoutEffect(() => {
+    if (!shown) return;
+    const r = wrap.current?.getBoundingClientRect();
+    if (!r) return;
+    const need = Math.min(options.length || 1, 6) * 44 + 12;
+    const below = window.innerHeight - r.bottom;
+    setUp(below < need && r.top > below);
+  }, [shown, options.length]);
+  const hi = mark.term === term ? Math.min(mark.i, Math.max(0, options.length - 1)) : 0;
   const setHi = (f: (h: number) => number) => setMark({ i: f(hi), term });
 
   const pick = (p: PersonInfo) => {
@@ -94,10 +114,13 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
     caretAt.current = at;
   };
 
-  const submit = async () => {
+  const [askPublic, setAskPublic] = useState(false);
+  const submit = async (confirmed = false) => {
     const body = text.trim();
     if (!body || busy) return;
     const mentions = activeMentions(body, picks);
+    // A private task becomes public when another person is named: ask first, the text stays in the box when cancelled.
+    if (target.type === "task" && target.isPrivate && !confirmed && mentions.some((m) => m.id !== meId)) { setAskPublic(true); return; }
     const file_ids = files.map((f) => f.file_id);
     setBusy(true);
     setError(null);
@@ -108,7 +131,7 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
     }
     let failed = false;
     const r = await act(
-      () => (editId ? patch(`/workspace/comments/${editId}`, { body, mentions: mentions.map((m) => m.id), file_ids }) : post("/workspace/comments", { object_type: target.type, object_id: target.id, table_id: target.tableId, body, mentions: mentions.map((m) => m.id), parent_id: parentId, file_ids, ...more })),
+      () => (editId ? patch(`/workspace/comments/${editId}`, { body, mentions: mentions.map((m) => m.id), file_ids, confirm_public: confirmed || undefined }) : post("/workspace/comments", { object_type: target.type, object_id: target.id, table_id: target.tableId, body, mentions: mentions.map((m) => m.id), parent_id: parentId, file_ids, confirm_public: confirmed || undefined, ...more })),
       (e) => {
         if (e instanceof ApiError && e.details?.reason === "mention_cannot_see") {
           const ids = (e.details.user_ids as string[] | undefined) ?? [];
@@ -129,7 +152,7 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
 
   return (
     <div className="flex flex-col gap-2" data-testid="comment-box">
-      <div className="relative flex items-end gap-1 rounded-[10px] bg-muted px-3 py-1">
+      <div ref={wrap} className="relative flex items-end gap-1 rounded-[10px] bg-muted px-3 py-1">
         <Textarea
           ref={area}
           rows={1}
@@ -140,29 +163,32 @@ export function CommentBox({ target, parentId, editId, initial = "", initialPick
           placeholder={placeholder}
           aria-label={placeholder}
           aria-invalid={!!error}
-          onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setError(null); }}
+          onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setError(null); if (!mentionQuery(e.target.value, e.target.selectionStart)) setDismissed(null); }}
           onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart)}
           onKeyDown={(e) => {
             if (options.length > 0 && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); setHi((h) => (h + (e.key === "ArrowDown" ? 1 : options.length - 1)) % options.length); return; }
             if (options.length > 0 && (e.key === "Enter" || e.key === "Tab") && !e.ctrlKey && !e.metaKey) { e.preventDefault(); pick(options[hi]!); return; }
+            if (e.key === "Escape" && shown) { e.preventDefault(); e.stopPropagation(); e.nativeEvent.stopImmediatePropagation(); setDismissed(mq!.start); return; }
             if (e.key === "Escape" && onCancel) { e.stopPropagation(); onCancel(); return; }
             if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void submit(); }
           }}
         />
         {options.length > 0 && (
-          <ul role="listbox" aria-label="Người được nhắc" data-testid="mention-list" className="absolute inset-x-0 top-full z-20 mt-1 max-h-56 overflow-y-auto rounded-pop bg-card p-1 shadow-pop">
+          <ul role="listbox" aria-label="Người được nhắc" data-testid="mention-list" className={cn("absolute inset-x-0 z-20 max-h-56 overflow-y-auto rounded-pop bg-card p-1 shadow-pop", up ? "bottom-full mb-1" : "top-full mt-1")}>
             {options.map((p, i) => (
               <li key={p.id} role="option" aria-selected={i === hi}>
-                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)} className={cn("flex min-h-11 w-full items-center rounded-lg px-2 text-left sm:min-h-9", i === hi && "bg-primary-soft")}><PersonOption person={p} /></button>
+                <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => pick(p)} className={cn("flex min-h-11 w-full items-center rounded-lg px-2 text-left sm:min-h-9", i === hi && "bg-primary-soft")}><PersonOption person={p} />{p.will_watch && <span className="ml-auto shrink-0 pl-2 text-xs text-muted-foreground">Thêm vào theo dõi</span>}</button>
               </li>
             ))}
           </ul>
         )}
+        {nobody && <p role="status" data-testid="mention-none" className={cn("absolute inset-x-0 z-20 rounded-pop bg-card px-3 py-2 text-xs text-muted-foreground shadow-pop", up ? "bottom-full mb-1" : "top-full mt-1")}>Không tìm thấy người phù hợp</p>}
         <input ref={fileInput} type="file" multiple hidden onChange={(e) => void attach(e.target.files)} data-testid="comment-file-input" />
         {files.length < MAX_FILES && <button type="button" className="grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-card hover:text-foreground disabled:opacity-50" disabled={uploading} onClick={() => fileInput.current?.click()} aria-label="Đính file vào bình luận" title="Đính file"><Paperclip size={15} aria-hidden /></button>}
         {onCancel && <Button variant="ghost" className="!h-7 !min-h-7 !px-2 text-xs" onClick={onCancel}>Huỷ</Button>}
         {(text.trim() || !!onCancel) && <Button loading={busy} disabled={!text.trim()} className="!h-7 !min-h-7 !px-3 text-xs" onClick={() => void submit()} data-testid="comment-send">{submitLabel}</Button>}
       </div>
+      {askPublic && <ConfirmDialog title={`Thêm ${(() => { const n = activeMentions(text.trim(), picks).filter((m) => m.id !== meId).map((m) => m.name); return n.length >= 4 ? `${n.slice(0, 2).join(", ")} và ${n.length - 2} người khác` : n.join(", "); })()} theo dõi việc này`} message={null} confirmLabel="Thêm và gửi" cancelLabel="Huỷ" onClose={() => setAskPublic(false)} onConfirm={() => { setAskPublic(false); void submit(true); }} />}
       {error && <p role="alert" className="text-xs text-bad" data-testid="comment-error">{error}</p>}
       {files.length > 0 && (
         <ul className="flex flex-col gap-1" data-testid="comment-draft-files">

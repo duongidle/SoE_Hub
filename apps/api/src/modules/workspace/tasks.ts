@@ -685,16 +685,23 @@ export async function addWatcher(ctx: Ctx, i: { id: string; user_id: string }): 
   if (!self && !r.full && !r.isAssignee) throw new AppError("forbidden", "Bạn không thêm người theo dõi được.");
   if (!isOpen(t.status)) throw invalid("task_closed", "Việc đã đóng.");
   if (!self) await assertPeople(ctx, [i.user_id]);
-  const cur = await watcherIds(ctx.db, t.id);
-  if (cur.includes(i.user_id)) return { watchers: cur, is_private: t.isPrivate };
+  return insertWatcher(ctx, t, i.user_id, await watcherIds(ctx.db, t.id), {});
+}
+
+/**
+ * The core of adding one follower (history, privacy, audit, the task-updated event), used by `addWatcher` and by a comment that names a person who is not in the task (`quiet`: no task-updated
+ * notification, the comment's own notification is the only one the person gets). The caller has checked who may add whom. Already following: nothing changes; 20 followers: `too_many_watchers`.
+ */
+export async function insertWatcher(ctx: Ctx, t: TaskRow, userId: string, cur: string[], opts: { quiet?: boolean }): Promise<{ watchers: string[]; is_private: boolean }> {
+  if (cur.includes(userId)) return { watchers: cur, is_private: t.isPrivate };
   if (cur.length >= MAX_WATCHERS) throw invalid("too_many_watchers", `Tối đa ${MAX_WATCHERS} người theo dõi.`);
-  await ctx.db.insert(wsTaskWatchers).values({ taskId: t.id, userId: i.user_id });
-  const next = [...cur, i.user_id];
+  await ctx.db.insert(wsTaskWatchers).values({ taskId: t.id, userId });
+  const next = [...cur, userId];
   const changed = await recomputePrivacy(ctx.db, { ids: [t.id] });
   const wchanges = [{ field: "watchers", old: cur, new: next }, ...changed.map((c) => ({ field: "is_private", old: t.isPrivate, new: c.isPrivate }))];
   await logHistory(ctx, t.id, wchanges);
   ctx.audit({ type: "ws_task", id: t.id, details: { action: "watcher_add" } });
-  await emitTaskUpdated(ctx, { ...t, isPrivate: changed[0]?.isPrivate ?? t.isPrivate }, wchanges);
+  if (!opts.quiet) await emitTaskUpdated(ctx, { ...t, isPrivate: changed[0]?.isPrivate ?? t.isPrivate }, wchanges);
   return { watchers: next, is_private: changed[0]?.isPrivate ?? t.isPrivate };
 }
 

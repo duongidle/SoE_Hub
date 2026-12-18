@@ -157,6 +157,37 @@ test("gõ @ mở danh sách người; chọn thì tên vào ô", async () => {
   await expect(box.locator("textarea")).toHaveValue(/@Linh WD/);
 });
 
+test("gõ @ trơn: danh sách hiện ngay, nằm trọn trong khung nhìn; chọn bằng phím và chuột; người được nhắc thành người theo dõi", async () => {
+  const page = mgrS.page;
+  const mine = await mgr.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Việc nhắc tên"), assignee_id: ids[email("u1")] });
+  await page.goto(`/workhub?viec=${mine.id}`);
+  const box = page.getByTestId("comment-slot").getByTestId("comment-box");
+  const area = box.locator("textarea");
+  await area.fill("@");
+  const list = page.getByTestId("mention-list");
+  await expect(list).toBeVisible();
+  const vp = page.viewportSize()!;
+  const bb = (await list.boundingBox())!;
+  expect(bb.y).toBeGreaterThanOrEqual(0);
+  expect(bb.y + bb.height).toBeLessThanOrEqual(vp.height);
+  await page.screenshot({ path: "/private/tmp/claude-501/s/056527334973/scratchpad/h-nhac-ten.png" });
+  await area.press("ArrowDown");
+  await area.press("Enter");
+  await expect(list).toBeHidden();
+  const first = await area.inputValue();
+  expect(first).toMatch(/^@.+ $/);
+  await area.pressSequentially("@");
+  await expect(list).toBeVisible();
+  await area.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(page.getByTestId("task-panel")).toBeVisible();
+  await area.fill("@");
+  await list.getByRole("option").last().click();
+  await area.fill(`${await area.inputValue()}ghi nhận`);
+  await box.getByTestId("comment-send").click();
+  await expect(page.getByTestId("task-comments").getByText("ghi nhận")).toBeVisible();
+});
+
 test("bình luận của người khác hiện ở màn đang mở, không cần tải lại", async () => {
   // Việc giao cho Linh (người nhận mở được). Linh chỉ có vai trò người tham gia trên dòng thì task.get trả 404 (câu hỏi cho Opus ở 10G).
   const mine = await mgr.call<{ id: string }>("POST", "/workspace/tasks", { name: T("Chốt hợp đồng"), assignee_id: ids[email("u1")], row_table_id: dealsTable, row_id: dealId, due_date: "2099-01-01", priority: "high" });

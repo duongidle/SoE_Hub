@@ -25,6 +25,7 @@ const got = async (w: Who, type: string, part: string) => {
   const r = (await call(w)("notification.list", { limit: 200 })) as { items: { type: string; body: string }[] };
   return r.items.filter((n) => n.type === type && n.body.includes(part));
 };
+const watchersOf = async (id: string) => ((await t.c.db.db.execute(sql`SELECT user_id FROM ws_task_watchers WHERE /*scope:system*/ task_id = ${id}::uuid`)).rows as { user_id: string }[]).map((x) => x.user_id);
 const on = (type: "task" | "list" | "row", id: string, table_id?: string) => ({ object_type: type, object_id: id, ...(table_id ? { table_id } : {}) });
 
 beforeAll(async () => {
@@ -106,8 +107,46 @@ describe("comments on a task", () => {
     expect(mine.is_private).toBe(true);
     await call("userA1")("workspace.comment.create", { ...on("task", mine.id), body: "ghi chú riêng" });
     for (const w of ["userA2", "leaderA", "mgrA"] as Who[]) expect((await fails(call(w)("workspace.comment.list", on("task", mine.id)))).code).toBe("not_found");
-    expect((await fails(call("userA1")("workspace.comment.create", { ...on("task", mine.id), body: "gọi", mentions: [org.mgrA.id] }))).details.reason).toBe("mention_cannot_see");
+    // naming another person makes it public: refused without the confirm flag, then the person becomes a follower
+    expect((await fails(call("userA1")("workspace.comment.create", { ...on("task", mine.id), body: "gọi", mentions: [org.mgrA.id] }))).details.reason).toBe("private_task_needs_confirm");
+    expect((await fails(call("userA1")("workspace.comment.create", { ...on("task", mine.id), body: "gọi", mentions: [org.userB1.id], confirm_public: true }))).details.reason).toBe("mention_cannot_see");
+    await call("userA1")("workspace.comment.create", { ...on("task", mine.id), body: "gọi", mentions: [org.mgrA.id], confirm_public: true });
+    const after = await call("userA1")("workspace.task.get", { id: mine.id });
+    expect(after.is_private).toBe(false);
+    expect(await watchersOf(mine.id)).toContain(org.mgrA.id);
     await drainOutbox(t);
+  });
+
+  it("a mention adds the person as a follower (Dương 18/12): one notification, edit adds too, no removal, rights and cap", async () => {
+    const task = await call("userA1")("workspace.task.create", { name: note("Việc nhắc theo dõi"), assignee_id: org.userA2.id });
+    const watchers = () => watchersOf(task.id);
+    // the writer without the right to add (a plain viewer) cannot name someone who does not see the task
+    const sug = (await call("userA1")("workspace.comment.mentionable", { ...on("task", task.id), q: "" })).items as { id: string; will_watch?: boolean }[];
+    expect(sug.find((x) => x.id === org.userA2.id)?.will_watch).toBeUndefined();
+    expect(sug.find((x) => x.id === org.leaderA.id)?.will_watch).toBe(true);
+    const m = note("nhắc");
+    await call("userA1")("workspace.comment.create", { ...on("task", task.id), body: m, mentions: [org.leaderA.id] });
+    expect(await watchers()).toContain(org.leaderA.id);
+    expect(await got("leaderA", T.workspaceComment, m)).toHaveLength(0);
+    // one notification only: the mention (no "followed" notice for the same comment)
+    await drainOutbox(t);
+    const all = (await call("leaderA")("notification.list", { limit: 200 })) as { items: { body: string }[] };
+    expect(all.items.filter((n) => n.body.includes(m))).toHaveLength(1);
+    // deleting the comment keeps the follower; naming again does not duplicate
+    const c2 = await call("userA1")("workspace.comment.create", { ...on("task", task.id), body: note("lại"), mentions: [org.leaderA.id] });
+    await call("userA1")("workspace.comment.delete", { id: c2.id });
+    expect((await watchers()).filter((x) => x === org.leaderA.id)).toHaveLength(1);
+    // editing to name a new person adds them
+    const c3 = await call("userA1")("workspace.comment.create", { ...on("task", task.id), body: note("sửa") });
+    await call("userA1")("workspace.comment.update", { id: c3.id, body: note("sửa 2"), mentions: [org.mgrA.id] });
+    expect(await watchers()).toContain(org.mgrA.id);
+    // someone outside the tree is refused
+    expect((await fails(call("userA1")("workspace.comment.create", { ...on("task", task.id), body: "x", mentions: [org.userB1.id] }))).details.reason).toBe("mention_cannot_see");
+    // a follower who only watches may name a person who already sees the task (the Leader sees it), who then follows it
+    const t2 = await call("userA1")("workspace.task.create", { name: note("Việc người xem"), assignee_id: org.userA1.id });
+    await call("userA1")("workspace.task.watcher.add", { id: t2.id, user_id: org.userA2.id });
+    await call("userA2")("workspace.comment.create", { ...on("task", t2.id), body: "x", mentions: [org.leaderA.id] });
+    expect(await watchersOf(t2.id)).toContain(org.leaderA.id);
   });
 
   it("a public task attached to a row is commented by who sees the row", async () => {

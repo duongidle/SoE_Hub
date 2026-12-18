@@ -183,7 +183,7 @@ export interface MatrixTask { id: string; name: string; status: string; priority
 export interface MatrixData { today: string; urgent_days: number; tasks: MatrixTask[] }
 
 export type CommentObject = "task" | "list" | "row";
-export interface CommentTarget { type: CommentObject; id: string; /** The Datahub table, required for a row. */ tableId?: string; /** A task opened from the row it is attached to (the way in of someone who only sees the row). */ rowId?: string }
+export interface CommentTarget { type: CommentObject; id: string; /** A private task: mentioning another person makes it public, the box asks first. */ isPrivate?: boolean; /** The Datahub table, required for a row. */ tableId?: string; /** A task opened from the row it is attached to (the way in of someone who only sees the row). */ rowId?: string }
 export interface CommentItem {
   id: string;
   object_type: CommentObject;

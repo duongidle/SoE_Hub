@@ -13,7 +13,7 @@ import { CommentFileOut, commentFiles, MAX_COMMENT_FILES, setCommentFiles, trash
 import { emitComment, emitContentMention } from "./events";
 import { addNoteAnchor, loadList } from "./lists";
 import { assertRowSeen } from "./row-access";
-import { addContentAnchor, loadTask, type Ctx } from "./tasks";
+import { addContentAnchor, assertPeople, insertWatcher, isOpen, loadTask, MAX_WATCHERS, rightsOf, watcherIds, type Ctx } from "./tasks";
 import { fold } from "./quick-add";
 import { recomputePrivacy, viewerOf } from "./visibility";
 
@@ -102,11 +102,56 @@ async function mustSee(ctx: Ctx, t: Target): Promise<Seen> {
 
 /** Every named person must see the object, or the call fails and says who (design 6: "báo lỗi ngay ở ô nhập"). */
 async function checkMentions(ctx: Ctx, t: Target, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
   const blind: string[] = [];
   // Another person sees a task attached to a row also through that row (as before), so their check uses the attached row.
   const other = forOthers(t);
   await Promise.all(ids.map(async (id) => ((await seeObject(asUser(ctx, id), other)) ? undefined : void blind.push(id))));
   if (blind.length > 0) throw new AppError("validation_error", "Có người được nhắc tên không xem được nội dung này.", { reason: "mention_cannot_see", user_ids: blind });
+}
+
+/**
+ * A comment of a task that names people (Dương 18/12): the people named who are not in the task (not the giver, the receiver, the current approver or a follower) become followers, in the same
+ * transaction. A person who already sees the task is always allowed; a person who does not see it is allowed only when the writer may add followers (the giver's side or the receiver) and the person is
+ * in the writer's tree. A private task becomes public by this (the named person sees it), so it needs `confirm_public`. 20 followers: those who see the task are named without being added, the others are refused.
+ * Returns the people to add; `applyWatchers` adds them. Anything that is not a task keeps the old rule (every person named must see the object).
+ */
+async function planMentions(ctx: Ctx, t: Target, ids: string[], confirmPublic: boolean | undefined): Promise<string[]> {
+  if (t.type !== "task") { await checkMentions(ctx, t, ids); return []; }
+  if (ids.length === 0) return [];
+  const v = await viewerOf(ctx);
+  const task = await loadTask(ctx, v, t.id);
+  const r = await rightsOf(ctx, v, task);
+  const cur = await watcherIds(ctx.db, task.id);
+  const inTask = new Set([task.assignerId, ...(task.assigneeId ? [task.assigneeId] : []), ...(task.currentApproverId ? [task.currentApproverId] : []), ...cur]);
+  const other = forOthers(t);
+  const seen = await Promise.all(ids.map(async (id) => !!(await seeObject(asUser(ctx, id), other))));
+  const blind = ids.filter((_, k) => !seen[k]);
+  if (blind.length > 0 && !r.full && !r.isAssignee) throw new AppError("validation_error", "Có người được nhắc tên không xem được nội dung này.", { reason: "mention_cannot_see", user_ids: blind });
+  if (blind.length > 0) {
+    // Someone outside the writer's tree (or not using Workhub) cannot be added: the old refusal.
+    try { await assertPeople(ctx, blind); } catch { throw new AppError("validation_error", "Có người được nhắc tên không xem được nội dung này.", { reason: "mention_cannot_see", user_ids: blind }); }
+  }
+  const add = ids.filter((id) => !inTask.has(id));
+  if (add.length === 0) return [];
+  const addBlind = add.filter((id) => blind.includes(id));
+  if (!isOpen(task.status)) {
+    if (addBlind.length > 0) throw new AppError("validation_error", "Việc đã đóng: không thêm được người theo dõi.", { reason: "task_closed" });
+    return [];
+  }
+  const room = MAX_WATCHERS - cur.length;
+  if (addBlind.length > room) throw new AppError("validation_error", `Tối đa ${MAX_WATCHERS} người theo dõi.`, { reason: "too_many_watchers" });
+  const toAdd = [...addBlind, ...add.filter((id) => !blind.includes(id))].slice(0, Math.max(room, 0));
+  if (toAdd.length > 0 && task.isPrivate && !confirmPublic) throw new AppError("validation_error", "Việc riêng tư sẽ thành việc công khi nhắc người khác. Xác nhận để tiếp tục.", { reason: "private_task_needs_confirm", user_ids: toAdd });
+  return toAdd;
+}
+
+async function applyWatchers(ctx: Ctx, t: Target, ids: string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const v = await viewerOf(ctx);
+  const task = await loadTask(ctx, v, t.id);
+  let cur = await watcherIds(ctx.db, task.id);
+  for (const id of ids) cur = (await insertWatcher(ctx, task, id, cur, { quiet: true })).watchers;
 }
 
 const excerpt = (s: string): string => (s.length > EXCERPT ? `${s.slice(0, EXCERPT - 1)}…` : s);
@@ -295,7 +340,7 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
     permission: READ,
     aiAllowed: true,
     input: z.object({ ...Obj, q: z.string().trim().max(60).default("") }),
-    output: z.object({ items: z.array(z.object({ id: Id, full_name: z.string() })) }),
+    output: z.object({ items: z.array(z.object({ id: Id, full_name: z.string(), will_watch: z.boolean().optional().describe("Chỉ với việc: người này chưa nằm trong việc, nhắc tên sẽ thêm vào người theo dõi.") })) }),
     http: { method: "GET", path: "/workspace/comments/mentionable" },
     handler: async (ctx, i) => {
       const t = targetOf(i);
@@ -306,12 +351,27 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
       const r = await ctx.db.execute(sql`SELECT u.id, u.full_name FROM users u JOIN org_memberships m ON m.user_id = u.id /*scope:system*/
         WHERE m.manager_id = ${principal.managerId}::uuid AND m.valid_to IS NULL AND u.kind = 'person' AND u.status = 'active' AND u.roles && ARRAY['manager','leader','user']::text[] ORDER BY u.full_name, u.id`);
       const hits = (r.rows as { id: string; full_name: string }[]).filter((u) => key === "" || fold(u.full_name).includes(key));
-      const out: { id: string; full_name: string }[] = [];
+      const out: { id: string; full_name: string; will_watch?: boolean }[] = [];
+      // A task: the writer who may add followers (giver's side, receiver) also gets the people of the tree who do not see it yet (they become followers); people already in the task come first.
+      let canAdd = false;
+      let inTask = new Set<string>();
+      if (t.type === "task") {
+        const v = await viewerOf(ctx);
+        const task = await loadTask(ctx, v, t.id);
+        const r = await rightsOf(ctx, v, task);
+        canAdd = (r.full || r.isAssignee) && isOpen(task.status);
+        inTask = new Set([task.assignerId, ...(task.assigneeId ? [task.assigneeId] : []), ...(task.currentApproverId ? [task.currentApproverId] : []), ...(await watcherIds(ctx.db, task.id))]);
+      }
       // The first people by name that really see the object; the test is the one `create` uses, so a suggestion is never refused later.
-      for (let at = 0; at < hits.length && out.length < MENTIONABLE_MAX; at += 20) {
-        const batch = hits.slice(at, at + 20);
+      const ordered = [...hits.filter((u) => inTask.has(u.id)), ...hits.filter((u) => !inTask.has(u.id))];
+      for (let at = 0; at < ordered.length && out.length < MENTIONABLE_MAX; at += 20) {
+        const batch = ordered.slice(at, at + 20);
         const seen = await Promise.all(batch.map((u) => seeObject(asUser(ctx, u.id), forOthers(t))));
-        batch.forEach((u, k) => seen[k] && out.length < MENTIONABLE_MAX && out.push(u));
+        batch.forEach((u, k) => {
+          if (out.length >= MENTIONABLE_MAX) return;
+          if (t.type === "task" && !inTask.has(u.id) && (canAdd || seen[k])) out.push({ ...u, will_watch: true });
+          else if (seen[k]) out.push(u);
+        });
       }
       return { items: out };
     },
@@ -324,7 +384,7 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
     permission: WRITE,
     aiAllowed: true,
     audit: "write",
-    input: z.object({ ...Obj, body: Body, mentions: Mentions, parent_id: Id.optional(), anchor: AnchorIn.optional().describe("Bình luận gắn vào một đoạn chữ của Mô tả, Kết quả hoặc Ghi chú list: id của mark `commentAnchor` đã lưu trong nội dung, kèm trích đoạn gốc. Dùng khi người viết đã tự lưu mark; người chỉ đọc vùng dùng `anchor_range`."), anchor_range: AnchorRangeIn.optional().describe("Bình luận theo đoạn cho MỌI người xem được đối tượng (kể cả người chỉ đọc vùng): vị trí đoạn đã chọn và phiên bản nội dung đang xem; máy chủ tự gắn mark vào nội dung trong cùng giao dịch, không tạo phiên bản nội dung, không đổi chữ. Lệch phiên bản: conflict. Không dùng cùng `anchor`."), file_ids: z.array(Id).max(MAX_COMMENT_FILES).default([]).describe("File đã tải lên (Module 0), của chính bạn, tối đa 5.") }),
+    input: z.object({ ...Obj, body: Body, mentions: Mentions, confirm_public: z.boolean().optional().describe("Việc riêng tư: nhắc người khác sẽ thành việc công, gửi true để xác nhận (thiếu thì lỗi reason private_task_needs_confirm)."), parent_id: Id.optional(), anchor: AnchorIn.optional().describe("Bình luận gắn vào một đoạn chữ của Mô tả, Kết quả hoặc Ghi chú list: id của mark `commentAnchor` đã lưu trong nội dung, kèm trích đoạn gốc. Dùng khi người viết đã tự lưu mark; người chỉ đọc vùng dùng `anchor_range`."), anchor_range: AnchorRangeIn.optional().describe("Bình luận theo đoạn cho MỌI người xem được đối tượng (kể cả người chỉ đọc vùng): vị trí đoạn đã chọn và phiên bản nội dung đang xem; máy chủ tự gắn mark vào nội dung trong cùng giao dịch, không tạo phiên bản nội dung, không đổi chữ. Lệch phiên bản: conflict. Không dùng cùng `anchor`."), file_ids: z.array(Id).max(MAX_COMMENT_FILES).default([]).describe("File đã tải lên (Module 0), của chính bạn, tối đa 5.") }),
     output: CommentOut,
     http: { method: "POST", path: "/workspace/comments" },
     handler: async (ctx, i) => {
@@ -341,7 +401,8 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
         replyTo = p.created_by;
       }
       const mentions = [...new Set(i.mentions)];
-      await checkMentions(ctx, t, mentions.filter((x) => x !== me));
+      const toWatch = await planMentions(ctx, t, mentions.filter((x) => x !== me), i.confirm_public);
+      await applyWatchers(ctx, t, toWatch);
       // The mark goes into the content last of the checks and first of the writes, in the same transaction as the comment: a refused comment leaves no mark.
       const anchor = i.anchor_range ? await placeAnchor(ctx, t, i.anchor_range, i.parent_id) : (i.anchor ?? null);
       const id = newId();
@@ -363,7 +424,7 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
     permission: WRITE,
     aiAllowed: true,
     audit: "write",
-    input: z.object({ id: Id, body: Body, mentions: Mentions, file_ids: z.array(Id).max(MAX_COMMENT_FILES).optional().describe("Đủ bộ file mới của bình luận (bỏ file nào thì file đó vào thùng rác); bỏ trống = giữ nguyên.") }),
+    input: z.object({ id: Id, body: Body, mentions: Mentions, confirm_public: z.boolean().optional().describe("Như workspace.comment.create."), file_ids: z.array(Id).max(MAX_COMMENT_FILES).optional().describe("Đủ bộ file mới của bình luận (bỏ file nào thì file đó vào thùng rác); bỏ trống = giữ nguyên.") }),
     output: CommentOut,
     http: { method: "PATCH", path: "/workspace/comments/:id" },
     handler: async (ctx, i) => {
@@ -372,7 +433,8 @@ export function workspaceCommentOperations(cfg: Config, storage: StorageDriver) 
       if (row.created_by !== ctx.actor.userId) throw new AppError("forbidden", "Chỉ người viết sửa được bình luận của mình.");
       const mentions = [...new Set(i.mentions)];
       const fresh = mentions.filter((x) => !row.mentions.includes(x) && x !== ctx.actor.userId);
-      await checkMentions(ctx, target, fresh);
+      const toWatch = await planMentions(ctx, target, fresh, i.confirm_public);
+      await applyWatchers(ctx, target, toWatch);
       if (i.file_ids) await setCommentFiles(ctx, cfg, row.id, i.file_ids);
       if (i.body === row.body && mentions.length === row.mentions.length && fresh.length === 0) return oneOf(ctx, row.id);
       await ctx.db.insert(commentVersions).values({ commentId: row.id, body: row.body, savedBy: ctx.actor.userId });

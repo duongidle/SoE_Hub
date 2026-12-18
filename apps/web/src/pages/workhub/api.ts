@@ -42,7 +42,7 @@ export const useComments = (t: CommentTarget, enabled = true) =>
 
 /** People who can be named with "@" on this object: only those who see it, so a suggestion is never refused when the comment is sent (design 6). */
 export const mentionable = (t: CommentTarget, q: string) =>
-  api<{ items: { id: string; full_name: string }[] }>("GET", `/workspace/comments/mentionable${qs({ object_type: t.type, object_id: t.id, table_id: t.tableId, row_id: t.rowId, q })}`).then((r) => r.items as PersonInfo[]);
+  api<{ items: { id: string; full_name: string; will_watch?: boolean }[] }>("GET", `/workspace/comments/mentionable${qs({ object_type: t.type, object_id: t.id, table_id: t.tableId, row_id: t.rowId, q })}`).then((r) => r.items as (PersonInfo & { will_watch?: boolean })[]);
 
 /** My own order of the tasks inside the groups of one list (kept on the server, the same on every device). */
 export const useListOrder = (listId: string) => useQuery({ queryKey: [WS, "list-order", listId], queryFn: () => api<ListOrder>("GET", `/workspace/lists/${listId}/order`), staleTime: 30_000 });
