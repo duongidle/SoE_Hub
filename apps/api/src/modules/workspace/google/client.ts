@@ -91,7 +91,7 @@ export interface TokenSet { accessToken: string; refreshToken: string | null; sc
 export class GoogleRevokedError extends Error {}
 
 export interface GoogleApi {
-  authUrl(o: { state: string; scopes: string[]; redirectUri: string }): string;
+  authUrl(o: { state: string; scopes: string[]; redirectUri: string; loginHint?: string }): string;
   exchangeCode(code: string, redirectUri: string): Promise<TokenSet>;
   refresh(refreshToken: string): Promise<{ accessToken: string; expiresIn: number }>;
   revoke(token: string): Promise<void>;
@@ -254,9 +254,11 @@ function realApi(cfg: Config): GoogleApi {
   /** Query of a write: who is told (`sendUpdates`) and whether Meet may be made (`conferenceDataVersion`). */
   const wq = (u: SendUpdates, meet?: boolean) => `?sendUpdates=${u}&conferenceDataVersion=${meet ? 1 : 0}&fields=${encodeURIComponent(DETAIL_FIELDS)}`;
   return {
-    authUrl({ state, scopes, redirectUri }) {
+    authUrl({ state, scopes, redirectUri, loginHint }) {
       const u = new URL("https://accounts.google.com/o/oauth2/v2/auth");
-      u.search = new URLSearchParams({ client_id: cfg.GOOGLE_CLIENT_ID!, redirect_uri: redirectUri, response_type: "code", scope: scopes.join(" "), state, access_type: "offline", prompt: "consent", include_granted_scopes: "true" }).toString();
+      const q = new URLSearchParams({ client_id: cfg.GOOGLE_CLIENT_ID!, redirect_uri: redirectUri, response_type: "code", scope: scopes.join(" "), state, access_type: "offline", prompt: "consent", include_granted_scopes: "true" });
+      if (loginHint) q.set("login_hint", loginHint);
+      u.search = q.toString();
       return u.toString();
     },
     async exchangeCode(code, redirectUri) {

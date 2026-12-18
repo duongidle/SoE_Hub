@@ -761,3 +761,7 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 - **Lỗi sửa kèm:** thêm hai người liên tiếp ở ô "Tìm người" có thể mất người thứ nhất (cả hai lần ghi cùng đi từ danh sách cũ); nay `useOverlay` đọc danh sách mới nhất từ bộ nhớ truy vấn.
 - **Lưới:** bỏ `maxHeight: 60dvh` của vùng giờ (lấp hết chiều cao còn lại, cuộn trong); mở màn cuộn tới 1 giờ trước giờ hiện tại khi hôm nay nằm trong tuần/ngày đang xem, không thì 8:00; nhãn "Cả ngày" `whitespace-nowrap`.
 - **Test:** `calendar.spec.ts` thêm 3 ca (tìm người + ba mức access + tick + bỏ + pref; lời mời + hỏi phạm vi; kéo thường và kéo chuỗi lặp). Pref `calendar.overlay` giả bằng `page.route` (ghi mỗi lần PUT). `workhub-google.spec.ts` ca Lịch đổi sang `calendar.event.list`, thêm sửa tiêu đề sự kiện từ Workhub.
+
+## 10U-C: login_hint khi nối Google (18/12/2026)
+
+- Dương 18/12: login_hint, không ràng buộc email. `workspace.google.connect` gửi email SoE của người bấm làm `login_hint` (`GoogleApi.authUrl` nhận `loginHint?`, bỏ qua khi trống); chỉ là gợi ý cho Google chọn sẵn tài khoản, không bắt email Google trùng email SoE, không chặn gì thêm.

@@ -97,7 +97,9 @@ export function workspaceGoogleOperations(cfg: Config) {
       handler: async (ctx, i) => {
         assertGoogleConfigured(cfg);
         const state = signState(cfg, { u: ctx.actor.userId, c: i.calendar, d: i.drive, exp: Date.now() + STATE_TTL_MS });
-        return { url: googleApi(cfg).authUrl({ state, scopes: scopesFor(i), redirectUri: linkRedirectUri(cfg) }) };
+        // Only a hint for Google's account chooser: the linked Google email may differ from the SoE email.
+        const me = (await ctx.db.execute(sql`SELECT email FROM users /*scope:system*/ WHERE id = ${ctx.actor.userId}::uuid`)).rows[0] as { email: string | null } | undefined;
+        return { url: googleApi(cfg).authUrl({ state, scopes: scopesFor(i), redirectUri: linkRedirectUri(cfg), loginHint: me?.email || undefined }) };
       },
     }),
     defineCommand({

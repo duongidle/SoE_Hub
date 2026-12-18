@@ -29,9 +29,9 @@ const stamp = (): string => new Date((stampLast = Math.max(Date.now(), stampLast
 type Fev = GoogleEvent & { cal?: string };
 const state = { events: [] as GoogleEvent[], writes: [] as string[], files: {} as Record<string, DriveMeta>, revoked: false, requestedScopes: [] as string[], revokedTokens: [] as string[], driveDown: false };
 const fake: GoogleApi = {
-  authUrl: ({ state: s, scopes }) => {
+  authUrl: ({ state: s, scopes, loginHint }) => {
     state.requestedScopes = scopes;
-    return `https://accounts.example/auth?state=${s}`;
+    return `https://accounts.example/auth?state=${s}${loginHint ? `&login_hint=${encodeURIComponent(loginHint)}` : ""}`;
   },
   exchangeCode: async (code) => ({ accessToken: "at-" + code, refreshToken: "rt-secret-1", scope: state.requestedScopes.join(" "), email: "a1@example.com", expiresIn: 3600 }),
   refresh: async () => {
@@ -140,6 +140,12 @@ describe("not configured", () => {
 });
 
 describe("linking", () => {
+  it("the auth URL carries the SoE email as login_hint, only a hint", async () => {
+    const email = ((await db().execute(sql`SELECT email FROM users /*scope:system*/ WHERE id = ${org.userA1.id}::uuid`)).rows[0] as { email: string }).email;
+    const { url } = await userA1("workspace.google.connect", { calendar: true });
+    expect(new URL(url).searchParams.get("login_hint")).toBe(email);
+  });
+
   it("the token is stored encrypted and the callback only links the person who started", async () => {
     expect(await userA1("workspace.google.status")).toMatchObject({ configured: true, picker_configured: true, linked: false });
     const { url } = await userA1("workspace.google.connect", { calendar: true, drive: true });
