@@ -123,6 +123,7 @@ export async function setApproval(ctx: Ctx, i: z.output<typeof SetApprovalInput>
   const v = await viewerOf(ctx);
   const t = await loadTask(ctx, v, i.id);
   const r = await rightsOf(ctx, v, t);
+  if (r.isAssignee && !r.isAssigner) throw new AppError("forbidden", "Người nhận không đổi được cài đặt duyệt.", { reason: "assignee_cannot_set_approval" });
   if (!r.full) throw new AppError("forbidden", "Chỉ người giao hoặc người quản lý đổi được cài đặt duyệt.", { reason: "field_forbidden", field: "approval" });
   if (t.approval === i.approval) return t;
   const upd = (await versionedUpdate(ctx.db, wsTasks, {
@@ -197,7 +198,7 @@ export async function reassignApprover(ctx: Ctx, i: z.output<typeof ReassignInpu
   assertHumanAllowed(ctx.actor, t);
   if (t.status !== "review") throw new AppError("validation_error", "Việc không ở trạng thái Chờ duyệt.", { reason: "not_in_review" });
   const r = await rightsOf(ctx, v, t);
-  if (r.isAssignee && !r.full) throw new AppError("forbidden", "Người nhận không đổi được người duyệt.", { reason: "assignee_cannot_reassign" });
+  if (r.isAssignee && !r.isAssigner) throw new AppError("forbidden", "Người nhận không đổi được người duyệt.", { reason: "assignee_cannot_reassign" });
   if (!r.full) throw new AppError("forbidden", "Chỉ người giao hoặc người quản lý đổi được người duyệt.", { reason: "field_forbidden", field: "current_approver_id" });
   if (i.approver_id === t.assigneeId) throw new AppError("validation_error", "Người nhận việc không làm người duyệt.", { reason: "forward_to_assignee" });
   if (i.approver_id === t.currentApproverId) throw new AppError("validation_error", "Người này đang là người duyệt hiện tại.", { reason: "same_approver" });

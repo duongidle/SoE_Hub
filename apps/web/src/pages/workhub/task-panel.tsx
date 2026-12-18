@@ -7,7 +7,8 @@ import { Button, Input } from "@/components/ui/form";
 import { Drawer } from "@/components/ui/drawer";
 import { Menu, MenuItem, MenuSeparator } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
-import { PersonChip } from "@/components/ui/person";
+import { Avatar, PersonChip } from "@/components/ui/person";
+import { cn } from "@/lib/utils";
 import { Segmented } from "@/components/ui/segmented";
 import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
@@ -81,10 +82,25 @@ function Popover2({ label, open, onOpenChange, disabled, text, children }: { lab
   );
 }
 
-/** The configured approvers in order, as "Tiếp theo: B → C" (design 3.9). The server gives the list; the web only shows it. */
-function NextApprovers({ people, label }: { people: { id: string; name: string | null }[]; label: string }) {
+/**
+ * "<avatar> Name duyệt" on one line (design 3.5): one flex row, so the name and the word sit on the same baseline at the same size; a long name is cut with "…" and the word stays.
+ * (A bare inline-flex person chip inside a text line takes its baseline from the avatar, which is what made the word float above the name.)
+ */
+function ApproverLine({ id, name, lead }: { id: string; name: string; lead: string | null }) {
   return (
-    <p className="flex w-full flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground" data-testid="approval-next">
+    <span className="flex min-w-0 max-w-full items-center gap-1 text-[13px]" data-testid="approval-who" data-approver={id}>
+      {lead && <span className="shrink-0 text-muted-foreground">{lead}</span>}
+      <Avatar name={name} />
+      <span className="min-w-0 truncate" data-testid="approval-who-name">{name}</span>
+      <span className="shrink-0 text-muted-foreground">duyệt</span>
+    </span>
+  );
+}
+
+/** The configured approvers in order, as "Tiếp theo: B → C" (design 3.9). The server gives the list; the web only shows it. */
+function NextApprovers({ people, label, inRow }: { people: { id: string; name: string | null }[]; label: string; /** In a "Cần duyệt" row: every line is one row high, so the first line sits level with the label on the left. */ inRow?: boolean }) {
+  return (
+    <p className={cn("flex w-full flex-wrap items-center gap-x-1.5 text-muted-foreground", inRow ? "gap-y-0 text-[13px] [&>*]:flex [&>*]:min-h-8 [&>*]:items-center" : "gap-y-1 text-xs")} data-testid="approval-next">
       <span>{label}:</span>
       {people.map((p, i) => (
         <span key={p.id} className="inline-flex items-center gap-1.5">
@@ -94,18 +110,6 @@ function NextApprovers({ people, label }: { people: { id: string; name: string |
       ))}
     </p>
   );
-}
-
-function approvalSourceText(src: string, listName?: string): string {
-  switch (src) {
-    case "self": return "việc tự giao";
-    case "meeting": return "việc Họp";
-    case "task": return "đặt riêng cho việc";
-    case "parent": return "theo việc cha";
-    case "section": return "theo nhóm";
-    case "list": return listName ? `theo list ${listName}` : "theo list";
-    default: return "mặc định";
-  }
 }
 
 /** The frame of the detail: a fixed column (from 1280px) or the drawer. `foot` is the box to write a comment, pinned at the bottom. */
@@ -192,6 +196,11 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
   const rowEditable = !t.parent_id && (ownEdit || (asgEdit && !t.row_id));
   const selfGiven = t.assigner_id === me && t.assignee_id === me;
   const info = t.approval_info;
+  const canPickApproval = can.set_approval && t.kind !== "meeting";
+  /** The picker already says "Cần duyệt" or "Không cần duyệt" (an own value); otherwise the line states the result itself. */
+  const approvalStated = canPickApproval && info.own !== null;
+  const approverId = t.status === "review" ? t.current_approver_id : info.first_approver_id;
+  const approverChain = open && t.status !== "review" && info.next_approvers.length > 0;
   const listName = t.list_id ? listNames.get(t.list_id)?.name : undefined;
   const approverName = t.current_approver_id ? people.get(t.current_approver_id)?.full_name : undefined;
   const meetingEdit = (k: "guest" | "place" | "link", v: string) => { if ((t.meeting?.[k] ?? "") !== v) void upd({ meeting: { ...(t.meeting ?? {}), [k]: v || undefined } }); };
@@ -364,11 +373,16 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
             )}
             {t.kind !== "meeting" && <Row label="Lặp"><RecurrenceEditor task={t} editable={ownEdit && open} /></Row>}
             <Row label="Cần duyệt" testid="field-approval">
-              {can.set_approval && t.kind !== "meeting" ? (
+              {canPickApproval ? (
                 <PlainPick label="Cần duyệt" text={info.own === "required" ? "Cần duyệt" : info.own === "none" ? "Không cần duyệt" : "Theo cấp trên"} options={[{ value: "", label: "Theo cấp trên" }, { value: "required", label: "Cần duyệt" }, { value: "none", label: "Không cần duyệt" }]} onPick={(v) => void act(() => put(taskPath(t.id, "/approval"), { approval: v || null, version: t.version }))} />
               ) : null}
-              <span className="text-xs text-muted-foreground">{info.source === "meeting" ? "Việc Họp không cần duyệt" : `${info.effective === "required" ? "Cần duyệt" : "Không cần duyệt"}, ${approvalSourceText(info.source, listName)}`}</span>
-              {open && t.status !== "review" && info.effective === "required" && info.next_approvers.length > 0 && <NextApprovers people={[{ id: info.first_approver_id, name: people.get(info.first_approver_id)?.full_name ?? null }, ...info.next_approvers]} label="Người duyệt" />}
+              {info.effective === "none" ? (
+                !approvalStated && <span className="text-xs text-muted-foreground">Không cần duyệt</span>
+              ) : approverChain ? (
+                <NextApprovers people={[{ id: info.first_approver_id, name: people.get(info.first_approver_id)?.full_name ?? null }, ...info.next_approvers]} label={approvalStated ? "Người duyệt" : "Cần duyệt · Người duyệt"} inRow />
+              ) : approverId ? (
+                <ApproverLine id={approverId} name={people.get(approverId)?.full_name ?? "Một người"} lead={approvalStated ? null : "Cần duyệt ·"} />
+              ) : null}
             </Row>
             <Row label="Tag"><TagEditor taskId={t.id} tags={t.tags} editable={open} /></Row>
             <Row label="Người theo dõi" testid="field-watchers">

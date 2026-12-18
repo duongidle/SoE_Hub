@@ -159,7 +159,7 @@ export interface Rights {
   isAssignee: boolean;
   isWatcher: boolean;
   listRole: ListRole | null;
-  /** Edits every field (design 4: giver, list manager, Manager of the tree, Leader on a task with no list or in a list they manage). */
+  /** Edits every field (design 4: giver, list manager, Manager of the tree, Leader on a task with no list or in a list they manage). On a task someone else gave them, a list manager or a Leader only has the rights of the receiver (Dương 18/12/2026); the Manager of the tree keeps this, except the approval settings. */
   full: boolean;
   /** Self-assigned (giver = receiver): every field, like the giver. */
   self: boolean;
@@ -180,7 +180,7 @@ export async function rightsOf(ctx: Ctx, v: Viewer, t: TaskRow): Promise<Rights>
   const lm = listRole === "manager";
   const full =
     owner ||
-    (!t.isPrivate && (isAssigner || lm || (v.isManager && inSet(v.tree)) || (v.isLeader && inSet(v.team) && (!t.listId || lm))));
+    (!t.isPrivate && (isAssigner || (lm && !isAssignee) || (v.isManager && inSet(v.tree)) || (v.isLeader && !isAssignee && inSet(v.team) && (!t.listId || lm))));
   return { owner, isAssigner, isAssignee, isWatcher: w.rows.length > 0, listRole, full, self: isAssigner && isAssignee };
 }
 
@@ -407,6 +407,8 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
   const allowed = (k: string): boolean => {
     if (r.full || r.self) return true;
     if (r.isAssignee && ASSIGNEE_FIELDS.has(k)) return true;
+    // A list manager who is the receiver still sorts tasks between the groups of their list (not a change of the task's content), never to another list.
+    if (r.isAssignee && r.listRole === "manager" && k === "section_id" && t.listId !== null && (i.list_id === undefined || i.list_id === t.listId)) return true;
     if (r.isAssignee && ASSIGNEE_IF_EMPTY.has(k)) {
       if (k === "list_id") return t.listId === null;
       if (k === "section_id") return t.sectionId === null;
@@ -463,6 +465,13 @@ export async function updateTask(ctx: Ctx, i: UpdateInputT): Promise<TaskRow> {
     // Moving a task of a personal list to someone else would break the "own tasks only" rule of that list.
     const [l] = (await ctx.db.execute(sql`SELECT kind FROM ws_lists WHERE /*scope:system*/ id = ${t.listId}::uuid`)).rows as { kind: string }[];
     if (l?.kind === "personal" && (newAssignee !== t.assignerId || newAssigner !== t.assignerId)) throw invalid("personal_list_self_only", "List cá nhân chỉ chứa việc bạn tự giao cho mình.");
+  }
+
+  // A receiver who is not the giver cannot drop the approval by moving the task to a list or section that does not need it (design module10 3.5):
+  // the result they had before is pinned on the task itself (the history shows it).
+  if (r.isAssignee && !r.isAssigner && (set.listId !== undefined || set.sectionId !== undefined)) {
+    const next = { ...t, listId: (set.listId !== undefined ? set.listId : t.listId) as string | null, sectionId: (set.sectionId !== undefined ? set.sectionId : t.sectionId) as string | null };
+    if ((await approvalOf(ctx.db, t)).value === "required" && (await approvalOf(ctx.db, next)).value === "none") set.approval = "required";
   }
 
   // The attached row (design 5.1): both fields together; the caller must see the row they attach; a sub-task follows its parent.

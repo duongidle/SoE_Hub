@@ -269,7 +269,7 @@ export async function getTask(ctx: Ctx, id: string, rowId?: string) {
       fill_review_fields: canFillRegion("review", v, t, r),
       decide: approval.can_decide,
       request_due: open && r.isAssignee && !r.self && t.kind !== "meeting" && !!t.dueDate && !due_request,
-      set_approval: open && r.full,
+      set_approval: open && r.full && !(r.isAssignee && !r.isAssigner),
       edit_all: own,
       edit_assignee_fields: open && (r.isAssignee || own),
       complete: open && r.isAssignee,

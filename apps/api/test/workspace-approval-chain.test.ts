@@ -292,3 +292,117 @@ describe("configured approval chain of a list", () => {
     expect(await info(x.id)).toMatchObject({ current_approver_id: org.mgrA.id, next_approvers: [{ id: p1 }] });
   });
 });
+
+describe("the receiver cannot drop the approval by moving the task (design module10 3.5)", () => {
+  const nm = () => `Né duyệt ${Math.random().toString(36).slice(2, 8)}`;
+  /** A list that needs approval with a section that does not; the receiver is a member (or a list manager). */
+  const setup = async (role: "member" | "manager") => {
+    const list = await call("userA1")("workspace.list.create", { name: nm() });
+    await call("userA1")("workspace.list.member.set", { id: list.id, user_id: org.userA2.id, role });
+    const sec = await call("userA1")("workspace.section.create", { id: list.id, name: "Việc nhanh", approval: "none" });
+    return { list, sec };
+  };
+  const need = async (id: string): Promise<string> => (await call("userA1")("workspace.task.get", { id })).approval_info.effective;
+
+  it("moving to a section or a list that needs none: the task keeps needing approval (pinned on the task, in the history)", async () => {
+    for (const role of ["member", "manager"] as const) {
+      const { list, sec } = await setup(role);
+      // From the Inbox straight into the free section.
+      const a: Task = await call("userA1")("workspace.task.create", { name: "Vào nhóm tự do", assignee_id: org.userA2.id });
+      expect(await need(a.id)).toBe("required");
+      await call("userA2")("workspace.task.update", { id: a.id, version: a.version, list_id: list.id, section_id: sec.id });
+      expect(await need(a.id)).toBe("required");
+      expect((await call("userA1")("workspace.task.get", { id: a.id })).approval_info.own).toBe("required");
+      // Inside a list, then into the free section.
+      const b: Task = await call("userA1")("workspace.task.create", { name: "Đổi nhóm", assignee_id: org.userA2.id, list_id: list.id });
+      await call("userA2")("workspace.task.update", { id: b.id, version: b.version, section_id: sec.id });
+      expect(await need(b.id)).toBe("required");
+      await call("userA2")("workspace.task.complete", { id: b.id });
+      expect((await call("userA1")("workspace.task.get", { id: b.id })).status).toBe("review");
+      const hist = await call("userA1")("workspace.task.history", { id: b.id }).catch(() => null);
+      if (hist) expect(JSON.stringify(hist)).toContain("approval");
+    }
+  });
+
+  it("a sub-task follows its parent, and a bulk move by the receiver is held the same way", async () => {
+    const { list, sec } = await setup("member");
+    const p: Task = await call("userA1")("workspace.task.create", { name: "Cha", assignee_id: org.userA2.id });
+    const k: Task = await call("userA2")("workspace.task.create", { name: "Con", parent_id: p.id, assignee_id: org.userA1.id });
+    await call("userA2")("workspace.task.update", { id: p.id, version: p.version, list_id: list.id, section_id: sec.id });
+    expect(await need(p.id)).toBe("required");
+    expect(await need(k.id)).toBe("required");
+    const c: Task = await call("userA1")("workspace.task.create", { name: "Hàng loạt", assignee_id: org.userA2.id });
+    await call("userA2")("workspace.task.bulk_update", { ids: [c.id], changes: { list_id: list.id, section_id: sec.id } });
+    expect(await need(c.id)).toBe("required");
+  });
+
+  it("the giver moving the task to the free section still frees it; the receiver of a task of their own is free", async () => {
+    const { list, sec } = await setup("member");
+    const a: Task = await call("userA1")("workspace.task.create", { name: "Giao tự do", assignee_id: org.userA2.id });
+    await call("userA1")("workspace.task.update", { id: a.id, version: a.version, list_id: list.id, section_id: sec.id });
+    expect(await need(a.id)).toBe("none");
+    const own: Task = await call("userA2")("workspace.task.create", { name: "Của tôi", assignee_id: org.userA2.id });
+    await call("userA2")("workspace.task.update", { id: own.id, version: own.version, list_id: list.id, section_id: sec.id });
+    expect(await need(own.id)).toBe("none");
+  });
+
+  it("the receiver cannot set the approval or change the approver, even as list manager; the giver can", async () => {
+    const { list } = await setup("manager");
+    const x: Task = await call("userA1")("workspace.task.create", { name: "Giữ duyệt", assignee_id: org.userA2.id, list_id: list.id });
+    expect((await fails(call("userA2")("workspace.task.approval.set", { id: x.id, approval: "none" }))).code).toBe("forbidden");
+    expect((await call("userA2")("workspace.task.get", { id: x.id })).can.set_approval).toBe(false);
+    await call("userA2")("workspace.task.complete", { id: x.id });
+    expect((await fails(call("userA2")("workspace.task.approval.reassign", { id: x.id, approver_id: org.mgrA.id }))).code).toBe("forbidden");
+    expect((await call("userA1")("workspace.task.approval.reassign", { id: x.id, approver_id: org.mgrA.id })).current_approver_id).toBe(org.mgrA.id);
+  });
+});
+
+describe("a receiver who manages the list or leads the team has only the rights of the receiver (Dương 18/12/2026)", () => {
+  const nm = () => `Chỉ nhận ${Math.random().toString(36).slice(2, 8)}`;
+  const future = new Date(Date.now() + 9 * 86400_000).toISOString().slice(0, 10);
+  const later = new Date(Date.now() + 12 * 86400_000).toISOString().slice(0, 10);
+
+  it("list manager who is the receiver of a task someone else gave: no edit of the due date, the description or the approval; the giver and a task nobody holds stay as before", async () => {
+    const list = await call("userA1")("workspace.list.create", { name: nm() });
+    await call("userA1")("workspace.list.member.set", { id: list.id, user_id: org.userA2.id, role: "manager" });
+    const x: Task = await call("userA1")("workspace.task.create", { name: "Giao quản lý list", assignee_id: org.userA2.id, list_id: list.id, due_date: future, priority: "high" });
+    const g = await call("userA2")("workspace.task.get", { id: x.id });
+    expect(g.can).toMatchObject({ edit_all: false, set_approval: false, cancel: false, edit_assignee_fields: true });
+    expect((await fails(call("userA2")("workspace.task.update", { id: x.id, version: x.version, due_date: later }))).details.reason).toBe("field_forbidden");
+    expect((await fails(call("userA2")("workspace.task.update", { id: x.id, version: x.version, list_id: null }))).details.reason).toBe("field_forbidden");
+    expect((await fails(call("userA2")("workspace.task.approval.set", { id: x.id, approval: "none" }))).code).toBe("forbidden");
+    // Still sorts the task between the groups of the list; the approval is pinned when the group needs none.
+    const sec = await call("userA1")("workspace.section.create", { id: list.id, name: "Nhóm A", approval: "none" });
+    const moved = await call("userA2")("workspace.task.update", { id: x.id, version: x.version, section_id: sec.id });
+    expect(moved.section_id).toBe(sec.id);
+    expect((await call("userA1")("workspace.task.get", { id: x.id })).approval_info.effective).toBe("required");
+    // Due-date request: the receiver cannot decide their own; the giver can.
+    await call("userA2")("workspace.task.due_request.create", { id: x.id, due_date: later, reason: "Cần thêm thời gian" });
+    expect((await fails(call("userA2")("workspace.task.due_request.decide", { id: x.id, decision: "accept" }))).code).toBe("forbidden");
+    expect((await call("userA1")("workspace.task.due_request.decide", { id: x.id, decision: "accept" })).task.due_date).toBe(later);
+    // A task nobody holds: the list manager edits as before. A task the list manager gave: as before.
+    const free: Task = await call("userA1")("workspace.task.create", { name: "Chưa ai nhận", list_id: list.id, due_date: future });
+    expect((await call("userA2")("workspace.task.update", { id: free.id, version: free.version, due_date: later })).due_date).toBe(later);
+    const given: Task = await call("userA2")("workspace.task.create", { name: "Tôi giao", assignee_id: org.userA1.id, list_id: list.id, due_date: future });
+    expect((await call("userA2")("workspace.task.update", { id: given.id, version: given.version, due_date: later })).due_date).toBe(later);
+  });
+
+  it("a Leader who is the receiver cannot edit the task; the Manager of the tree keeps editing but not the approval; a task of their own list is theirs to edit", async () => {
+    const x: Task = await call("userA1")("workspace.task.create", { name: "Giao Leader", assignee_id: org.leaderA.id, due_date: future });
+    expect((await call("leaderA")("workspace.task.get", { id: x.id })).can.edit_all).toBe(false);
+    expect((await fails(call("leaderA")("workspace.task.update", { id: x.id, version: x.version, due_date: later }))).details.reason).toBe("field_forbidden");
+    const y: Task = await call("userA1")("workspace.task.create", { name: "Giao Manager", assignee_id: org.mgrA.id, due_date: future });
+    expect((await call("mgrA")("workspace.task.update", { id: y.id, version: y.version, due_date: later })).due_date).toBe(later);
+    expect((await fails(call("mgrA")("workspace.task.approval.set", { id: y.id, approval: "none" }))).code).toBe("forbidden");
+    // The receiver files the task into a list they made themselves, then tries to edit it: still no.
+    const own = await call("leaderA")("workspace.list.create", { name: nm() });
+    await call("leaderA")("workspace.task.update", { id: x.id, version: x.version, list_id: own.id });
+    const after = await call("leaderA")("workspace.task.get", { id: x.id });
+    expect(after.can).toMatchObject({ edit_all: false, set_approval: false });
+    expect((await fails(call("leaderA")("workspace.task.update", { id: x.id, version: after.version, due_date: later }))).details.reason).toBe("field_forbidden");
+    expect((await fails(call("leaderA")("workspace.task.approval.set", { id: x.id, approval: "none" }))).code).toBe("forbidden");
+    // Self-assigned stays whole.
+    const mine: Task = await call("leaderA")("workspace.task.create", { name: "Tự giao", assignee_id: org.leaderA.id, list_id: own.id, due_date: future });
+    expect((await call("leaderA")("workspace.task.update", { id: mine.id, version: mine.version, due_date: later })).due_date).toBe(later);
+  });
+});
