@@ -19,11 +19,12 @@ headers {
 body:json {
   {
     "pin": "{{pin}}",
-    "nickname": "Hà Vy"
+    "nickname": "Hà Vy",
+    "info": { "full_name": "Nguyễn Hà Vy" }
   }
 }
 
 docs {
-  Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng trong phòng). Guest không vào được.
-  Quyền: `game:room:play`.
+  Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng trong phòng). Không cần đăng nhập khi game công khai: trả cookie httpOnly `soe_play_*` (riêng của phòng) và `csrf` (gửi lại ở header X-CSRF-Token khi trả lời); `info` là các ô thông tin game yêu cầu (người dẫn phòng xem được). Phòng nội bộ: cần đăng nhập, kể cả Guest (chưa đăng nhập: 401, reason login_required). Sai PIN tính vào giới hạn 30 lần / 10 phút / IP; tối đa 300 người.
+  Quyền: không cần (phòng công khai) hoặc tài khoản đăng nhập (phòng nội bộ).
 }

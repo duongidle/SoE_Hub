@@ -18,11 +18,11 @@ headers {
 
 body:json {
   {
-    "user_id": "{{userId}}"
+    "player_id": "{{playerId}}"
   }
 }
 
 docs {
-  Mời một người chơi ra khỏi phòng. Người đó không vào lại được.
+  Mời một người chơi ra khỏi phòng. Người đó không vào lại được. Dùng player_id (mã người chơi trong game.room.state của host); user_id cũ vẫn nhận.
   Quyền: `form:form:create`.
 }

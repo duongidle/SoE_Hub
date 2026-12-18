@@ -81,12 +81,12 @@ describe("signals", () => {
   });
   it("keeps the people in the lobby and counts them", () => {
     let m = loaded();
-    m = hostReducer(m, { type: "signal", signal: sig("players", 3, { count: 1, nickname: "Lan", user_id: "u1" }) });
-    m = hostReducer(m, { type: "signal", signal: sig("players", 3, { count: 2, nickname: "Mai", user_id: "u2" }) });
-    m = hostReducer(m, { type: "signal", signal: sig("players", 3, { count: 2, nickname: "Mai", user_id: "u2" }) });
+    m = hostReducer(m, { type: "signal", signal: sig("players", 3, { count: 1, nickname: "Lan", player_id: "u1" }) });
+    m = hostReducer(m, { type: "signal", signal: sig("players", 3, { count: 2, nickname: "Mai", player_id: "u2" }) });
+    m = hostReducer(m, { type: "signal", signal: sig("players", 3, { count: 2, nickname: "Mai", player_id: "u2" }) });
     expect(m.players.map((p) => p.nickname)).toEqual(["Lan", "Mai"]);
     expect(m.state!.player_count).toBe(2);
-    m = hostReducer(m, { type: "signal", signal: sig("kick", 3, { user_id: "u1" }) });
+    m = hostReducer(m, { type: "signal", signal: sig("kick", 3, { player_id: "u1" }) });
     expect(m.players[0]!.kicked).toBe(true);
     expect(m.state!.player_count).toBe(1);
   });

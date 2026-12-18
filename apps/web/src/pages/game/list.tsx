@@ -26,7 +26,7 @@ const isLive = (s: string) => !["ended", "cancelled"].includes(s);
 interface RoomBrief { room_id: string; pin: string; status: string; host_id: string; host_name: string; players: number; created_at: string; ended_at: string | null; exported_at: string | null; is_mine: boolean }
 interface Results {
   room: { id: string; pin: string; status: string; host_name: string; created_at: string; ended_at: string | null; exported_at: string | null; question_total: number };
-  players: { user_id: string; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
+  players: { player_id: string; user_id: string | null; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
   questions: { index: number; id: string; label: string; kind: string; skipped: boolean; answered: number; right: number; wrong: number }[];
 }
 
@@ -81,7 +81,7 @@ function ResultsDialog({ roomId, onClose }: { roomId: string; onClose: () => voi
                   <thead><tr className="border-b border-border-soft text-left text-xs text-muted-foreground"><th className="px-3 py-2">Hạng</th><th className="px-3 py-2">Biệt danh</th><th className="px-3 py-2">Họ tên</th><th className="px-3 py-2 text-right">Điểm</th><th className="px-3 py-2 text-right">Câu đúng</th></tr></thead>
                   <tbody>
                     {d.players.map((p) => (
-                      <tr key={p.user_id} className="border-b border-border-soft last:border-b-0">
+                      <tr key={p.player_id} className="border-b border-border-soft last:border-b-0">
                         <td className="num px-3 py-1.5">{p.kicked ? "—" : p.rank}</td>
                         <td className="px-3 py-1.5 font-medium">{p.nickname}</td>
                         <td className="px-3 py-1.5">{p.full_name}</td>

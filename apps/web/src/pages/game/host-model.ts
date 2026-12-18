@@ -39,7 +39,7 @@ export interface PublicState {
   podium: RankEntry[] | null;
   player_count: number;
 }
-export interface HostPlayer { user_id: string; nickname: string; score: number; streak: number; kicked: boolean }
+export interface HostPlayer { player_id: string; user_id: string | null; nickname: string; score: number; streak: number; kicked: boolean }
 export interface HostExtras { players: HostPlayer[]; answered: number }
 export interface HostView { state: PublicState; host?: HostExtras }
 export interface GameSignal { room_id: string; seq: number; kind: "state" | "players" | "answered" | "kick" | "reload"; audience: "all" | "host"; data?: unknown }
@@ -172,10 +172,10 @@ export function hostReducer(m: HostModel, a: HostAction): HostModel {
       // Signals that do not move `seq` (players, answered, kick) carry the current one; a larger one means a state signal was lost.
       if (s.seq > cur.seq) return { ...m, needsReload: true, maxSeen: seen };
       if (s.kind === "players") {
-        const d = (s.data ?? {}) as { count?: number; nickname?: string; user_id?: string };
-        if (!d.user_id || !d.nickname) return { ...m, needsReload: true };
-        const known = m.players.some((p) => p.user_id === d.user_id);
-        const players = known ? m.players.map((p) => (p.user_id === d.user_id ? { ...p, nickname: d.nickname!, kicked: false } : p)) : [...m.players, { user_id: d.user_id, nickname: d.nickname, score: 0, streak: 0, kicked: false }];
+        const d = (s.data ?? {}) as { count?: number; nickname?: string; player_id?: string };
+        if (!d.player_id || !d.nickname) return { ...m, needsReload: true };
+        const known = m.players.some((p) => p.player_id === d.player_id);
+        const players = known ? m.players.map((p) => (p.player_id === d.player_id ? { ...p, nickname: d.nickname!, kicked: false } : p)) : [...m.players, { player_id: d.player_id, user_id: null, nickname: d.nickname, score: 0, streak: 0, kicked: false }];
         return { ...m, players, state: { ...cur, player_count: typeof d.count === "number" ? d.count : countOf(players) } };
       }
       if (s.kind === "answered") {
@@ -183,9 +183,9 @@ export function hostReducer(m: HostModel, a: HostAction): HostModel {
         return { ...m, answered: typeof d.answered === "number" ? d.answered : m.answered, state: typeof d.players === "number" ? { ...cur, player_count: d.players } : cur };
       }
       if (s.kind === "kick") {
-        const id = (s.data as { user_id?: string } | undefined)?.user_id;
+        const id = (s.data as { player_id?: string } | undefined)?.player_id;
         if (!id) return m;
-        const players = m.players.map((p) => (p.user_id === id ? { ...p, kicked: true } : p));
+        const players = m.players.map((p) => (p.player_id === id ? { ...p, kicked: true } : p));
         return { ...m, players, state: { ...cur, player_count: countOf(players) } };
       }
       return m;

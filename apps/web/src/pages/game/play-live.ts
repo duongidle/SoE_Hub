@@ -56,8 +56,9 @@ export function usePlayerRoom(roomId: string, userId: string | null, first: { st
       es.addEventListener(kind, (ev) => {
         try {
           const sig = JSON.parse((ev as MessageEvent<string>).data) as Partial<GameSignal>;
-          if (kind === "kick" && userId && (sig.data as { user_id?: string } | undefined)?.user_id === userId) {
-            setKicked(true);
+          // The signal names the player by code, which this screen does not keep yet (14J-B): ask the server, it answers "kicked" to the one sent out.
+          if (kind === "kick") {
+            dispatch({ type: "reload" });
             return;
           }
           dispatch({ type: "signal", signal: { room_id: roomId, seq: typeof sig.seq === "number" ? sig.seq : 0, kind, audience: "all", data: sig.data } });

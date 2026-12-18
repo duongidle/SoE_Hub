@@ -16,6 +16,6 @@ headers {
 }
 
 docs {
-  Luồng tín hiệu của một phòng (SSE). Mở được khi là host hoặc người chơi chưa bị mời ra. Sự kiện: ready, state, players (chỉ host), answered (chỉ host), kick, reload. Mỗi tín hiệu có seq; thấy seq nhảy cóc hoặc nhận reload thì gọi game.room.state.
-  Quyền: `game:room:play`.
+  Luồng tín hiệu của một phòng (SSE). Mở được khi là host, người chơi có tài khoản (kể cả Guest) hoặc người chơi ẩn danh có cookie `soe_play_*` của phòng, chưa bị mời ra. Sự kiện: ready, state, players (chỉ host), answered (chỉ host), kick (mang player_id), reload. Mỗi tín hiệu có seq; thấy seq nhảy cóc hoặc nhận reload thì gọi game.room.state.
+  Quyền: không cần (cookie của phòng) hoặc tài khoản.
 }

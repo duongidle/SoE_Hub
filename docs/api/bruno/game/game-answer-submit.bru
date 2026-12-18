@@ -25,5 +25,6 @@ body:json {
 
 docs {
   Gửi câu trả lời cho câu đang mở (mã đáp án, danh sách mã hoặc chữ). Mỗi câu một lần; chỉ trên web.
-  Quyền: `game:room:play`.
+  Người chưa đăng nhập: cookie `soe_play_*` của phòng và header `X-CSRF-Token` = `csrf` do game.room.join trả; thiếu hoặc sai: 403 csrf_failed.
+  Quyền: không cần (cookie của phòng) hoặc tài khoản người chơi (qua web).
 }

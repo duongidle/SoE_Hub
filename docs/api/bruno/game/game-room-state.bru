@@ -15,6 +15,6 @@ headers {
 }
 
 docs {
-  Trạng thái công khai của phòng (host và người chơi). Không có đáp án khi câu còn mở.
-  Quyền: `game:room:play`.
+  Trạng thái công khai của phòng (host và người chơi, có tài khoản hay không). Không có đáp án khi câu còn mở. Người chưa đăng nhập gửi cookie `soe_play_*` của phòng (Bruno gửi cookie tự động sau khi gọi game.room.join); cookie phòng khác: 404.
+  Quyền: không cần (người chơi có cookie của phòng) hoặc tài khoản đăng nhập là host hoặc người chơi.
 }

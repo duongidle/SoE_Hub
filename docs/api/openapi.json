@@ -27871,7 +27871,7 @@
     "/api/v1/game/rooms": {
       "post": {
         "operationId": "game.room.open",
-        "summary": "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, ai có PIN (trừ Guest) cũng vào được như phòng thật; không vào lịch sử, không ghi Datahub, bị xoá sau khi kết thúc.",
+        "summary": "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, ai có PIN cũng vào được như phòng thật (phòng chơi thử theo cài đặt Nội bộ hoặc Công khai của game); không vào lịch sử, không ghi Datahub, bị xoá sau khi kết thúc.",
         "tags": [
           "game"
         ],
@@ -28023,16 +28023,160 @@
         ]
       }
     },
+    "/api/v1/game/rooms/lookup": {
+      "get": {
+        "operationId": "game.room.lookup",
+        "summary": "Tra mã PIN trước khi vào: phòng nội bộ hay công khai, cần đăng nhập không, các ô thông tin phải điền. Không cần đăng nhập.",
+        "description": "Phòng nội bộ mà chưa đăng nhập chỉ trả `login_required: true`: không tên game, không câu hỏi. Mã PIN không có phòng, hoặc phòng nội bộ khi chưa đăng nhập, tính là một lần nhập sai: 30 lần sai trong 10 phút cùng một IP thì bị chặn (`rate_limited`, `reason: pin_rate`). Người đã vào phòng này (cùng trình duyệt) nhận thêm `room_id` và `nickname` để vào lại thẳng.",
+        "tags": [
+          "game"
+        ],
+        "x-command-name": "game.room.lookup",
+        "x-ai-allowed": false,
+        "x-permission": null,
+        "parameters": [
+          {
+            "name": "pin",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^\\d{6}$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "access": {
+                          "type": "string",
+                          "enum": [
+                            "internal",
+                            "public"
+                          ]
+                        },
+                        "login_required": {
+                          "type": "boolean"
+                        },
+                        "trial": {
+                          "type": "boolean"
+                        },
+                        "locked": {
+                          "type": "boolean"
+                        },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "required": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "required"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "room_id": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "nickname": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        }
+                      },
+                      "required": [
+                        "access",
+                        "login_required",
+                        "trial",
+                        "locked",
+                        "fields",
+                        "room_id",
+                        "nickname"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/game/rooms/join": {
       "post": {
         "operationId": "game.room.join",
-        "summary": "Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng người khác trong phòng). Vào lại phòng đã vào thì giữ biệt danh cũ. Guest không vào được.",
+        "summary": "Vào phòng bằng mã PIN và biệt danh (1-20 ký tự, không trùng người khác trong phòng). Phòng công khai: không cần đăng nhập, điền thêm các ô thông tin của game. Vào lại phòng đã vào thì giữ biệt danh cũ.",
+        "description": "Phòng nội bộ cần đăng nhập SoE Hub (kể cả Guest): chưa đăng nhập thì trả `unauthenticated` với `reason: login_required`. Người chưa đăng nhập vào phòng công khai nhận một cookie httpOnly riêng của phòng đó (`soe_play_*`) và `csrf`: mọi lệnh ghi sau đó (trả lời) phải gửi `csrf` trong header `X-CSRF-Token`. Mã PIN sai tính vào giới hạn 30 lần trong 10 phút cùng một IP; người vào đúng không bị đếm. Tối đa 300 người một phòng. Không qua token, kết nối AI hay automation.",
         "tags": [
           "game"
         ],
         "x-command-name": "game.room.join",
         "x-ai-allowed": false,
-        "x-permission": "game:room:play",
+        "x-permission": null,
         "parameters": [
           {
             "name": "Idempotency-Key",
@@ -28061,6 +28205,17 @@
                     "type": "string",
                     "minLength": 1,
                     "maxLength": 20
+                  },
+                  "info": {
+                    "type": "object",
+                    "propertyNames": {
+                      "type": "string",
+                      "maxLength": 30
+                    },
+                    "additionalProperties": {
+                      "type": "string",
+                      "maxLength": 500
+                    }
                   }
                 },
                 "required": [
@@ -28093,11 +28248,28 @@
                         "nickname": {
                           "type": "string"
                         },
+                        "player_id": {
+                          "type": "string",
+                          "format": "uuid",
+                          "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                        },
+                        "anonymous": {
+                          "type": "boolean"
+                        },
+                        "csrf": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
                         "state": {}
                       },
                       "required": [
                         "room_id",
                         "nickname",
+                        "player_id",
+                        "anonymous",
+                        "csrf",
                         "state"
                       ],
                       "additionalProperties": false
@@ -28109,26 +28281,6 @@
           },
           "400": {
             "description": "Dữ liệu gửi lên không hợp lệ.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
             "content": {
               "application/json": {
                 "schema": {
@@ -28177,28 +28329,20 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": [],
-            "csrfHeader": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/game/rooms/{room_id}/state": {
       "get": {
         "operationId": "game.room.state",
-        "summary": "Trạng thái công khai của phòng (host và người chơi). Không có đáp án khi câu còn mở. Host nhận thêm danh sách người chơi và số người đã trả lời. Dùng khi mở lại trang hoặc nối lại luồng.",
+        "summary": "Trạng thái công khai của phòng (host và người chơi, có tài khoản hay không). Không có đáp án khi câu còn mở. Host nhận thêm danh sách người chơi và số người đã trả lời. Dùng khi mở lại trang hoặc nối lại luồng.",
+        "description": "Người chưa đăng nhập dùng cookie của phòng (`soe_play_*`); cookie của phòng khác hoặc không có cookie thì `not_found`. `you` là người đang gọi (null với host chưa vào chơi).",
         "tags": [
           "game"
         ],
         "x-command-name": "game.room.state",
         "x-ai-allowed": false,
-        "x-permission": "game:room:play",
+        "x-permission": null,
         "parameters": [
           {
             "name": "room_id",
@@ -28226,10 +28370,47 @@
                       "type": "object",
                       "properties": {
                         "state": {},
-                        "host": {}
+                        "host": {},
+                        "you": {
+                          "anyOf": [
+                            {
+                              "type": "object",
+                              "properties": {
+                                "player_id": {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                "nickname": {
+                                  "type": "string"
+                                },
+                                "anonymous": {
+                                  "type": "boolean"
+                                },
+                                "csrf": {
+                                  "type": [
+                                    "string",
+                                    "null"
+                                  ]
+                                }
+                              },
+                              "required": [
+                                "player_id",
+                                "nickname",
+                                "anonymous",
+                                "csrf"
+                              ],
+                              "additionalProperties": false
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        }
                       },
                       "required": [
-                        "state"
+                        "state",
+                        "you"
                       ],
                       "additionalProperties": false
                     }
@@ -28240,26 +28421,6 @@
           },
           "400": {
             "description": "Dữ liệu gửi lên không hợp lệ.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "401": {
-            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
             "content": {
               "application/json": {
                 "schema": {
@@ -28298,16 +28459,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": [],
-            "csrfHeader": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/game/rooms/{room_id}/start": {
@@ -29207,12 +29359,17 @@
           }
         ],
         "requestBody": {
-          "required": true,
+          "required": false,
           "content": {
             "application/json": {
               "schema": {
                 "type": "object",
                 "properties": {
+                  "player_id": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
                   "user_id": {
                     "type": "string",
                     "format": "uuid",
@@ -29223,10 +29380,7 @@
                     "minimum": 0,
                     "maximum": 9007199254740991
                   }
-                },
-                "required": [
-                  "user_id"
-                ]
+                }
               }
             }
           }
@@ -29535,7 +29689,7 @@
         ],
         "x-command-name": "game.answer.submit",
         "x-ai-allowed": false,
-        "x-permission": "game:room:play",
+        "x-permission": null,
         "parameters": [
           {
             "name": "room_id",
@@ -29642,26 +29796,6 @@
               }
             }
           },
-          "401": {
-            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Không tìm thấy đối tượng.",
             "content": {
@@ -29712,16 +29846,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": [],
-            "csrfHeader": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/game/rooms/{room_id}/me": {
@@ -29734,7 +29859,7 @@
         ],
         "x-command-name": "game.player.me",
         "x-ai-allowed": false,
-        "x-permission": "game:room:play",
+        "x-permission": null,
         "parameters": [
           {
             "name": "room_id",
@@ -29921,26 +30046,6 @@
               }
             }
           },
-          "401": {
-            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
-          "403": {
-            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Error"
-                }
-              }
-            }
-          },
           "404": {
             "description": "Không tìm thấy đối tượng.",
             "content": {
@@ -29971,16 +30076,7 @@
               }
             }
           }
-        },
-        "security": [
-          {
-            "bearerAuth": []
-          },
-          {
-            "sessionCookie": [],
-            "csrfHeader": []
-          }
-        ]
+        }
       }
     },
     "/api/v1/game/rooms/{room_id}/results": {
@@ -30080,15 +30176,59 @@
                           ],
                           "additionalProperties": false
                         },
+                        "fields": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "key": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "required": {
+                                "type": "boolean"
+                              }
+                            },
+                            "required": [
+                              "key",
+                              "label",
+                              "required"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
                         "players": {
                           "type": "array",
                           "items": {
                             "type": "object",
                             "properties": {
-                              "user_id": {
+                              "player_id": {
                                 "type": "string",
                                 "format": "uuid",
                                 "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "user_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "info": {
+                                "type": "object",
+                                "propertyNames": {
+                                  "type": "string"
+                                },
+                                "additionalProperties": {
+                                  "type": "string"
+                                }
                               },
                               "nickname": {
                                 "type": "string"
@@ -30121,7 +30261,9 @@
                               }
                             },
                             "required": [
+                              "player_id",
                               "user_id",
+                              "info",
                               "nickname",
                               "full_name",
                               "score",
@@ -30208,6 +30350,7 @@
                       },
                       "required": [
                         "room",
+                        "fields",
                         "players",
                         "questions"
                       ],

@@ -11,7 +11,7 @@ import { StageDialog } from "./host-screens";
 
 export interface RoomResults {
   room: { id: string; form_id: string; pin: string; status: string; trial: boolean; host_name: string; created_at: string; ended_at: string | null; exported_at: string | null; question_total: number };
-  players: { user_id: string; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
+  players: { player_id: string; user_id: string | null; nickname: string; full_name: string; score: number; rank: number; correct_count: number; answered_count: number; kicked: boolean }[];
   questions: { index: number; id: string; label: string; kind: string; skipped: boolean; answered: number; right: number; wrong: number }[];
 }
 export const roomResults = (roomId: string) => api<RoomResults>("GET", `/game/rooms/${roomId}/results`);
@@ -27,7 +27,7 @@ export function ResultsDialog({ roomId, onClose }: { roomId: string; onClose: ()
               <thead><tr><th className="num">Hạng</th><th>Biệt danh</th><th>Họ tên</th><th className="num">Điểm</th><th className="num">Câu đúng</th></tr></thead>
               <tbody>
                 {q.data.players.filter((p) => !p.kicked).map((p) => (
-                  <tr key={p.user_id}><td className="num">{p.rank}</td><td>{p.nickname}</td><td>{p.full_name}</td><td className="num">{p.score.toLocaleString("vi-VN")}</td><td className="num">{p.correct_count}/{q.data.room.question_total}</td></tr>
+                  <tr key={p.player_id}><td className="num">{p.rank}</td><td>{p.nickname}</td><td>{p.full_name}</td><td className="num">{p.score.toLocaleString("vi-VN")}</td><td className="num">{p.correct_count}/{q.data.room.question_total}</td></tr>
                 ))}
               </tbody>
             </table>

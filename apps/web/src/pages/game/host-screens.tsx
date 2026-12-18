@@ -98,7 +98,7 @@ export function LobbyScreen({ s, players, busy, onLock, onStart, onCancel, onKic
       <div className="gh-count"><Users aria-hidden /><span data-testid="host-joined">{s.player_count}</span> người đã vào</div>
       <div className="gh-chips" data-testid="host-chips">
         {shown.map((p) => (
-          <button key={p.user_id} type="button" className="gh-chip" aria-label={`Mời ${p.nickname} ra`} onClick={() => onKick(p)}><span>{p.nickname}</span><X aria-hidden /></button>
+          <button key={p.player_id} type="button" className="gh-chip" aria-label={`Mời ${p.nickname} ra`} onClick={() => onKick(p)}><span>{p.nickname}</span><X aria-hidden /></button>
         ))}
         {here.length > shown.length && <span className="gh-chip">+{here.length - shown.length}</span>}
       </div>

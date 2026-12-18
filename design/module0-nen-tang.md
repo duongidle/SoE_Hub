@@ -284,7 +284,7 @@ pg-boss trên Postgres. Các job ban đầu: tính lại công thức, snapshot 
 
 - Chỉ HTTPS (HSTS). Cookie như mục 8. CSRF token cho thao tác ghi qua cookie. CSP chặt.
 - Mật khẩu băm argon2id. Đăng nhập sai nhiều lần thì khoá tạm thời.
-- Endpoint không cần đăng nhập chỉ gồm: đăng nhập, quên mật khẩu, OAuth, form công khai. Mọi trang có `noindex`.
+- Endpoint không cần đăng nhập chỉ gồm: đăng nhập, quên mật khẩu, OAuth, form công khai, **và (đổi 18/12/2026, Module 14 mục 14) vào phòng và chơi của game công khai**: `game.room.lookup`, `game.room.join`, `game.room.state`, `game.room.stream`, `game.answer.submit`, `game.player.me`. Người ẩn danh chỉ dùng được sáu lệnh này, bằng cookie httpOnly riêng của từng phòng (`soe_play_<mã phòng>`, DB chỉ lưu bản băm) và header `X-CSRF-Token` cho lệnh ghi; không có cookie phiên, không chạm API nào khác; cookie phòng A không dùng được cho phòng B. Giới hạn: đếm lần nhập SAI PIN theo IP (30 lần / 10 phút), xô giới hạn tốc độ riêng cho lệnh game của người chưa đăng nhập. Mọi trang có `noindex`.
 - Postgres và MinIO (nếu dùng) không mở ra internet.
 - Secret nằm trong biến môi trường, không nằm trong repo.
 - File export gắn tên người xuất và thời điểm.

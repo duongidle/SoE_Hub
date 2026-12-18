@@ -90,7 +90,7 @@ export function HostPage() {
         <div className="gh-screen" key={`${phase}-${s.question_index}`}>{screen}</div>
         {!model.online && <OfflineBanner />}
         {writing && !dialog && <div className="gh-toast" data-testid="host-writing">Đang ghi…</div>}
-        {confirm?.kind === "kick" && <ConfirmDialog title={`Mời ${confirm.player.nickname} ra khỏi phòng?`} confirm="Mời ra" busy={pending} onNo={() => setConfirm(null)} onYes={() => void run("kick", { user_id: confirm.player.user_id }).then(() => setConfirm(null))} />}
+        {confirm?.kind === "kick" && <ConfirmDialog title={`Mời ${confirm.player.nickname} ra khỏi phòng?`} confirm="Mời ra" busy={pending} onNo={() => setConfirm(null)} onYes={() => void run("kick", { player_id: confirm.player.player_id }).then(() => setConfirm(null))} />}
         {confirm?.kind === "cancel" && <ConfirmDialog title="Huỷ phòng?" confirm="Huỷ phòng" busy={pending} onNo={() => setConfirm(null)} onYes={() => void run("end", { seq, cancel: true }).then((v) => { setConfirm(null); if (v) close(); })} />}
         {confirm?.kind === "end" && <ConfirmDialog title="Kết thúc sớm?" text="Các câu còn lại không tính điểm." confirm="Kết thúc" busy={pending} onNo={() => setConfirm(null)} onYes={() => void run("end", { seq }).then(() => setConfirm(null))} />}
         {dialog === "results" && <ResultsDialog roomId={roomId} onClose={() => setDialog(null)} />}

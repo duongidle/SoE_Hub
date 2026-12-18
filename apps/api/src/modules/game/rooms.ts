@@ -9,7 +9,7 @@ import { GAME_DEFAULTS, GAME_FIELD_VALUE_MAX, emptyConfig, gameKindOf, gameQuest
 import { createFormIn } from "../form/ops";
 import { canEditForm } from "../form/editors";
 import type { Config } from "../../config";
-import { assertPlayChannel, csrfOfToken, findPlayer, isRoomHost, hashPlayToken, newPlayToken, playCookieName, PLAY_COOKIE_SECONDS, roleIn, seatIn } from "./identity";
+import { assertPlayChannel, csrfOfToken, findPlayer, isRoomHost, hashPlayToken, newPlayToken, playCookieName, PLAY_COOKIE_SECONDS, seatIn } from "./identity";
 import { assertPinAllowed, recordPinMiss } from "./pin-guard";
 import { Id, loadFormRow, versionConfig } from "../form/shared";
 import { scoreQuestion } from "./scoring";
@@ -186,7 +186,7 @@ export function roomOperations(cfg: Pick<Config, "AUTH_SECRET">) {
 
   defineCommand({
     name: "game.room.open",
-    summary: "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, ai có PIN (trừ Guest) cũng vào được như phòng thật; không vào lịch sử, không ghi Datahub, bị xoá sau khi kết thúc.",
+    summary: "Mở phòng từ game đã phát hành: sinh mã PIN 6 số, chụp câu hỏi và đáp án. `trial` = chơi thử, ai có PIN cũng vào được như phòng thật (phòng chơi thử theo cài đặt Nội bộ hoặc Công khai của game); không vào lịch sử, không ghi Datahub, bị xoá sau khi kết thúc.",
     ...HOST,
     input: z.object({ form_id: Id, trial: z.boolean().optional() }),
     output: StateOut,

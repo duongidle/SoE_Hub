@@ -1,0 +1,16 @@
+meta {
+  name: game.room.lookup
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/game/rooms/lookup?pin={{pin}}
+  body: none
+  auth: none
+}
+
+docs {
+  Tra mã PIN trước khi vào: phòng nội bộ hay công khai, các ô thông tin phải điền. Không cần đăng nhập. Phòng nội bộ khi chưa đăng nhập chỉ trả login_required: true (không tên game, không câu hỏi). PIN sai hoặc phòng nội bộ khi chưa đăng nhập tính một lần sai (30 lần / 10 phút / IP).
+  Quyền: không cần.
+}
