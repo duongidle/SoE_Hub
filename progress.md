@@ -4,6 +4,8 @@ Cập nhật: 16/12/2026
 
 ## Trạng thái
 
+- **KẾ HOẠCH ĐÊM 18/12 (Dương đi ngủ, giao Opus tự quyết, sáng 19/12 kiểm):** (1) đợi xong các bước đang chạy: ma trận ở Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối + stage9; rà, test phần liên quan; (2) **push `dev` và `main`** (Dương cho phép 18/12, đúng một lần này); (3) làm đợt **7S** (Module 7 mục cuối): 7S-1 → 7S-2 → 7S-3 → 7S-4, commit trên `dev`, KHÔNG push phần này. Phiên mới: xem `git log` để biết bước nào xong.
+
 - **18/12 Bỏ số thứ tự câu trong Dynamic Form + bỏ chữ "Người" ở danh sách người được điền (Sonnet, chưa push, không cần migration):** câu gọi bằng tiêu đề, bản đồ câu của bài kiểm tra thành danh sách tiêu đề (`renderer.tsx`, `names.ts`). Test: tsc (form sạch), eslint form (1 lỗi cũ `editor.tsx:73` của watch, không phải bước này), vitest `form-names` + `test/form*` 28 pass, e2e desktop `stage7` + `stage12e2` 9 pass (cổng riêng). Quyết định: `module7-quyet-dinh-khi-code.md` mục cuối.
 - **18/12 Xem trước loại biểu đồ ở menu "Thêm biểu đồ" (Sonnet, chưa push):** trỏ chuột hoặc mũi tên vào một loại thì hiện khung hình minh hoạ SVG tĩnh (`dashboard/chart-preview.tsx`, câu mô tả lấy từ `TYPE_HINTS`), không hiện ở màn cảm ứng hoặc hẹp. Test: eslint sạch; e2e desktop `stage3c1` 9 pass (cổng riêng); tsc web chỉ còn lỗi `form/renderer.tsx` của agent khác.
 - **18/12 Lịch (Sonnet, chưa push, không cần migration):** thẻ sự kiện người khác thành popup neo cạnh khối như của mình (`panel-parts.tsx`), nghỉ trưa và đêm 21h–7h tô mờ phẳng. Test: tsc, eslint sạch; e2e `calendar.spec.ts` và `workhub-workload.spec.ts` desktop: ca "tạo sự kiện" fail do giờ trong ngày (sau 19h), còn lại pass.

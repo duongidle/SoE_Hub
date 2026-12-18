@@ -475,3 +475,32 @@ Rà theo `kinh-nghiem-quyet-dinh.md`; ước 45–50M (đủ thiết kế 80–1
 - Không báo phản hồi của chính mình, bản nháp, lượt chơi thử, phiếu bị chặn spam. Không đưa nội dung trả lời vào thông báo.
 - Lúc gửi kiểm lại quyền: mất quyền xem phản hồi, form đã xoá thì không gửi. Theo giờ yên lặng và cài đặt thông báo của Module 6 như mọi loại khác.
 - Form loại game (Module 14) không có công tắc này.
+
+## Đợt 7S: Nguồn dữ liệu và hàng nhiều cột (Dương giao 18/12/2026, Opus tự quyết phạm vi)
+
+Làm theo thiết kế đã chốt 19/11 (mục 2.1, 2.5–2.8), kéo về v1.2 từ `update_v1.2.md`. Mục này chỉ ghi chỗ bổ sung hoặc nói rõ hơn; khác nhau thì mục này thắng.
+
+**Hàng nhiều cột (7S-1)**
+- Khối mới `row`: 2 hoặc 3 cột, mỗi cột chứa danh sách khối (câu hỏi, chữ, ảnh, đường kẻ, khối kết quả). Không lồng hàng trong hàng, không chứa ngắt trang hay nhóm; nhóm thì chứa được hàng.
+- Bề rộng cột: đều nhau, hoặc 1/3–2/3, 2/3–1/3 với hàng hai cột. Dưới 768px xếp một cột theo thứ tự trái sang phải, từ trên xuống.
+- Trình soạn kéo thả được (thay "Không kéo thả" 27/11/2026 ở Module 12): kéo khối sang mép trái hoặc phải của khối khác thì hai khối thành một hàng; kéo vào cột, giữa các cột, ra khỏi hàng; kéo vạch giữa để đổi tỉ lệ. Nút chèn "+" và nút lên/xuống vẫn dùng được; bàn phím và cảm ứng làm được mọi việc qua menu "•••" của khối (Đưa vào cạnh khối trên, Tách khỏi hàng, Sang cột trái/phải).
+- Cột hết khối thì tự bỏ; hàng còn một cột thì tự thành khối thường.
+- Điều kiện hiện/ẩn vẫn theo từng khối: khối ẩn thì các khối còn lại trong cột dồn lên, cột ẩn hết thì cột còn lại giãn ra.
+- Form cũ và JSON cũ chạy như trước, không cần chuyển dữ liệu.
+
+**Kéo cột để hiện dữ liệu (7S-3)**
+- Thanh trái có mục **Nguồn dữ liệu**: danh sách nguồn của form; mở một nguồn thấy mọi trường (kèm biểu tượng kiểu). Kéo một trường thả lên form thì tạo khối kết quả gắn nguồn đó, có trường này; thả vào khối kết quả đã có của cùng nguồn thì thêm trường; thả vào câu hỏi thì hỏi "Lấy làm lựa chọn" hay "Tự điền câu này". Bấm đúp hoặc Enter trên trường cho kết quả như kéo.
+- Khối kết quả có ba kiểu: **Bảng, Thẻ, Danh sách** (đều là kiểu "Lặp"), và **Một kết quả**. Mỗi trường trong khối đổi được thứ tự, nhãn, ẩn khi trống.
+- Trường chỉ ra tới người mở form khi chủ đã đưa vào một khối, một câu lựa chọn hoặc một câu tự điền. Server tự tính danh sách trường này từ bản đã xuất bản, không nhận từ trình duyệt.
+
+**An toàn**
+- Trình duyệt chỉ gửi mã nguồn của form và câu trả lời; không gửi được bộ lọc, tên cột, số dòng vượt trần. Server lấy câu trả lời làm tham số sau khi kiểm kiểu.
+- Form **công khai** có nguồn Datahub: lúc xuất bản hiện hộp xác nhận liệt kê bảng, điều kiện cố định và các cột người lạ sẽ xem được; phải bấm xác nhận. Đổi nguồn hoặc thêm cột rồi xuất bản lại thì hỏi lại.
+- Nguồn Datahub của form công khai mà không có điều kiện nào (cố định hay theo câu hỏi bắt buộc) vẫn cho làm, nhưng hộp xác nhận ghi rõ "Người mở form xem được mọi dòng của bảng".
+- Cột nhạy cảm theo quyền: chạy bằng quyền chủ tại thời điểm tra cứu.
+- Cấm bảng trong datahub "Quản lý Deal", bảng được chia sẻ, bảng gộp (giữ luật 2.8). Kiểm ở lúc lưu, lúc xuất bản và lúc chạy.
+- Game (Module 14) và bài kiểm tra: không có Nguồn dữ liệu trong game; bài kiểm tra dùng được.
+
+**Chia bước (nối tiếp, mỗi bước một agent Sonnet):** 7S-1 hàng nhiều cột (cấu hình, trình soạn, trang điền) → 7S-2 server nguồn Datahub + API nội bộ (Knowledge) + lựa chọn từ nguồn + tự điền có khoá → 7S-3 web nguồn và khối kết quả (kéo trường, ba kiểu hiển thị, tự điền, biến thể theo giá trị, ngăn chi tiết) → 7S-4 API bên ngoài (server và web) → e2e của cả đợt.
+
+**Để sau:** tổng hợp, biểu đồ trên kết quả; điều kiện nhiều trường cho biến thể; bảng lựa chọn; video nhúng.
