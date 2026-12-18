@@ -184,7 +184,7 @@ Các lệnh host đều kiểm `seq` (phiên bản trạng thái) để 2 lần 
 - **Chia quyền**: đồng tổ chức được sửa game, chơi thử, mở phòng thật và dẫn game. Chỉ chủ game được share thêm người và xoá game.
 - **Share kèm bảng Datahub**: share form hoặc game thì mặc định share luôn bảng kết quả của nó (game là 2 bảng Tổng kết và Chi tiết) qua `dh_shares` theo từng bảng (`datahub.share.set`, `collab.ts`). Mức quyền mặc định là **sửa dữ liệu** (`edit_data`), Dương chốt 17/12. Lưu ý: đồng tổ chức sửa được kết quả game trong bảng; chủ game hạ xuống xem được trong Datahub. Bỏ share game chỉ gỡ những dòng share do game tạo (cần cột đánh dấu nguồn), không gỡ share chủ bảng tự cấp.
 - **Ghi Datahub**: ai dẫn phòng cũng bấm được, kết quả luôn ghi vào bảng của chủ game, chạy dưới quyền chủ (`ownerCtx` trong `form/shared.ts`).
-- **Chơi thử**: nút **Chơi thử** cạnh Mở phòng. Phòng gắn cờ `trial`. Chủ game và đồng tổ chức mở được; **ai có PIN cũng vào chơi được, trừ Guest, như phòng thật** (Dương đổi 18/12/2026; trước đó chỉ chủ game và đồng tổ chức vào được, người khác thử nhiều người chơi bị báo không có phòng). Người mở phòng vẫn tự vào chơi được. Chạy y hệt game thật. Không có nút ghi Datahub, không vào lịch sử phòng, xoá ngay khi kết thúc. Thêm cột `game_rooms.trial boolean`.
+- **Chơi thử**: nút **Chơi thử** cạnh Mở phòng. Phòng gắn cờ `trial`. Chủ game và đồng tổ chức mở được; **ai có PIN cũng vào chơi được, trừ Guest, như phòng thật** (Dương đổi 18/12/2026; trước đó chỉ chủ game và đồng tổ chức vào được, người khác thử nhiều người chơi bị báo không có phòng). Người mở phòng vẫn tự vào chơi được. Chạy y hệt game thật. Không có nút ghi Datahub, không vào lịch sử phòng; xoá sau khi kết thúc ít nhất 10 phút (để người chơi xem được hạng cuối), không vào thêm được. Thêm cột `game_rooms.trial boolean`.
 - **Sửa cùng lúc**: lưu game bắt buộc gửi `version` (API lưu form hiện để tuỳ chọn); ai lưu sau nhận lỗi "đã có người sửa, tải lại".
 - **Chủ game nghỉ việc**: chuyển dữ liệu (`form/transfer.ts`) đổi chủ game; danh sách đồng tổ chức giữ nguyên.
 - AI: menu mới `gamification` trong `AI_MENUS`. AI được soạn game (giống soạn form). AI **không được** gửi câu trả lời thay người chơi (giống quy định nộp bài kiểm tra).
@@ -271,3 +271,34 @@ Chưa đọc hết khi viết bản này: `ban-do-code.md` (chỉ tra theo từ 
 - Tiếng hiệu ứng ngắn (có người vào, tích tắc 5 giây cuối, chốt câu, đúng/sai, bục) tạo bằng Web Audio, không cần tệp.
 - **Theme dựng sẵn** chọn theo game: 4–6 theme (tím SoE Play mặc định, xanh biển, xanh lá, cam, nền tối, Tết). Áp cho màn host và màn điện thoại. Không cho tải ảnh nền riêng (chữ khó đọc trên máy chiếu).
 - Nhạc và theme lưu trong cài đặt của game, bản chụp lúc mở phòng giữ nguyên.
+
+## 14. Game nội bộ và công khai (Dương duyệt 18/12/2026, bước 14J)
+
+**Đổi quy định:** (1) "Người chơi chỉ là nhân viên, không phải Guest" (mục 1): nay tài khoản Guest đã đăng nhập chơi được; Guest vẫn không soạn, không dẫn. (2) Danh sách endpoint không cần đăng nhập (Module 0 mục 16) thêm: vào phòng và chơi của game công khai.
+
+### 14.1 Cài đặt của game
+- **Ai được chơi:** Nội bộ (mặc định) / Công khai. Chủ game và đồng tổ chức đổi được. Phòng chụp cài đặt lúc mở; đổi sau không ảnh hưởng phòng đang chạy. Áp cả phòng chơi thử. Game đang có là Nội bộ.
+- **Thông tin người chơi** (chỉ game công khai): Biệt danh luôn có, luôn bắt buộc. Bật thêm Họ tên, Email, Số điện thoại, Công ty và tối đa 3 ô chữ tự đặt tên; mỗi ô chọn bắt buộc hay không; kéo đổi thứ tự. Mặc định tắt hết.
+
+### 14.2 Vào phòng
+- Nhập PIN (hoặc quét QR) → server cho biết phòng nội bộ hay công khai và các ô cần điền. Phòng nội bộ mà chưa đăng nhập: chuyển đăng nhập rồi quay lại đúng PIN.
+- Phòng công khai: mọi ô trên một màn, bấm Vào phòng. Người đã đăng nhập cũng chơi được, họ tên và email điền sẵn, gắn với tài khoản. Email chỉ kiểm dạng, không gửi mã.
+- Khi có bật ô thông tin, có một dòng "Người dẫn phòng xem được thông tin này." (người ngoài cần biết ai đọc).
+
+### 14.3 Người chơi không có tài khoản
+- `game_players` có mã người chơi riêng; `user_id` được trống. `game_answers` gắn với mã người chơi. Người ẩn danh nhận một mã bí mật ngẫu nhiên trong cookie httpOnly, DB chỉ lưu bản băm, chỉ dùng được cho đúng phòng đó. Tải lại, rớt mạng cùng trình duyệt: chơi tiếp.
+- Mã này chỉ gọi được: trạng thái phòng, luồng tín hiệu, gửi câu trả lời, kết quả của mình, ảnh và nhạc của phòng. Không chạm gì khác của SoE Hub.
+- Trạng thái công khai và tín hiệu không bao giờ chứa thông tin đã điền, mã tài khoản hay email; chỉ biệt danh. Người dẫn phòng, chủ game, đồng tổ chức đọc thông tin qua lệnh riêng.
+- Bị mời ra: mã đó không vào lại được. Lách bằng trình duyệt khác thì dùng khoá phòng.
+
+### 14.4 Chống lạm dụng
+- Giới hạn theo IP chỉ đếm lần nhập SAI PIN (30 lần trong 10 phút), không đếm người vào đúng: cả trăm người chung một Wi-Fi vẫn vào được. Người chơi đã vào giới hạn theo mã người chơi.
+- Tối đa 300 người một phòng. Biệt danh 1–20 ký tự, không trùng trong phòng.
+- Ảnh và nhạc của game chỉ tải được khi đã vào phòng đó, link có hạn.
+
+### 14.5 Kết quả và lưu
+- Danh sách người chơi ở màn kết quả có thêm các ô đã điền (chỉ host, chủ, đồng tổ chức). Ghi Datahub: mỗi ô một cột ở bảng Tổng kết; cột Người chơi trống với người ẩn danh; ghi lại lần hai vẫn cập nhật đúng dòng theo mã người chơi.
+- Thông tin xoá cùng phòng sau 60 ngày. Không ghi thông tin người chơi vào nhật ký hệ thống, không đưa cho AI.
+
+### 14.6 Bước con
+- **14J-A (server):** migration, cài đặt, lệnh, quyền, chống dò, xuất Datahub, đo lại tải 100 và 300 người (ngưỡng p95 300 ms). **14J-B (web):** cài đặt trong trình soạn, màn vào phòng, kết quả, e2e, 375px (trang công khai).
