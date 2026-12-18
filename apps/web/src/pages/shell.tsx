@@ -337,7 +337,7 @@ export function Shell() {
         <aside className="hidden w-[80px] shrink-0 flex-col border-r border-border-soft bg-card lg:flex">
           <div className="flex shrink-0 items-center justify-center pb-2.5 pt-3">
             <Link to="/" aria-label="SoE HUB, về Tổng quan">
-              <BrandMark className="size-[34px] !rounded-[10px] text-xs !shadow-none" />
+              <BrandMark className="size-[34px]" />
             </Link>
           </div>
           <SideNav items={items} variant="rail" label="Menu chính" onLogout={logout} settingsActive={isSettingsPath(shown)} forceActive={reviewActive} />
