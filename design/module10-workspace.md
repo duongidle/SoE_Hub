@@ -283,7 +283,8 @@ Mỗi **list** tự định nghĩa bộ trường riêng, chia theo ba vùng:
 - Muốn quay về mặc định thì bấm **Bỏ đặt** (xoá giá trị riêng).
 - Việc không cần duyệt: người nhận Báo xong là `Xong` luôn (không qua `Chờ duyệt`, không có Phiếu duyệt). Việc tự giao cho mình luôn không cần duyệt. Việc chưa có list lấy cài đặt riêng của việc; chưa đặt thì mặc định `Cần duyệt` nếu người giao khác người nhận.
 - Chỉ người giao (hoặc người có quyền sửa việc theo mục 4) đổi cài đặt duyệt; người nhận không tự bỏ duyệt. Đổi cài đặt **không** đổi trạng thái các việc đang `Chờ duyệt`.
-- Giao diện luôn hiện kết quả cuối cùng, kèm nguồn ("Cần duyệt, theo list Demo HRM").
+- **Người nhận không tự bỏ duyệt bằng đường vòng** (18/12/2026): việc do người khác giao mà người nhận xếp vào list hoặc nhóm "Không cần duyệt" thì việc vẫn cần duyệt (giữ kết quả trước khi xếp). Người nhận không đổi cài đặt duyệt, không đổi người duyệt của việc đó, kể cả khi là Quản lý list, Leader hay Manager.
+- Giao diện hiện kết quả cuối cùng kèm tên người duyệt: "Cần duyệt · Hà Tăng duyệt" (Dương đổi 18/12/2026, thay cho ghi nguồn "theo list…", "đặt riêng cho việc").
 
 **Chuỗi duyệt.** Khi người nhận bấm Báo xong ở việc cần duyệt, việc sang `Chờ duyệt` và **người duyệt hiện tại là người duyệt lượt đầu** (người duyệt mặc định của nhóm, của list, hoặc người giao; mục 3.9). Người duyệt hiện tại có bốn hành động:
 
