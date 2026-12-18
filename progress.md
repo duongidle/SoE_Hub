@@ -4,6 +4,7 @@ Cập nhật: 16/12/2026
 
 ## Trạng thái
 
+- **DỪNG GIỮA CHỪNG 18/12 khoảng 21h45 vì hết hạn mức.** CHƯA push, 7S chưa bắt đầu code. Năm agent được yêu cầu dừng ở điểm an toàn và tự ghi chỗ dở bên dưới: ma trận Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối + stage9, Form bỏ số câu (đã commit 04a10bb7, a85d2c3b; Opus chưa xem ảnh). Phiên sau: đọc `git status`, làm nốt năm việc này, rà, push, rồi 7S-1.
 - **KẾ HOẠCH ĐÊM 18/12 (Dương đi ngủ, giao Opus tự quyết, sáng 19/12 kiểm):** (1) đợi xong các bước đang chạy: ma trận ở Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối + stage9; rà, test phần liên quan; (2) **push `dev` và `main`** (Dương cho phép 18/12, đúng một lần này); (3) làm đợt **7S** (Module 7 mục cuối): 7S-1 → 7S-2 → 7S-3 → 7S-4, commit trên `dev`, KHÔNG push phần này. Phiên mới: xem `git log` để biết bước nào xong.
 
 - **18/12 Bỏ số thứ tự câu trong Dynamic Form + bỏ chữ "Người" ở danh sách người được điền (Sonnet, chưa push, không cần migration):** câu gọi bằng tiêu đề, bản đồ câu của bài kiểm tra thành danh sách tiêu đề (`renderer.tsx`, `names.ts`). Test: tsc (form sạch), eslint form (1 lỗi cũ `editor.tsx:73` của watch, không phải bước này), vitest `form-names` + `test/form*` 28 pass, e2e desktop `stage7` + `stage12e2` 9 pass (cổng riêng). Quyết định: `module7-quyet-dinh-khi-code.md` mục cuối.
