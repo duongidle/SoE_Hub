@@ -1,7 +1,7 @@
 import path from "node:path";
 import { expect, test } from "@playwright/test";
 import { API, Session, type ProjectName } from "./helpers";
-import { createAdmin, seedPeople } from "./seed";
+import { ApiClient, createAdmin, seedPeople } from "./seed";
 
 /**
  * 13D (Automation web: dải mục, Lượt chạy, chi tiết lượt, Kết nối, Mẫu; viết sẵn, chưa chạy: 13E chạy).
@@ -15,12 +15,13 @@ const PASSWORD = () => `Kiem-thu-13d-${p}-7714`;
 const email = (who: string) => `${p}.ar${who}.${RUN}@base.vn`;
 const ROOT = path.join(process.cwd(), "../..");
 let s: Session;
+let ids: Record<string, string>;
 
 test.beforeAll(async ({ browser }, info) => {
   p = info.project.name as ProjectName;
   test.skip(p === "phone", "Điện thoại chỉ xem danh sách lượt chạy (kiểm ở 13E nếu cần)");
   const admin = await createAdmin(API, email("admin"), `Admin AR ${RUN}`, PASSWORD(), ROOT);
-  await seedPeople(API, admin, [{ email: email("mgr"), name: `Manager AR ${RUN}`, roles: ["manager"] }], PASSWORD());
+  ids = await seedPeople(API, admin, [{ email: email("mgr"), name: `Manager AR ${RUN}`, roles: ["manager"] }], PASSWORD());
   s = await Session.open(browser, p, "mgr");
   await s.login(email("mgr"), PASSWORD());
 });
@@ -93,6 +94,45 @@ test("Lượt chạy: bộ lọc, lượt không khớp ẩn, mở chi tiết n�
   await expect(page.getByTestId("run-canvas")).toBeVisible();
   await page.getByTestId("flow-node").first().click();
   await expect(page.getByTestId("step-panel")).toBeVisible();
+});
+
+test("Lượt chạy: bảng cố định trong màn, trang không cuộn, đầu cột đứng yên khi cuộn dòng", async () => {
+  const mgr = await new ApiClient(API).login(email("mgr"), PASSWORD());
+  const dh = await mgr.call<{ id: string }>("POST", "/datahubs", { name: `Lượt ${RUN}` });
+  const t = await mgr.call<{ id: string }>("POST", `/datahubs/${dh.id}/tables`, { name: "Bảng 1" });
+  await mgr.call("POST", `/tables/${t.id}/columns`, { name: "Tên", type: "text" });
+  const uid = ids[email("mgr")]!;
+  const flow = { nodes: [{ id: "t1", type: "trigger.row.created", label: "t1", config: { table_id: t.id } }, { id: "n1", type: "notify.send", label: "n1", config: { recipients: [{ kind: "user", user_id: uid }], title: "Có dòng mới", body: "x" } }], edges: [{ source: "t1", target: "n1", handle: null }] };
+  const auto = await mgr.call<{ id: string; draft_etag: string }>("POST", "/automations", { kind: "personal", name: `Nhiều lượt ${RUN} b`, flow });
+  await mgr.call("POST", `/automations/${auto.id}/publish`, { etag: auto.draft_etag });
+  for (let i = 1; i <= 42; i++) await mgr.call("POST", `/tables/${t.id}/rows`, { data: { Tên: `Dòng ${i}` } });
+  await expect.poll(async () => (await mgr.raw<{ data: unknown[] }>(`/automation-runs?automation_id=${auto.id}&limit=100`)).data.length, { timeout: 60_000 }).toBeGreaterThanOrEqual(40);
+  const page = s.page;
+  for (const size of [{ width: 1440, height: 900 }, { width: 1280, height: 720 }]) {
+    await page.setViewportSize(size);
+    await page.goto("/automation/luot-chay");
+    await expect(page.getByTestId("run-row").first()).toBeVisible();
+    const shell = page.locator("[data-scroll-restoration-id=shell-main]");
+    const over = await shell.evaluate((el) => el.scrollHeight - el.clientHeight);
+    expect(over, "trang không cuộn").toBeLessThanOrEqual(1);
+    const scroller = page.getByTestId("runs-scroll");
+    expect(await scroller.evaluate((el) => el.scrollHeight - el.clientHeight), "dòng cuộn trong khung").toBeGreaterThan(50);
+    const head = page.getByRole("columnheader").first();
+    const y0 = (await head.boundingBox())!.y;
+    await scroller.evaluate((el) => { el.scrollTop = 400; });
+    expect(Math.abs((await head.boundingBox())!.y - y0)).toBeLessThan(1);
+    await scroller.evaluate((el) => { el.scrollTop = el.scrollHeight; });
+    await expect(page.getByTestId("runs-more")).toBeInViewport();
+    await scroller.evaluate((el) => { el.scrollTop = 0; });
+    if (size.width === 1440) await page.screenshot({ path: "/private/tmp/claude-501/s/056527334973/scratchpad/au-luotchay-1440.png" });
+  }
+  // The tab "Lượt chạy" of the builder is fixed the same way, with one scroll bar.
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/automation/${auto.id}`);
+  await page.getByTestId("tab-runs").click();
+  await expect(page.getByTestId("run-row").first()).toBeVisible();
+  expect(await page.getByTestId("runs-scroll").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeGreaterThan(50);
+  expect(await page.locator("[data-scroll-restoration-id=shell-main]").evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
 });
 
 test("hộp webhook có link hướng dẫn Google Sheet", async () => {

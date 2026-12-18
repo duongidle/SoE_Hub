@@ -344,3 +344,4 @@ Nối Lịch + Drive ở Cài đặt → Tài khoản của tôi; chọn lịch,
 - [x] Sửa mốc `when` migration 0077/0078 (18/12, Sonnet): `pnpm exec vitest run packages/db/test/journal.test.ts` pass (fail trước sửa), `pnpm db:migrate` rồi DB dev 79 dòng, có `self_response`.
 - [x] Quyền danh sách lịch Google (18/12, Sonnet): thêm calendar.calendarlist.readonly; vitest workspace-google, calendar-events, calendar-read.
 - 18/12: Automation: dải bản nháp dưới tab (Xem bản đang chạy / Bỏ thay đổi). tsc, eslint, e2e `automation-flows` 8/8.
+- 18/12: Automation: trang Lượt chạy cố định trong màn (chỉ dòng cuộn). tsc, eslint, e2e `automation-runs` 6/6.

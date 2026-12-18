@@ -68,7 +68,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
   const noRunAtAll = filtered && items.length === 0 && anyRun.data === false;
   const cols = "grid-cols-[44px_minmax(0,1fr)_110px] md:grid-cols-[130px_minmax(0,1.2fr)_minmax(0,1.4fr)_90px_110px_150px]";
   return (
-    <div className="flex flex-col" data-testid="runs-list">
+    <div className="flex min-h-[320px] flex-1 flex-col max-sm:min-h-0 max-sm:flex-none" data-testid="runs-list">
       <FilterCard inline={!!automationId}>
         <Segmented role="tab" label="Thời gian" value={range.value} onChange={(r) => setUrl({ range: r })} items={RANGES.map((r) => ({ value: r.value, label: r.label }))} />
         <FilterDivider />
@@ -84,7 +84,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
         )}
         <Switch checked={url.nomatch === "1"} onChange={(v) => setUrl({ nomatch: v ? "1" : "0" })} label="Hiện lượt không khớp" testid="runs-nomatch" className="!min-h-0 !py-0 !gap-3" />
       </FilterCard>
-      <div className={cn("flex flex-col gap-3", automationId ? "px-4 py-4 sm:px-6" : "pt-3")}>
+      <div className={cn("flex min-h-0 flex-1 flex-col gap-3 max-sm:flex-none", automationId ? "px-4 py-4 sm:px-6" : "pt-3")}>
       {q.isLoading ? (
         <div className="flex flex-col gap-2" aria-busy="true" aria-label="Đang tải lượt chạy">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-11" />)}</div>
       ) : q.error ? (
@@ -96,10 +96,11 @@ export function RunsList({ automationId }: { automationId?: string }) {
           <EmptyState title="Chưa có lượt chạy nào" />
         )
       ) : (
-        <div role="table" aria-label="Lượt chạy" data-testid="runs-table" className="overflow-hidden rounded-card bg-card shadow-surface">
-          <div role="row" className={cn(LIST_HEAD_CLS, cols, "max-md:[&>:nth-child(n+4)]:hidden")}>
+        <div role="table" aria-label="Lượt chạy" data-testid="runs-table" className="flex min-h-0 flex-col overflow-hidden rounded-card bg-card shadow-surface">
+          <div role="row" className={cn(LIST_HEAD_CLS, "shrink-0", cols, "max-md:[&>:nth-child(n+4)]:hidden")}>
             <span role="columnheader">Trạng thái</span><span role="columnheader">{automationId ? "Khởi chạy" : "Automation"}</span><span role="columnheader" className="max-md:hidden">Ghi chú</span><span role="columnheader" className="max-md:hidden">Số bước</span><span role="columnheader" className="max-md:hidden">Thời gian chạy</span><span role="columnheader">Bắt đầu</span>
           </div>
+          <div role="rowgroup" className="contain-scroll-y min-h-0 sm:overflow-y-auto" data-testid="runs-scroll">
           {items.map((r) => (
             <Link key={r.id} to="/automation/luot-chay/$runId" params={{ runId: r.id }} role="row" data-testid="run-row" data-status={r.status} className={cn("grid items-center gap-3 border-b border-border-soft px-4 py-2.5 text-sm last:border-b-0 hover:bg-primary-soft/40", cols)}>
               <span role="cell" className="flex items-center gap-2"><RunStatusIcon status={r.status} label={RUN_LABEL[r.status] ?? r.status} /><span className="text-xs max-md:hidden">{RUN_LABEL[r.status] ?? r.status}{r.status === "failed" && r.dismissed ? " · đã xử lý" : ""}</span></span>
@@ -118,6 +119,7 @@ export function RunsList({ automationId }: { automationId?: string }) {
               <Button variant="secondary" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()} data-testid="runs-more">Tải thêm</Button>
             </div>
           )}
+          </div>
         </div>
       )}
       </div>
