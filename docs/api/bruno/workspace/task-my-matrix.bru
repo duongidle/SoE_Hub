@@ -1,0 +1,20 @@
+meta {
+  name: workspace.task.my_matrix
+  type: http
+  seq: 100
+}
+
+get {
+  url: {{baseUrl}}/api/v1/workspace/my/matrix?status=open
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Ma trận Eisenhower của Việc của tôi: cùng tập việc và bộ lọc với màn Việc của tôi (status, filter, adv, adv_expr, saved_filter_id), kèm việc chờ tôi duyệt; mỗi việc có list_name và can_priority.
+  Quyền: `workspace:task:read`.
+}

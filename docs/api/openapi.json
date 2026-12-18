@@ -73887,6 +73887,23 @@
                                   "null"
                                 ]
                               },
+                              "assigner_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "list_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
                               "section_id": {
                                 "anyOf": [
                                   {
@@ -73913,6 +73930,9 @@
                               "overridden": {
                                 "type": "boolean"
                               },
+                              "can_priority": {
+                                "type": "boolean"
+                              },
                               "cell": {
                                 "type": "string",
                                 "enum": [
@@ -73931,11 +73951,14 @@
                               "due_date",
                               "assignee_id",
                               "assignee_name",
+                              "assigner_id",
+                              "list_id",
                               "section_id",
                               "version",
                               "important",
                               "urgent",
                               "overridden",
+                              "can_priority",
                               "cell"
                             ],
                             "additionalProperties": false
@@ -73991,6 +74014,301 @@
           },
           "404": {
             "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/workspace/my/matrix": {
+      "get": {
+        "operationId": "workspace.task.my_matrix",
+        "summary": "Ma trận Eisenhower của Việc của tôi: việc tôi nhận từ mọi list, Inbox và việc không list, cùng việc chờ tôi duyệt, mỗi việc kèm tên list.",
+        "description": "Cùng tập việc và cùng bộ lọc với màn Việc của tôi (`workspace.task.list` với assignee_id là tôi): `status` (open mặc định, closed, all), `filter`, `adv`, `adv_expr`, `saved_filter_id`. Ô q1 đến q4 như `workspace.list.matrix`; `can_priority` cho biết tôi có đổi được ưu tiên của việc (kéo qua trục Quan trọng) hay không; `list_name` null khi việc không có list hoặc tôi không biết tên list đó.",
+        "tags": [
+          "workspace"
+        ],
+        "x-command-name": "workspace.task.my_matrix",
+        "x-ai-allowed": true,
+        "x-permission": "workspace:task:read",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "default": "open",
+              "type": "string",
+              "enum": [
+                "open",
+                "closed",
+                "all"
+              ]
+            }
+          },
+          {
+            "name": "filter",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "description": "Bộ lọc JSON (design/module0 mục 6.3)."
+            },
+            "description": "Bộ lọc dạng JSON (mục 6.3 của thiết kế)."
+          },
+          {
+            "name": "adv",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "$ref": "#/$defs/__schema0"
+            }
+          },
+          {
+            "name": "adv_expr",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 2000
+            }
+          },
+          {
+            "name": "saved_filter_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "today": {
+                          "type": "string"
+                        },
+                        "urgent_days": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991
+                        },
+                        "tasks": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "name": {
+                                "type": "string"
+                              },
+                              "status": {
+                                "type": "string"
+                              },
+                              "priority": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "due_date": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "assignee_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "assignee_name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              },
+                              "assigner_id": {
+                                "type": "string",
+                                "format": "uuid",
+                                "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                              },
+                              "list_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "section_id": {
+                                "anyOf": [
+                                  {
+                                    "type": "string",
+                                    "format": "uuid",
+                                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "version": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
+                              "important": {
+                                "type": "boolean"
+                              },
+                              "urgent": {
+                                "type": "boolean"
+                              },
+                              "overridden": {
+                                "type": "boolean"
+                              },
+                              "can_priority": {
+                                "type": "boolean"
+                              },
+                              "cell": {
+                                "type": "string",
+                                "enum": [
+                                  "q1",
+                                  "q2",
+                                  "q3",
+                                  "q4"
+                                ]
+                              },
+                              "list_name": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
+                              }
+                            },
+                            "required": [
+                              "id",
+                              "name",
+                              "status",
+                              "priority",
+                              "due_date",
+                              "assignee_id",
+                              "assignee_name",
+                              "assigner_id",
+                              "list_id",
+                              "section_id",
+                              "version",
+                              "important",
+                              "urgent",
+                              "overridden",
+                              "can_priority",
+                              "cell",
+                              "list_name"
+                            ],
+                            "additionalProperties": false
+                          }
+                        },
+                        "truncated": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "today",
+                        "urgent_days",
+                        "tasks",
+                        "truncated"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
             "content": {
               "application/json": {
                 "schema": {
@@ -141340,7 +141658,8 @@
                     "heatmap",
                     "waterfall",
                     "ranking",
-                    "cohort"
+                    "cohort",
+                    "eisenhower"
                   ]
                 },
                 "title": {
@@ -142130,6 +142449,75 @@
                 "text": {
                   "type": "string",
                   "maxLength": 5000
+                },
+                "eisenhower": {
+                  "type": "object",
+                  "properties": {
+                    "important": {
+                      "$ref": "#/$defs/__schema0"
+                    },
+                    "urgent": {
+                      "oneOf": [
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "date"
+                            },
+                            "field": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 200
+                            },
+                            "days": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 365
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "field",
+                            "days"
+                          ],
+                          "additionalProperties": false
+                        },
+                        {
+                          "type": "object",
+                          "properties": {
+                            "kind": {
+                              "type": "string",
+                              "const": "filter"
+                            },
+                            "filter": {
+                              "$ref": "#/$defs/__schema0"
+                            }
+                          },
+                          "required": [
+                            "kind",
+                            "filter"
+                          ],
+                          "additionalProperties": false
+                        }
+                      ]
+                    },
+                    "name_field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    },
+                    "total_field": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 200
+                    }
+                  },
+                  "required": [
+                    "important",
+                    "urgent"
+                  ],
+                  "additionalProperties": false
                 },
                 "options": {
                   "type": "object",

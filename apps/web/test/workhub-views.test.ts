@@ -3,7 +3,7 @@ import { readOnlyReason } from "../src/lib/datahub/cells";
 import { decideBarDrop, decideDueEdit, decideMatrixDrop, fixSpan, shiftSpan, spanOf, vnInstant } from "../src/pages/workhub/list-views/drag-rules";
 import { arrowPath, boxOf, buildLines, headerOf, linkPath, linksOf, PX_PER_DAY, rangeOf, ROW_H } from "../src/pages/workhub/list-views/gantt-model";
 import { cfKey } from "../src/pages/workhub/filter-model";
-import { matrixCells } from "../src/pages/workhub/list-views/matrix-model";
+import { dropHint, dropHints, matrixCells } from "../src/pages/workhub/list-views/matrix-model";
 import { allColumns, chosenColumns, columnLocks, fieldKey, readChoice, sortRows, taskRow, totalSpecs } from "../src/pages/workhub/list-views/table-model";
 import type { FieldOut, GanttGroup, GanttTask, MatrixTask, Task } from "../src/pages/workhub/types";
 
@@ -125,8 +125,25 @@ describe("Ma trận Eisenhower", () => {
     expect(decideMatrixDrop(task({ status: "cancelled" }), cur("q4"), "q1", ME, today, 2).kind).toBe("deny");
     expect(decideMatrixDrop(task(), cur("q1"), "q1", ME, today, 2).kind).toBe("none");
   });
+  it("without the right to change the priority, crossing the Quan trọng axis is refused before any command; the Gấp axis still works", () => {
+    const mine = { assigner_id: OTHER, can_priority: false };
+    expect(decideMatrixDrop(task(mine), cur("q4"), "q2", ME, today, 2).kind).toBe("deny");
+    expect(decideMatrixDrop(task(mine), cur("q4"), "q1", ME, today, 2).kind).toBe("deny");
+    expect(decideMatrixDrop(task(mine), cur("q4"), "q3", ME, today, 2)).toEqual({ kind: "write", urgent: true });
+    expect(decideMatrixDrop({ ...task(mine), can_priority: true }, cur("q4"), "q2", ME, today, 2)).toEqual({ kind: "write", priority: "high" });
+  });
+  it("the hint of each cell comes from the same decision: blocked cells say why, the others say what changes", () => {
+    const m: MatrixTask = { id: "a", name: "a", status: "todo", priority: "medium", due_date: null, assignee_id: ME, assigner_id: OTHER, list_id: null, section_id: null, version: 1, important: false, urgent: false, overridden: false, can_priority: false, cell: "q4" };
+    const h = dropHints(m, ME, today, 2)!;
+    expect(h.q4.text).toBe("");
+    expect(h.q3).toEqual({ ok: true, text: expect.stringContaining("xếp vào Gấp") });
+    expect(h.q2.ok).toBe(false);
+    expect(h.q2.text).toMatch(/không đổi được ưu tiên/);
+    expect(dropHints(null, ME, today, 2)).toBeNull();
+    expect(dropHint({ kind: "write", priority: "high", due_date: "2026-12-13" }).text).toBe("Thả vào đây: đổi ưu tiên thành Cao, đổi thời hạn sang 13/12");
+  });
   it("puts the tasks in their cell, narrowed by the filters", () => {
-    const m = (id: string, cell: MatrixTask["cell"]): MatrixTask => ({ id, name: id, status: "todo", priority: null, due_date: null, assignee_id: null, section_id: null, version: 1, important: false, urgent: false, overridden: false, cell });
+    const m = (id: string, cell: MatrixTask["cell"]): MatrixTask => ({ id, name: id, status: "todo", priority: null, due_date: null, assignee_id: null, assigner_id: ME, list_id: null, section_id: null, version: 1, important: false, urgent: false, overridden: false, can_priority: true, cell });
     const all = [m("a", "q1"), m("b", "q4"), m("c", "q4")];
     expect(matrixCells(all, null).q4.map((x) => x.id)).toEqual(["b", "c"]);
     expect(matrixCells(all, new Set(["c", "a"])).q4.map((x) => x.id)).toEqual(["c"]);
