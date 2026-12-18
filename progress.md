@@ -4,6 +4,8 @@ Cập nhật: 16/12/2026
 
 ## Trạng thái
 
+- **18/12 Ba việc nhỏ Lịch tối / stage9 / theo dõi Onboarding (Sonnet, dừng vì hết hạn mức, CHƯA SỬA CODE nào):** chỉ mới tái hiện ca `calendar.spec.ts` "tạo sự kiện" (desktop, sau 19h VN): timeout 60s, nghi ngờ `quick-save`/`AnchoredPanel` (`anchored.tsx`, `quick-create.tsx`, neo `[data-cal-anchor]` ở `index.tsx`), chưa tìm nguyên nhân gốc. Còn: việc 1 (lịch + `workhub-workload` ~376 `--repeat-each=8`), việc 2 (`stage9.spec.ts`), việc 3 (`onboarding/follow.tsx` lề phải, ảnh `nudge2.png`, `hj-road.png`). Chưa chạy: stage9, workhub-workload, mọi ảnh chụp, tsc/eslint.
+
 - **DỪNG GIỮA CHỪNG 18/12 khoảng 21h45 vì hết hạn mức.** CHƯA push, 7S chưa bắt đầu code. Năm agent được yêu cầu dừng ở điểm an toàn và tự ghi chỗ dở bên dưới: ma trận Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối + stage9, Form bỏ số câu (đã commit 04a10bb7, a85d2c3b; Opus chưa xem ảnh). Phiên sau: đọc `git status`, làm nốt năm việc này, rà, push, rồi 7S-1.
 - **KẾ HOẠCH ĐÊM 18/12 (Dương đi ngủ, giao Opus tự quyết, sáng 19/12 kiểm):** (1) đợi xong các bước đang chạy: ma trận ở Việc của tôi, biểu đồ Eisenhower, game đếm câu trả lời cùng lúc, Lịch buổi tối + stage9; rà, test phần liên quan; (2) **push `dev` và `main`** (Dương cho phép 18/12, đúng một lần này); (3) làm đợt **7S** (Module 7 mục cuối): 7S-1 → 7S-2 → 7S-3 → 7S-4, commit trên `dev`, KHÔNG push phần này. Phiên mới: xem `git log` để biết bước nào xong.
 
