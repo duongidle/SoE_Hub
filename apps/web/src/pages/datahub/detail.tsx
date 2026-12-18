@@ -31,6 +31,7 @@ export function DatahubPage() {
   const { datahubId: pathDatahubId, tableId, dashboardId } = useParams({ strict: false }) as { datahubId?: string; tableId?: string; dashboardId?: string };
   const onDashboard = useRouterState({ select: (s) => /\/dashboard(\/|$)/.test(s.location.pathname) });
   const onTable = useRouterState({ select: (s) => s.location.pathname.startsWith("/datahub/bang/") });
+  const leaving = useRouterState({ select: (s) => !s.location.pathname.startsWith("/datahub") });
   const nav = useNavigate();
   // /datahub/bang/<table> and /datahub/dashboard/<dashboard> carry no datahub id: it comes from the table or dashboard itself (12H-78).
   const retry = (n: number, e: unknown) => !(e instanceof ApiError) && n < 2;
@@ -45,8 +46,8 @@ export function DatahubPage() {
   // No table in the address: open the first one (the address then holds the table, so the link can be sent).
   useEffect(() => {
     // (the address may name a table a moment before the params catch up: then keep the address, with its ?row=)
-    if (dh && !tableId && !onTable && !onDashboard && dh.tables[0]) void nav({ to: "/datahub/bang/$tableId", params: { tableId: dh.tables[0].id }, replace: true });
-  }, [dh, tableId, onTable, onDashboard, datahubId, nav]);
+    if (dh && !tableId && !onTable && !leaving && !onDashboard && dh.tables[0]) void nav({ to: "/datahub/bang/$tableId", params: { tableId: dh.tables[0].id }, replace: true });
+  }, [dh, tableId, onTable, leaving, onDashboard, datahubId, nav]);
 
   if (q.isLoading || (!pathDatahubId && lookup.data && dhQ.isLoading)) {
     return (

@@ -5,7 +5,7 @@ import { Tip } from "@/components/ui/tooltip";
 import { formatValue } from "@/lib/dashboard/format";
 import type { EisenhowerView, FormatName } from "@/lib/dashboard/types";
 import { cn } from "@/lib/utils";
-import { MATRIX_CELLS, MATRIX_LABEL } from "@/pages/workhub/list-views/drag-rules";
+import { MATRIX_CELLS, MATRIX_LABEL, type MatrixCellId } from "@/pages/workhub/list-views/drag-rules";
 import { CELL_LOOK } from "@/pages/workhub/list-views/matrix-model";
 
 /** What the person reads under the four cells when the rows are not shown to them (the numbers are always there). */
@@ -37,6 +37,9 @@ function Row({ view, item }: { view: EisenhowerView; item: NonNullable<Eisenhowe
  * The four cells of the Eisenhower matrix. Every number and every row comes from the server (`view`); this only lays them out: the four cells fill the frame,
  * each one scrolls on its own, and a small frame keeps the name and the number of each cell. Names, colours and advice are the ones of the Workhub matrix.
  */
+/** What a small frame writes instead of the full name: the advice of the cell, short enough to stay whole in a frame of the smallest size. */
+const SHORT: Record<MatrixCellId, string> = { q1: "Làm ngay", q2: "Xếp lịch", q3: "Làm nhanh", q4: "Để sau" };
+
 export function EisenhowerBoard({ view, format, canOpen, onOpenCell }: { view: EisenhowerView; format: FormatName | null; canOpen: boolean; onOpenCell?: (key: string) => void }) {
   const box = useRef<HTMLDivElement>(null);
   const [small, setSmall] = useState(false);
@@ -57,14 +60,14 @@ export function EisenhowerBoard({ view, format, canOpen, onOpenCell }: { view: E
           const cell = view.cells.find((c) => c.key === id)!;
           const look = CELL_LOOK[id];
           return (
-            <section key={id} aria-label={MATRIX_LABEL[id]} data-testid={`eisenhower-${id}`} className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl p-2.5", look.box)}>
-              <header className="flex min-w-0 items-baseline gap-1.5">
-                <Tip label={`${MATRIX_LABEL[id]}: ${look.hint}`} side="top"><span className={cn("min-w-0 truncate text-sm font-semibold", look.tag)}>{MATRIX_LABEL[id]}</span></Tip>
+            <section key={id} aria-label={MATRIX_LABEL[id]} data-testid={`eisenhower-${id}`} className={cn("flex min-h-0 min-w-0 flex-col overflow-hidden rounded-xl", small ? "px-1 py-1" : "p-2.5", id === "q4" ? "bg-muted" : look.box)}>
+              <header className={cn("flex min-w-0 items-baseline", small ? "gap-0.5" : "gap-1.5")}>
+                <Tip label={`${MATRIX_LABEL[id]}: ${look.hint}`} side="top"><span className={cn("min-w-0 truncate font-semibold", small ? "text-[11px] tracking-tight" : "text-sm", look.tag)}>{small ? SHORT[id] : MATRIX_LABEL[id]}</span></Tip>
                 <span className="ml-auto shrink-0">
                   {canOpen && onOpenCell && cell.count > 0 ? (
-                    <button type="button" onClick={() => onOpenCell(id)} className="rounded px-1 text-sm font-semibold tabular-nums hover:bg-card focus-visible:outline-1" aria-label={`${MATRIX_LABEL[id]}: ${cell.count} dòng, xem các dòng`} data-testid={`eisenhower-count-${id}`}>{formatValue(cell.count, "number")}</button>
+                    <button type="button" onClick={() => onOpenCell(id)} className={cn("rounded font-semibold tabular-nums hover:bg-card focus-visible:outline-1", small ? "px-0.5 text-[11px]" : "px-1 text-sm")} aria-label={`${MATRIX_LABEL[id]}: ${cell.count} dòng, xem các dòng`} data-testid={`eisenhower-count-${id}`}>{formatValue(cell.count, "number")}</button>
                   ) : (
-                    <span className="px-1 text-sm font-semibold tabular-nums" data-testid={`eisenhower-count-${id}`}>{formatValue(cell.count, "number")}</span>
+                    <span className={cn("font-semibold tabular-nums", small ? "px-0.5 text-[11px]" : "px-1 text-sm")} data-testid={`eisenhower-count-${id}`}>{formatValue(cell.count, "number")}</span>
                   )}
                 </span>
               </header>

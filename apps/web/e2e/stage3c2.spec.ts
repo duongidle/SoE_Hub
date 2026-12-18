@@ -484,6 +484,43 @@ test("Ma trận Eisenhower: tạo từ bảng, bốn ô có số và dòng, bấ
   await expect(sm.getByTestId("eisenhower-count-q1")).toHaveText("4");
   await expect(sm.getByTestId("eisenhower-list-q1")).toHaveCount(0);
   await owner.shot("ei-small");
+  // khung nhỏ nhất: nhãn ngắn, không cắt
+  await expect(sm.getByTestId("eisenhower-q1")).toContainText("Làm ngay");
+  await expect(sm.getByTestId("eisenhower-q3")).toContainText("Làm nhanh");
+  await expect(sm.getByTestId("eisenhower-q1").locator("span.truncate")).not.toHaveJSProperty("scrollWidth", 0);
+  const clipped = await sm.locator("section header span.truncate").evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).length);
+  expect(clipped).toBe(0);
+
+  // nguồn Việc (Workhub): việc của chủ rơi đúng ô, việc riêng tư không hiện
+  const day = (n: number) => new Date(Date.now() + n * 86_400_000 + 7 * 3_600_000).toISOString().slice(0, 10);
+  const mkTask = (name: string, priority: string, due: string | null) => ownerApi.call("POST", "/workspace/tasks", { name, assignee_id: viewerId, priority, ...(due ? { due_date: due } : {}) });
+  await mkTask("Soạn hợp đồng Ei", "high", day(-1));
+  await mkTask("Xếp lịch họp Ei", "high", day(30));
+  await mkTask("Trả lời mail Ei", "low", day(1));
+  await mkTask("Dọn kho Ei", "low", day(40));
+  const wh = { metric: { name: "Số dòng", source: "workhub:tasks", measure: { agg: "count" }, filter: { field: "status", op: "in", value: ["todo", "doing"] } } };
+  await ownerApi.call("POST", `/dashboards/${d6.id}/charts`, { chart: { type: "eisenhower", title: "Việc của tôi", series: [wh], eisenhower: { important: { field: "priority", op: "eq", value: "high" }, urgent: { kind: "date", field: "Thời hạn", days: 2 }, name_field: "Tên việc" }, layout: { x: 6, y: 0, w: 6, h: 6 } } });
+  await pg.reload();
+  const tk = cardOf(pg, "Việc của tôi").getByTestId("eisenhower");
+  await expect(tk.getByTestId("eisenhower-list-q1")).toContainText("Soạn hợp đồng Ei");
+  await expect(tk.getByTestId("eisenhower-list-q2")).toContainText("Xếp lịch họp Ei");
+  await expect(tk.getByTestId("eisenhower-list-q3")).toContainText("Trả lời mail Ei");
+  await expect(tk.getByTestId("eisenhower-list-q4")).toContainText("Dọn kho Ei");
+  await owner.shot("ei-task");
+  await tk.getByTestId("eisenhower-list-q1").getByTestId("eisenhower-row").first().click();
+  await expect(pg).toHaveURL(/\/workhub\?viec=/);
+  await pg.goto(`/datahub/${hubId}/dashboard/${d6.id}`);
+  // chế độ tối
+  await pg.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await expect(cardOf(pg, "Việc của tôi").getByTestId("eisenhower")).toBeVisible();
+  await owner.shot("ei-dark");
+  await pg.evaluate(() => document.documentElement.removeAttribute("data-theme"));
+  // xem trước khi chọn loại biểu đồ
+  await pg.getByTestId("add-chart").click();
+  await pg.getByRole("menuitem", { name: "Ma trận Eisenhower", exact: true }).focus();
+  await expect(pg.getByTestId("chart-preview")).toContainText("Ma trận Eisenhower");
+  await owner.shot("ei-preview");
+  await pg.keyboard.press("Escape");
 
   // người chỉ được chia sẻ dashboard, không có quyền bảng: thấy số, không thấy dòng nào (một datahub riêng chưa chia sẻ cho họ)
   const hub2 = (await ownerApi.call<{ id: string }>("POST", "/datahubs", { name: `Ma trận riêng ${p} ${RUN}` })).id;
