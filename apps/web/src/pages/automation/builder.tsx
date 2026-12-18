@@ -97,6 +97,8 @@ function Builder({ detail }: { detail: AutoDetail }) {
   useEffect(() => { flowRef.current = flow; }, [flow]);
   const etag = useRef(detail.draft_etag);
   const [dialog, setDialog] = useState<"versions" | "settings" | null>(() => LEGACY_DIALOG[tabState.tab] ?? null);
+  const [versionFocus, setVersionFocus] = useState<"current" | undefined>(undefined);
+  const [discarding, setDiscarding] = useState(false);
   useEffect(() => { if (LEGACY_DIALOG[tabState.tab]) setTab({ tab: "flow" }); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [selected, setSelected] = useState<string | null>(() => (tabState.step && detail.draft?.nodes?.some((n) => n.id === tabState.step) ? tabState.step : null));
   const [picker, setPicker] = useState<Picker>(null);
@@ -407,16 +409,26 @@ function Builder({ detail }: { detail: AutoDetail }) {
         <UnderlineTabs className="!border-b-0 [&>button]:sm:!min-h-12" label="Mục của automation" value={tab} onChange={(v) => setTab({ tab: v })} items={TABS.map((t) => ({ value: t.value, label: t.value === "runs" && detail.fail_streak > 0 ? <>{t.label}<span className="rounded-full bg-bad-bg px-1.5 text-xs font-medium text-bad" data-testid="tab-runs-fails">{detail.fail_streak} lỗi</span></> : t.label, testid: `tab-${t.value}` }))} />
         <div className="flex items-center gap-3 pb-2.5">
           {cur.published_version != null && (
-            <button type="button" onClick={() => setDialog("versions")} className="inline-flex items-center gap-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground" data-testid="auto-version-note" aria-label="Mở các phiên bản">
+            <button type="button" onClick={() => { setVersionFocus(undefined); setDialog("versions"); }} className="inline-flex items-center gap-1.5 rounded-md text-xs text-muted-foreground hover:text-foreground" data-testid="auto-version-note" aria-label="Mở các phiên bản">
               <History size={14} aria-hidden />
               <span>{cur.status === "active" ? "Đang chạy" : "Phát hành"} bản {cur.published_version}
-              {unpublished && <span> · có thay đổi chưa phát hành</span>}</span>
+</span>
             </button>
           )}
           {cur.status !== "draft" && <Switch checked={cur.status === "active"} onChange={(v) => confirmStatus.request(cur.name, v ? "active" : "paused", undefined)} disabled={readOnly || status.isPending} label={cur.status === "active" ? "Đang chạy" : "Tạm dừng"} testid="auto-switch" className="!min-h-0 !items-center !py-0 !gap-2.5" />}
         </div>
       </div>
       {confirmStatus.dialog}
+      {unpublished && cur.published_version != null && cur.status !== "draft" && (
+        <div role="status" className="flex min-h-10 flex-wrap items-center gap-x-4 gap-y-1 border-b border-warn-border bg-warn-bg px-4 py-1.5 text-sm text-foreground sm:px-6" data-testid="draft-band">
+          <span className="min-w-0 flex-1 basis-60">{cur.status === "active" ? `Đang xem bản nháp. Bản ${cur.published_version} vẫn đang chạy.` : `Đang xem bản nháp, khác bản ${cur.published_version} đã phát hành.`}</span>
+          <span className="flex flex-wrap items-center gap-2">
+            <Button variant="secondary" onClick={() => { setVersionFocus("current"); setDialog("versions"); }} data-testid="draft-band-view">{cur.status === "active" ? "Xem bản đang chạy" : `Xem bản ${cur.published_version}`}</Button>
+            {canEdit && <Button variant="secondary" onClick={() => setDiscarding(true)} disabled={!currentQ.data} data-testid="draft-band-discard">Bỏ thay đổi</Button>}
+          </span>
+        </div>
+      )}
+      {discarding && currentQ.data && <ConfirmDialog title="Bỏ thay đổi" message={`Bản nháp sẽ trở lại giống bản ${cur.published_version}. Các thay đổi chưa phát hành sẽ mất.`} confirmLabel="Bỏ thay đổi" onConfirm={() => { setDiscarding(false); void restore(currentQ.data!.flow); }} onClose={() => setDiscarding(false)} />}
       {conflict && (
         <div role="alert" className="mx-4 mt-3 flex flex-wrap items-center gap-3 rounded-[12px] border border-warn-border bg-warn-bg px-3 py-2 text-sm text-warn sm:mx-6" data-testid="conflict">
           Bản nháp đã được sửa ở nơi khác. Thay đổi của bạn chưa được lưu.
@@ -504,7 +516,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
         </div>
       )}
       <Modal title="Phiên bản" open={dialog === "versions"} onClose={() => setDialog(null)} fixedHeader maxWidth="max-w-5xl">
-        <div className="flex h-[min(70dvh,640px)] min-h-0 flex-col"><VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} /></div>
+        <div className="flex h-[min(70dvh,640px)] min-h-0 flex-col"><VersionsTab automationId={id} catalog={catalog} canEdit={canEdit} onRestore={restore} focus={versionFocus} /></div>
       </Modal>
       <Modal title="Cài đặt" open={dialog === "settings"} onClose={() => setDialog(null)} fixedHeader maxWidth="max-w-2xl">
         <SettingsTab detail={cur} canEdit={canEdit} />

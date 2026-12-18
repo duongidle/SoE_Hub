@@ -131,7 +131,13 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
   await usr.call("PUT", `/automations/${id}/draft`, { etag: cur2.draft_etag, flow: { nodes: [node("t1", "trigger.row.created", { table_id: tin.id }), node("n1", "notify.send", { recipients: [{ kind: "user", user_id: ids[email("usr")] }], title: `Có dòng mới ${RUN}`, body: "Đổi sau phát hành" })], edges: [edge("t1", "n1")] } });
   await page.goto(`/automation/${id}`);
   await expect(page.getByTestId("auto-unpublished")).toBeVisible(); // a dot on the "Phát hành" button
-  await expect(page.getByTestId("auto-version-note")).toContainText("có thay đổi chưa phát hành");
+  await expect(page.getByTestId("draft-band")).toContainText("vẫn đang chạy"); // the band over the canvas
+  await expect(page.getByTestId("auto-version-note")).not.toContainText("chưa phát hành");
+  await page.getByTestId("draft-band-discard").click();
+  await page.getByRole("dialog").getByRole("button", { name: "Bỏ thay đổi" }).click();
+  await expect(page.getByTestId("draft-band")).toHaveCount(0);
+  const back = await usr.call<AutoOut & { draft: { nodes: { config: { body?: string } }[] } }>("GET", `/automations/${id}`);
+  expect(JSON.stringify(back)).not.toContain("Đổi sau phát hành");
   // The list shows the last run time and the number: no failure.
   await page.goto("/automation");
   const row = page.getByTestId("automation-row").filter({ hasText: `Dòng mới thì báo ${RUN}` });

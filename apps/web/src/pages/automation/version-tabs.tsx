@@ -37,12 +37,12 @@ const fetchVersion = (vid: string) => api<{ id: string; version: number; flow: F
 const useVersions = (id: string) => useQuery({ queryKey: auKeys.versions(id), queryFn: () => apiList<VersionBrief>(`/automations/${id}/versions`).then((p) => p.data) });
 
 /** "Phiên bản": every published version, newest first; one opens read only; it can be brought back as the draft. */
-export function VersionsTab({ automationId, catalog, canEdit, onRestore }: { automationId: string; catalog: Catalog | undefined; canEdit: boolean; onRestore: (f: Flow) => Promise<void> }) {
+export function VersionsTab({ automationId, catalog, canEdit, onRestore, focus }: { automationId: string; catalog: Catalog | undefined; canEdit: boolean; onRestore: (f: Flow) => Promise<void>; focus?: "current" }) {
   const list = useVersions(automationId);
   const [picked, setPicked] = useState<string | null>(null);
   const [asking, setAsking] = useState(false);
   const items = list.data ?? [];
-  const sel = picked ?? items[0]?.id ?? null;
+  const sel = picked ?? (focus === "current" ? items.find((v) => v.is_current)?.id : undefined) ?? items[0]?.id ?? null;
   const one = useQuery({ queryKey: auKeys.version(sel ?? ""), enabled: !!sel, queryFn: () => fetchVersion(sel!) });
   if (list.error) return <ErrorState error={list.error} />;
   if (list.data && items.length === 0) return <EmptyState title="Chưa có phiên bản" hint="Mỗi lần phát hành tạo một phiên bản mới." />;
