@@ -192,6 +192,47 @@ test("cài đặt cá nhân: thẻ Google ẩn khi server chưa cấu hình; n�
   await expect(page).toHaveURL(/\/tai-khoan$/);
 });
 
+test("cài đặt cá nhân: công tắc Đồng bộ Workhub vào Google Calendar, chọn lịch và hiển thị, tắt hỏi giữ hay gỡ (10V)", async () => {
+  const page = leadS.page;
+  const state = { g: { ...ON, tasks_auto: false, tasks_auto_calendar_id: null, tasks_auto_visibility: "private" as const } as G };
+  const calls = await fakeGoogle(page, state);
+  const patches = () => calls.filter((c) => c.path === "/google" && c.method === "PATCH").map((c) => c.body);
+  await page.goto("/tai-khoan");
+  const sw = page.getByTestId("google-tasks-auto");
+  await expect(sw).not.toBeChecked();
+  await expect(page.getByTestId("google-auto-pick")).toHaveCount(0);
+  await sw.click();
+  await expect.poll(patches).toEqual([{ tasks_auto: true }]);
+  await expect(page.getByTestId("google-auto-pick")).toBeVisible();
+  await page.getByTestId("google-auto-visibility").click();
+  await page.getByRole("option", { name: "Mặc định" }).click();
+  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto_visibility: "default" });
+  await page.getByTestId("google-auto-calendar").click();
+  await page.getByRole("option", { name: "Lịch cả nhóm" }).click();
+  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto_calendar_id: "team" });
+  await leadS.shot("google-auto-on");
+  // off: asked, and a close without choosing changes nothing
+  await sw.click();
+  await expect(page.getByTestId("google-auto-off")).toBeVisible();
+  await leadS.shot("google-auto-off");
+  await page.keyboard.press("Escape");
+  await expect(page.getByTestId("google-auto-off")).toHaveCount(0);
+  expect(patches()).toHaveLength(3);
+  await sw.click();
+  await page.getByTestId("google-auto-keep").click();
+  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto: false, auto_off: "keep" });
+  await sw.click();
+  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto: true });
+  await sw.click();
+  await page.getByTestId("google-auto-remove").click();
+  await expect.poll(() => patches().at(-1)).toEqual({ tasks_auto: false, auto_off: "remove" });
+  await expect(page.getByTestId("google-auto-off")).toHaveCount(0);
+  // the box "Ghi vào Google Calendar" of the quick create is gone while it is on
+  state.g = { ...state.g, tasks_auto: true };
+  await page.goto("/lich");
+  await expect(page.getByTestId("quick-gcal")).toHaveCount(0);
+});
+
 test("Lịch: họp Google dùng nguồn chung của menu Lịch, sửa được, Gắn vào deal tạo việc Họp; Workload nhắc nối lịch", async () => {
   const page = leadS.page;
   const now = new Date();

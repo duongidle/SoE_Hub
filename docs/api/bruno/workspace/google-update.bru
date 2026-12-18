@@ -19,11 +19,14 @@ headers {
 body:json {
   {
     "calendar_on": true,
-    "calendar_ids": []
+    "calendar_ids": [],
+    "tasks_auto": true,
+    "tasks_auto_visibility": "private"
   }
 }
 
 docs {
   Chọn lịch Google dùng để trừ giờ họp, hoặc bật/tắt Calendar, Drive đã được cấp quyền.
+  `tasks_auto`: bật/tắt đồng bộ Workhub vào Google Calendar; tắt thì `auto_off` = `keep` (mặc định) hoặc `remove`.
   Quyền: `workspace:task:write`.
 }

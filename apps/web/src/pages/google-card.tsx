@@ -2,7 +2,8 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { SettingsSection } from "@/components/ui/settings-rows";
-import { Button, ConfirmDialog, ErrorText } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, Modal } from "@/components/ui/form";
+import { Select } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { notify } from "@/components/ui/toast";
 import { ApiError, api } from "@/lib/api";
@@ -28,16 +29,17 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
   const linked = s.linked && s.status !== "revoked";
   const [want, setWant] = useState({ calendar: true, drive: false });
   const [off, setOff] = useState(false);
+  const [autoOff, setAutoOff] = useState(false);
   const refresh = () => qc.invalidateQueries({ queryKey: ["google"] });
   const connect = useMutation({
     mutationFn: (b: { calendar: boolean; drive: boolean }) => api<{ url: string }>("POST", "/workspace/google/connect", b),
     onSuccess: (r) => { window.location.assign(r.url); },
   });
   const update = useMutation({
-    mutationFn: (b: { calendar_on?: boolean; drive_on?: boolean; calendar_ids?: string[] }) => api("PATCH", "/workspace/google", b),
-    onSuccess: () => void refresh(),
+    mutationFn: (b: { calendar_on?: boolean; drive_on?: boolean; calendar_ids?: string[]; tasks_auto?: boolean; tasks_auto_calendar_id?: string | null; tasks_auto_visibility?: "private" | "default"; auto_off?: "keep" | "remove" }) => api("PATCH", "/workspace/google", b),
+    onSuccess: () => { setAutoOff(false); void refresh(); },
     // The permission was never given: go through Google once more with it added.
-    onError: (e, b) => { if (needsLink(e)) connect.mutate({ calendar: b.calendar_on ?? s.calendar_on, drive: b.drive_on ?? s.drive_on }); },
+    onError: (e, b) => { if (needsLink(e)) connect.mutate({ calendar: b.tasks_auto ? true : b.calendar_on ?? s.calendar_on, drive: b.drive_on ?? s.drive_on }); },
   });
   const sync = useMutation({ mutationFn: () => api("POST", "/workspace/google/sync"), onSuccess: () => { void refresh(); notify.ok("Đã làm mới lịch"); } });
   const disconnect = useMutation({ mutationFn: () => api("POST", "/workspace/google/disconnect"), onSuccess: () => { setOff(false); void refresh(); notify.ok("Đã ngắt kết nối Google"); } });
@@ -56,6 +58,8 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
             )}
             <Switch label="Lịch Google" hint="Họp của bạn hiện trên Lịch Workhub và trừ vào sức chứa Workload. Việc có giờ ghi được vào lịch khi bạn chọn." checked={s.calendar_on} disabled={update.isPending} onChange={(v) => update.mutate({ calendar_on: v })} testid="google-calendar" />
             {s.calendar_on && <CalendarPick s={s} onChange={(ids) => update.mutate({ calendar_ids: ids })} busy={update.isPending} />}
+            <Switch label="Đồng bộ Workhub vào Google Calendar" checked={!!s.tasks_auto} disabled={update.isPending} onChange={(v) => (v ? update.mutate({ tasks_auto: true }) : setAutoOff(true))} testid="google-tasks-auto" />
+            {s.tasks_auto && <AutoPick s={s} onChange={(b) => update.mutate(b)} busy={update.isPending} />}
             <Switch label="Google Drive" hint="Chọn file từ Drive để đính kèm vào việc và Tài liệu." checked={s.drive_on} disabled={update.isPending} onChange={(v) => update.mutate({ drive_on: v })} testid="google-drive" />
             {s.last_error && <p className="text-xs text-warn" role="status" data-testid="google-error">Lần đồng bộ gần nhất lỗi: {s.last_error}</p>}
             {s.last_sync_at && <p className="text-xs text-muted-foreground">Đồng bộ lúc {formatWhen(s.last_sync_at)}</p>}
@@ -75,8 +79,40 @@ function GoogleBody({ s }: { s: GoogleStatus }) {
           </>
         )}
       </div>
+      {autoOff && (
+        <Modal title="Tắt đồng bộ" open onClose={() => setAutoOff(false)}>
+          <div className="flex flex-col gap-2" data-testid="google-auto-off">
+            <Button loading={update.isPending && update.variables?.auto_off === "keep"} onClick={() => update.mutate({ tasks_auto: false, auto_off: "keep" })} data-testid="google-auto-keep">Giữ các việc đã ghi</Button>
+            <Button variant="danger" loading={update.isPending && update.variables?.auto_off === "remove"} onClick={() => update.mutate({ tasks_auto: false, auto_off: "remove" })} data-testid="google-auto-remove">Gỡ các việc đã tự ghi</Button>
+          </div>
+        </Modal>
+      )}
       {off && <ConfirmDialog title="Ngắt kết nối Google" message="Họp Google sẽ không còn trên Lịch và Workload, và việc không tự cập nhật lên Google nữa. Các sự kiện đã ghi vào Google Calendar vẫn còn trên Google. File đã đính kèm vẫn giữ link." confirmLabel="Ngắt kết nối" busy={disconnect.isPending} onConfirm={() => disconnect.mutate()} onClose={() => setOff(false)} />}
     </SettingsSection>
+  );
+}
+
+/** Where the automatic events go (default: the main calendar) and how others see them (default: private). */
+function AutoPick({ s, onChange, busy }: { s: GoogleStatus; onChange: (b: { tasks_auto_calendar_id?: string | null; tasks_auto_visibility?: "private" | "default" }) => void; busy: boolean }) {
+  const cals = useGoogleCalendars(true);
+  const owned = (cals.data ?? []).filter((c) => c.owned !== false);
+  return (
+    <div className="flex flex-wrap gap-3" data-testid="google-auto-pick">
+      <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+        Ghi vào lịch
+        <Select value={s.tasks_auto_calendar_id ?? ""} disabled={busy} onChange={(e) => onChange({ tasks_auto_calendar_id: e.target.value || null })} data-testid="google-auto-calendar">
+          <option value="">Lịch chính</option>
+          {owned.filter((c) => !c.primary).map((c) => <option key={c.id} value={c.id}>{c.summary}</option>)}
+        </Select>
+      </label>
+      <label className="flex min-w-0 flex-col gap-1 text-xs text-muted-foreground">
+        Hiển thị
+        <Select value={s.tasks_auto_visibility ?? "private"} disabled={busy} onChange={(e) => onChange({ tasks_auto_visibility: e.target.value as "private" | "default" })} data-testid="google-auto-visibility">
+          <option value="private">Riêng tư</option>
+          <option value="default">Mặc định</option>
+        </Select>
+      </label>
+    </div>
   );
 }
 

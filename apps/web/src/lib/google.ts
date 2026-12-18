@@ -9,6 +9,9 @@ export interface GoogleStatus {
   email: string | null;
   calendar_on: boolean;
   drive_on: boolean;
+  tasks_auto?: boolean;
+  tasks_auto_calendar_id?: string | null;
+  tasks_auto_visibility?: "private" | "default";
   calendar_ids: string[];
   status: "ok" | "revoked" | "needs_reconsent" | null;
   calendar_write?: boolean;

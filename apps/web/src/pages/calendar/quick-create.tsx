@@ -46,7 +46,7 @@ export function QuickCreate({ draft, onDraft, anchor, onMore, onTaskCreated, onC
   const [editing, setEditing] = useState(false);
   const [listId, setListId] = useState("");
   const [priority, setPriority] = useState("");
-  const canGcal = !!google.data?.configured && google.data.linked && google.data.calendar_write === true && google.data.status === "ok" && !draft.allDay;
+  const canGcal = !!google.data?.configured && google.data.linked && google.data.calendar_write === true && google.data.status === "ok" && !draft.allDay && !google.data.tasks_auto;
   const [gcalPick, setGcalPick] = useState<boolean | null>(null);
   const gcal = canGcal && (gcalPick ?? quick.pref?.gcal ?? true);
   const [busy, setBusy] = useState(false);
