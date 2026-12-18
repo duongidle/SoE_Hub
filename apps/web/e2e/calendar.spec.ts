@@ -38,7 +38,7 @@ const DETAIL = (id: string, over: Record<string, unknown> = {}) => ({
 });
 interface Call { method: string; path: string; query: string; body: unknown }
 interface PersonFake { access: "details" | "busy" | "none"; items: { id: string | null; title: string | null; start: string; end: string; all_day: boolean; busy: boolean; visibility: string | null }[] }
-interface Fake { quick?: { tab: string; gcal: boolean }; items?: unknown[]; details?: Record<string, Record<string, unknown>>; people?: Record<string, PersonFake>; overlay?: { email: string; name?: string | null }[] }
+interface Fake { cals?: unknown[]; quick?: { tab: string; gcal: boolean }; items?: unknown[]; details?: Record<string, Record<string, unknown>>; people?: Record<string, PersonFake>; overlay?: { email: string; name?: string | null }[] }
 
 async function fakeCalendar(page: Page, fake: Fake = {}): Promise<Call[]> {
   const calls: Call[] = [];
@@ -60,7 +60,7 @@ async function fakeCalendar(page: Page, fake: Fake = {}): Promise<Call[]> {
     const sub = u.pathname.replace("/api/v1/calendar", "");
     const body = r.request().postData() ? JSON.parse(r.request().postData()!) : undefined;
     if (!(m === "GET" && (sub === "/events" || sub.startsWith("/people")))) calls.push({ method: m, path: sub, query: u.search, body });
-    if (sub === "/events" && m === "GET") return ok(r, { linked: true, state: "ok", calendars: CALS, calendars_loaded: true, items: fake.items ?? ITEMS, last_sync_at: null, last_error: null, syncing: false });
+    if (sub === "/events" && m === "GET") return ok(r, { linked: true, state: "ok", calendars: fake.cals ?? CALS, calendars_loaded: true, items: fake.items ?? ITEMS, last_sync_at: null, last_error: null, syncing: false });
     if (sub === "/people/events") return ok(r, { people: (u.searchParams.get("emails") ?? "").split(",").filter(Boolean).map((e) => ({ email: e, error: null, ...(fake.people?.[e] ?? { access: "none", items: [] }) })) });
     if (/^\/events\/[^/]+\/respond$/.test(sub)) return ok(r, DETAIL(decodeURIComponent(sub.split("/")[2]!)));
     if (/^\/events\/[^/]+\/task$/.test(sub) && m === "POST") return ok(r, { id: "00000000-0000-4000-8000-000000000001", name: (body as { name: string }).name }, 201);
@@ -620,7 +620,7 @@ test("lưới mở ở 7:30: mở lần đầu, tải lại, đi từ trang khá
   expect(Math.abs((await x("Kỳ sau")) - before)).toBeLessThanOrEqual(1);
 });
 
-test("khay Chưa có ngày: ở cột trái, kéo vào một giờ đặt Lịch làm, vào giờ nghỉ trưa thì báo lỗi, ẩn khi tắt Việc Workhub (bỏ Lịch ở Workhub, 18/12)", async () => {
+test("khay Việc chưa xếp lịch: ở cột trái, kéo vào một giờ đặt Lịch làm, vào giờ nghỉ trưa thì báo lỗi, ẩn khi tắt Việc Workhub (bỏ Lịch ở Workhub, 18/12)", async () => {
   const page = leadS.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   const me = await new ApiClient(API).login(email("lead"), PASSWORD());
@@ -634,11 +634,11 @@ test("khay Chưa có ngày: ở cột trái, kéo vào một giờ đặt Lịch
   const tray = page.getByTestId("cal-tray");
   await expect(tray).toBeVisible();
   await expect(tray.getByTestId("cal-tray-task").filter({ hasText: A })).toBeVisible();
-  // left column: under the small month, above "Lịch của tôi"
+  // left column: a frame pinned at the bottom, under the calendar groups
   const yTray = (await tray.boundingBox())!.y;
   expect((await page.getByTestId("mini-month").boundingBox())!.y).toBeLessThan(yTray);
-  expect((await page.getByTestId("calendar-list").boundingBox())!.y).toBeGreaterThan(yTray);
-  expect((await page.getByTestId("cal-tray-list").boundingBox())!.height).toBeLessThanOrEqual(201);
+  expect((await page.getByTestId("calendar-list").boundingBox())!.y).toBeLessThan(yTray);
+  expect((await page.getByTestId("cal-tray-list").boundingBox())!.height).toBeLessThanOrEqual(129);
   await leadS.shot("khay-chua-ngay");
   // lunch: refused with the reason, the task stays in the tray
   await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56; });
@@ -661,23 +661,47 @@ test("khay Chưa có ngày: ở cột trái, kéo vào một giờ đặt Lịch
   await expect(page.getByTestId("cal-tray")).toBeVisible();
 });
 
+test("khay Việc chưa xếp lịch trong khung đáy cột trái: 12 việc + 8 lịch không làm cột cuộn, kéo việc thứ 10 vào lưới được, gập còn một hàng", async () => {
+  const page = leadS.page;
+  const me = await new ApiClient(API).login(email("lead"), PASSWORD());
+  const names: string[] = [];
+  for (let i = 1; i <= 12; i++) { names.push(`Khung ${String(i).padStart(2, "0")} ${RUN}`); await me.call("POST", "/workspace/tasks", { name: names[i - 1], assignee_id: leadId }); }
+  const colors = ["#4285f4", "#0b8043", "#d50000", "#8e24aa", "#f4511e", "#039be5", "#616161", "#e67c73"];
+  const cals = colors.map((c, i) => ({ id: i === 0 ? "primary" : `c${i}`, summary: i === 0 ? "Lịch của tôi" : `Lịch phụ ${i}`, primary: i === 0, color: c, selected: true, owned: i < 2 }));
+  await fakeCalendar(page, { items: [], cals });
+  for (const [size, shot] of [[{ width: 1440, height: 900 }, "h-khay-khung-1440"], [{ width: 1280, height: 720 }, "h-khay-khung-1280"]] as const) {
+    await page.setViewportSize(size);
+    await page.goto("/lich");
+    await page.getByRole("radio", { name: "Tuần", exact: true }).click();
+    const tray = page.getByTestId("cal-tray");
+    await expect(tray).toBeVisible();
+    const m = await page.getByRole("complementary", { name: "Lịch" }).evaluate((el) => ({ sh: el.scrollHeight, ch: el.clientHeight }));
+    expect(m.sh).toBeLessThanOrEqual(m.ch + 1);
+    const tb = (await tray.boundingBox())!;
+    expect(tb.y + tb.height).toBeLessThanOrEqual(size.height);
+    expect((await page.getByTestId("cal-tray-list").boundingBox())!.height).toBeLessThanOrEqual(129);
+    await leadS.shot(shot);
+  }
+  // the 10th row: scroll the tray list to it, then drag it into a time slot
+  const row = page.getByTestId("cal-tray-task").filter({ hasText: names[9]! });
+  await row.scrollIntoViewIfNeeded();
+  const col = (await page.getByTestId(`cal-day-${today}`).boundingBox())!;
+  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 8 * 56; });
+  await dragToPoint(page, row, col.x + col.width / 2, col.y + 10 * 56);
+  await expect(page.getByTestId("cal-tray-task").filter({ hasText: names[9]! })).toHaveCount(0, { timeout: 8000 });
+  // fold: only the header row is left
+  await page.getByTestId("cal-tray").getByTestId("group-fold").click();
+  expect((await page.getByTestId("cal-tray").boundingBox())!.height).toBeLessThan(60);
+  await leadS.shot("h-khay-gap");
+  await page.getByTestId("cal-tray").getByTestId("group-fold").click();
+});
+
 async function dragToPoint(page: Page, from: Locator, x: number, y: number) {
   const a = (await from.boundingBox())!;
   await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
   await page.mouse.down();
   await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 3 });
   await page.mouse.move(x, y, { steps: 12 });
-  await page.waitForTimeout(150);
-  await page.mouse.up();
-}
-
-async function dragTo(page: Page, from: Locator, to: Locator) {
-  const a = (await from.boundingBox())!;
-  const b = (await to.boundingBox())!;
-  await page.mouse.move(a.x + a.width / 2, a.y + a.height / 2);
-  await page.mouse.down();
-  await page.mouse.move(a.x + a.width / 2 + 10, a.y + a.height / 2 + 10, { steps: 3 });
-  await page.mouse.move(b.x + b.width / 2, b.y + Math.min(b.height / 2, 300), { steps: 12 });
   await page.waitForTimeout(150);
   await page.mouse.up();
 }

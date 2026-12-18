@@ -204,11 +204,15 @@ export function CalendarPage() {
     <div className="flex min-h-0 flex-1 gap-3 p-2 sm:gap-4 sm:p-4" data-testid="calendar-page">
       <PageTitle actions={<Button disabled={!canCreate} onClick={createButton} data-testid="calendar-create"><Plus size={16} aria-hidden />Tạo</Button>}>Lịch</PageTitle>
       <DndContext sensors={sensors} collisionDetection={pointerWithin} onDragStart={(e) => { if (!moves.onDragStart(e)) setActiveTask((e.active.data.current as { task?: Task } | undefined)?.task ?? null); }} onDragEnd={dragEnd} onDragCancel={() => { moves.setDragging(null); setActiveTask(null); }}>
-      <aside aria-label="Lịch" className="contain-scroll-y hidden w-[256px] shrink-0 flex-col gap-5 overflow-y-auto rounded-card bg-card px-4 py-4 shadow-surface lg:flex">
-        <MiniMonth anchor={anchor} today={today} inView={range} onPick={(d) => { setAnchor(d); }} />
-        <PeopleSearch o={overlay} />
+      <aside aria-label="Lịch" className="contain-scroll-y hidden min-h-0 w-[256px] shrink-0 flex-col gap-4 rounded-card bg-card px-4 py-4 shadow-surface lg:flex [@media(max-height:560px)]:overflow-y-auto">
+        <div className="flex shrink-0 flex-col gap-5">
+          <MiniMonth anchor={anchor} today={today} inView={range} onPick={(d) => { setAnchor(d); }} />
+          <PeopleSearch o={overlay} />
+        </div>
+        <div className="scroll-room contain-scroll-y min-h-16 flex-1 overflow-y-auto" data-testid="cal-side-groups">
+          <CalendarListBox calendars={calendars} onToggle={toggle} tasksOn={tasksOn} onTasks={setTasksOn} busy={select.isPending} mine={mine} o={overlay} />
+        </div>
         <TaskTray tasks={tray} onOpen={openTask} />
-        <CalendarListBox calendars={calendars} onToggle={toggle} tasksOn={tasksOn} onTasks={setTasksOn} busy={select.isPending} mine={mine} o={overlay} />
       </aside>
       <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden rounded-card bg-card shadow-surface" data-testid="calendar-main">
         {banner && (
