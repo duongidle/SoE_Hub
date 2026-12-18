@@ -1,4 +1,4 @@
-import { BookOpen, ShieldCheck, Sparkles, UserPlus, Workflow, Bell, Braces, CalendarClock, ClipboardCheck, ClipboardList, Clock, Code2, Cog, FilePlus2, Filter, Globe, GitBranch, Handshake, ListChecks, ListPlus, MessageSquare, MousePointerClick, PenLine, Play, Plus, Repeat, RefreshCw, Reply, Replace, ScanSearch, BadgeCheck, Search, Table2, Timer, Trash2, UserRoundCog, Users, Variable, Webhook, OctagonX, LayoutTemplate, Banknote, CircleCheckBig, type LucideIcon } from "lucide-react";
+import { BookOpen, ShieldCheck, Sparkles, UserPlus, Workflow, Bell, Braces, CalendarClock, ClipboardCheck, ClipboardList, Clock, Code2, Cog, FilePlus2, Filter, Globe, GitBranch, Handshake, ListChecks, ListPlus, MessageSquare, MousePointerClick, PenLine, Play, Plus, Repeat, RefreshCw, Reply, Replace, ScanSearch, BadgeCheck, Search, Table2, Timer, Trash2, UserRoundCog, Users, Variable, Webhook, OctagonX, Sheet, Zap, LayoutTemplate, Banknote, CircleCheckBig, type LucideIcon } from "lucide-react";
 
 /** Colour of each group of steps: a soft tile (tokens only). */
 export const GROUP_TONE: Record<string, { dot: string; chip: string; tile: string; /** a soft border line and its text colour (the frame of a loop) */ line: string; text: string }> = {
@@ -33,6 +33,10 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   "trigger.schedule": Clock,
   "trigger.webhook": Webhook,
   "trigger.manual": MousePointerClick,
+  "trigger.sheet.row_added": FilePlus2,
+  "sheet.row.find_one": Search,
+  "sheet.row.create": Plus,
+  "sheet.row.update": PenLine,
   "logic.condition": GitBranch,
   "logic.filter": Filter,
   "logic.loop": Repeat,
@@ -59,10 +63,11 @@ const TYPE_ICON: Record<string, LucideIcon> = {
   "code.js": Braces,
 };
 /** The icon of an app of the step picker: the group icon, or one of its own (Knowledge, AI Hub...). */
-const APP_ICON: Record<string, LucideIcon> = { form: ClipboardList, knowledge: BookOpen, aihub: Sparkles, onboarding: UserPlus, feedback: MessageSquare, automation: Workflow, admin: ShieldCheck, workspace: ListChecks };
+const APP_ICON: Record<string, LucideIcon> = { datahub: Table2, google_sheet: Sheet, other: Zap, form: ClipboardList, knowledge: BookOpen, aihub: Sparkles, onboarding: UserPlus, feedback: MessageSquare, automation: Workflow, admin: ShieldCheck, workspace: ListChecks };
 /** The colour of an app: its group's, or one of the free tones picked by its name (the same app is always the same colour). */
 const FREE_TONES = ["operation", "workhub", "deal", "external", "data", "notify"] as const;
-export const appToneKey = (key: string): string => (GROUP_TONE[key] ? key : FREE_TONES[[...key].reduce((n, c) => n + c.charCodeAt(0), 0) % FREE_TONES.length]!);
+const APP_TONE: Record<string, string> = { datahub: "data", google_sheet: "notify", other: "logic" };
+export const appToneKey = (key: string): string => (APP_TONE[key] ?? (GROUP_TONE[key] ? key : FREE_TONES[[...key].reduce((n, c) => n + c.charCodeAt(0), 0) % FREE_TONES.length]!));
 /** The icon of an app as an element (a component picked at render time cannot be written inline). */
 export function AppIcon({ app, size }: { app: string; size: number }) {
   const Icon = GROUP_ICON[app] ?? APP_ICON[app] ?? Cog;
@@ -81,6 +86,7 @@ export const TRIGGER_KIND: Record<string, { label: string; tone: string }> = {
   "trigger.schedule": { label: "Định kỳ", tone: "data" },
   "trigger.date_offset": { label: "Trước hoặc sau ngày đã chọn", tone: "data" },
   "trigger.manual": { label: "Thủ công", tone: "logic" },
+  "trigger.sheet.row_added": { label: "Dòng mới trong Sheet", tone: "notify" },
   "trigger.row.created": { label: "Dòng mới", tone: "notify" },
   "trigger.row.updated": { label: "Dòng thay đổi", tone: "deal" },
   "trigger.row.changed": { label: "Dòng mới hoặc thay đổi", tone: "operation" },

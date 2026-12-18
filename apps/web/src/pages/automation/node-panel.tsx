@@ -130,6 +130,7 @@ function ResultLine({ step, canApply, onApply, onView }: { step: TestStep | null
         <span className={cn("min-w-0 flex-1 truncate font-medium", failed && "text-bad")} data-testid="step-status">Chạy thử: {STATUS_TEXT[step.status] ?? step.status}{time && <span className="font-normal text-muted-foreground"> · {time}</span>}</span>
         <button type="button" onClick={onView} className="shrink-0 text-xs font-medium text-primary hover:underline" data-testid="result-view">Xem dữ liệu</button>
       </div>
+      {step.status === "succeeded" && (step.output as { sample?: unknown } | null)?.sample === true && <p className="text-xs text-muted-foreground" data-testid="step-sample-note">Chạy thử: không ghi vào Sheet.</p>}
       {failed && (
         <div className="flex items-start gap-2 text-xs text-bad" data-testid="step-error-line">
           <p className="line-clamp-2 min-w-0 flex-1 [overflow-wrap:anywhere]">{stepErrorText(step.error)}</p>
@@ -181,7 +182,7 @@ function ResultDialog({ node, flow, lk, step, sample, onChangeSample, canTest, c
 }
 
 /** The panel on the right (380px): the step's name, its settings, and at the bottom the last trial result of the step (folded). */
-export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onRemove, number, step, sample, onChangeSample, onTestNode, testing, onHint, automation }: {
+export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automationId, published, secret, onSecret, onPatch, onRemove, number, step, sample, onChangeSample, onTestNode, testing, onHint, automation, onLeave }: {
   flow: Flow;
   node: FlowNode;
   catalog: Catalog | undefined;
@@ -206,6 +207,8 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   onHint?: (a: FixAction) => void;
   /** The automation that is open (its API keys follow its kind). */
   automation?: { kind: AutomationKind; treeManagerId: string | null };
+  /** Saves the draft now (a step that sends the person to connect Google calls it first). */
+  onLeave?: () => Promise<unknown>;
 }) {
   const def = catalog?.nodes.find((n) => n.type === node.type);
   const group = def?.group ?? "logic";
@@ -220,7 +223,7 @@ export function NodePanel({ flow, node, catalog, lk, issues, readOnly, automatio
   const onErr = node.on_error ?? { mode: "stop" as const, retries: 3 };
   const isTrigger = group === "trigger";
   return (
-    <ScopeContext.Provider value={{ flow, nodeId: node.id, catalog, readOnly, lk, automation }}>
+    <ScopeContext.Provider value={{ flow, nodeId: node.id, catalog, readOnly, lk, automation, beforeLeave: onLeave }}>
       <aside aria-label="Cấu hình bước" data-testid="node-panel" className="flex h-full w-full flex-col overflow-hidden border-l border-border-soft bg-card lg:w-[380px] lg:shrink-0">
         <header className="flex items-center gap-3 px-4 pb-0 pt-4">
           <span aria-hidden className={cn("inline-flex size-10 shrink-0 items-center justify-center rounded-[11px]", tone.tile)}><NodeIcon type={node.type} group={group} size={20} /></span>

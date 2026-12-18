@@ -19,7 +19,7 @@ export interface AppGroup {
   items: AppItem[];
 }
 export const fold = (s: string): string => s.toLowerCase().normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/g, "d");
-const ORDER = ["data", "deal", "workhub", "form", "notify", "external", "code"];
+const ORDER = ["data", "google_sheet", "deal", "workhub", "form", "notify", "external", "code"];
 /** The first sentence of a description. */
 const first = (s: string): string => s.split(/(?<=[.!?])\s/)[0] ?? s;
 
@@ -38,7 +38,11 @@ export function appsOf(cat: Catalog | undefined, exclude?: NodeType): { apps: Ap
   };
   for (const n of cat?.nodes ?? []) {
     if (n.group === "trigger" || n.group === "operation" || n.type === exclude) continue;
-    get(n.group, labelOfGroup(n.group)).items.push({ type: n.type, label: n.label, description: first(n.description), group: n.group, app: n.group, appLabel: labelOfGroup(n.group) });
+    // A step that belongs to an app (the Google Sheet steps) sits in that app; the others in their group.
+    const own = n.app && n.app !== "other" ? n.app : null;
+    const key = own ?? n.group;
+    const label = own ? n.app_label ?? own : labelOfGroup(n.group);
+    get(key, label).items.push({ type: n.type, label: n.label, description: first(n.description), group: n.group, app: key, appLabel: label });
   }
   for (const o of cat?.operations ?? []) {
     const g = get(o.app, byKey.get(o.app)?.label ?? o.app_label);
@@ -58,4 +62,22 @@ export function searchApps(groups: AppGroup[], q: string): AppItem[] {
   const needle = fold(q.trim());
   if (!needle) return [];
   return groups.flatMap((g) => g.items).filter((i) => fold(`${i.label} ${i.description} ${i.appLabel}`).includes(needle));
+}
+
+/**
+ * The apps of the trigger picker (design module13 16.1): every trigger sits in the app the server says; the apps come in the server's order, a trigger of an app the list does not
+ * know goes to "Khác" so none is lost. An app with nothing in it is not listed.
+ */
+export function triggerAppsOf(cat: Catalog | undefined, exclude?: NodeType): AppGroup[] {
+  const known = new Map((cat?.apps ?? []).map((a, i) => [a.key, { label: a.label, at: i }] as const));
+  const byKey = new Map<string, AppGroup>();
+  for (const n of cat?.nodes ?? []) {
+    if (n.group !== "trigger" || n.type === exclude) continue;
+    const key = n.app && known.has(n.app) ? n.app : "other";
+    let g = byKey.get(key);
+    if (!g) byKey.set(key, (g = { key, label: known.get(key)?.label ?? n.app_label ?? "Khác", items: [] }));
+    g.items.push({ type: n.type, label: n.label, description: first(n.description), group: "trigger", app: key, appLabel: g.label });
+  }
+  const at = (k: string) => known.get(k)?.at ?? 100;
+  return [...byKey.values()].sort((a, b) => at(a.key) - at(b.key));
 }

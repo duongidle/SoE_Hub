@@ -57,7 +57,7 @@ export interface OutputField {
   children?: OutputField[];
   /** Made by the web from the type of a column (the server only knows `type`): how a value of this field is entered. */
   kind?: ValueKind;
-  dynamic?: { kind: "table_columns"; table_id: string | null } | { kind: "operation_output"; operation: string | null } | { kind: "json_sample"; sample: unknown };
+  dynamic?: { kind: "table_columns"; table_id: string | null } | { kind: "sheet_columns"; source_id: string | null; sheet_id: number | null } | { kind: "operation_output"; operation: string | null } | { kind: "json_sample"; sample: unknown };
 }
 export interface JsonSchema {
   type?: string;
@@ -80,6 +80,9 @@ export interface JsonSchema {
 export interface CatalogNode {
   type: NodeType;
   group: string;
+  /** The app of a trigger (and of a step that belongs to one, like Google Sheet); the server says it. */
+  app: string | null;
+  app_label: string | null;
   label: string;
   description: string;
   handles: EdgeHandle[];
@@ -90,6 +93,8 @@ export interface CatalogNode {
 }
 export interface Catalog {
   groups: { key: string; label: string }[];
+  /** The apps of the trigger picker, in the order to show them. */
+  apps: { key: string; label: string }[];
   limits: { max_nodes: number };
   nodes: CatalogNode[];
   /** `label` and `group_label` are Vietnamese, made by the server (the menu the operation belongs to). */
@@ -261,6 +266,28 @@ export const getAutomation = (id: string) => api<AutoDetail>("GET", `/automation
 export const useCatalog = () => useQuery({ queryKey: auKeys.catalog, queryFn: () => api<Catalog>("GET", "/automation-node-catalog"), staleTime: 5 * 60_000 });
 export const useOperationDetail = (name: string | null) =>
   useQuery({ queryKey: auKeys.operation(name ?? ""), enabled: !!name, staleTime: 5 * 60_000, queryFn: () => api<Catalog>("GET", `/automation-node-catalog${qs({ operation: name })}`).then((c) => c.operation_detail ?? null) });
+
+/** A Google Sheet file chosen for automations: the picker's own Google account reads and writes it. */
+export interface SheetSource {
+  id: string;
+  kind: "tree" | "personal";
+  name: string;
+  file_id: string;
+  url: string;
+  owner_user_id: string | null;
+  tree_manager_id: string | null;
+  picked_by: string;
+  picked_by_name: string | null;
+  picked_by_me: boolean;
+  version: number;
+  created_at: string;
+}
+export interface SheetTab { sheet_id: number; title: string; rows: number; columns: number }
+export interface SheetColumns { sheet_id: number; title: string; columns: { name: string; letter: string; position: number }[]; duplicates: string[] }
+export const auSheet = { sources: [AU, "sheet-sources"] as const, tabs: (id: string) => [AU, "sheet-tabs", id] as const, columns: (id: string, sheet: number) => [AU, "sheet-columns", id, sheet] as const };
+export const useSheetSources = (enabled = true) => useQuery({ queryKey: auSheet.sources, enabled, staleTime: 30_000, queryFn: () => apiList<SheetSource>("/automation-sheet-sources").then((p) => p.data) });
+export const useSheetTabs = (id: string | null) => useQuery({ queryKey: auSheet.tabs(id ?? ""), enabled: !!id, staleTime: 60_000, retry: false, queryFn: () => api<{ name: string; tabs: SheetTab[] }>("GET", `/automation-sheet-sources/${id}/tabs`) });
+export const useSheetColumns = (id: string | null, sheet: number | null) => useQuery({ queryKey: auSheet.columns(id ?? "", sheet ?? -1), enabled: !!id && sheet !== null, staleTime: 60_000, retry: false, queryFn: () => api<SheetColumns>("GET", `/automation-sheet-sources/${id}/columns${qs({ sheet_id: sheet })}`) });
 export const useTemplateList = (enabled = true) => useQuery({ queryKey: auKeys.templates, enabled, staleTime: 5 * 60_000, queryFn: () => api<{ items: TemplateInfo[] }>("GET", "/automation-templates").then((r) => r.items) });
 export const useConnections = () => useQuery({ queryKey: auKeys.connections, queryFn: () => apiList<ConnectionBrief>("/automation-connections").then((p) => p.data), staleTime: 30_000 });
 /** "Cần xử lý": failed runs not yet dismissed and automations that were paused. The count on the menu is both lists together. */

@@ -47,3 +47,29 @@ describe("searchApps", () => {
     expect(searchApps(all, "  ")).toEqual([]);
   });
 });
+
+describe("triggerAppsOf: the apps of the trigger picker", () => {
+  const cat = {
+    apps: [{ key: "datahub", label: "Datahub" }, { key: "google_sheet", label: "Google Sheet" }, { key: "other", label: "Khác" }],
+    groups: [],
+    operations: [],
+    nodes: [
+      { type: "trigger.manual", group: "trigger", app: "other", app_label: "Khác", label: "Chạy tay", description: "A." },
+      { type: "trigger.sheet.row_added", group: "trigger", app: "google_sheet", app_label: "Google Sheet", label: "Dòng mới", description: "B." },
+      { type: "trigger.row.created", group: "trigger", app: "datahub", app_label: "Datahub", label: "Có dòng mới", description: "C." },
+      { type: "trigger.future", group: "trigger", app: "unknown", app_label: null, label: "Mới", description: "D." },
+      { type: "sheet.row.create", group: "external", app: "google_sheet", app_label: "Google Sheet", label: "Thêm dòng", description: "E." },
+    ],
+  } as never;
+  it("goes in the server's order, a trigger of an unknown app goes to Khác, a step is not a trigger", async () => {
+    const { triggerAppsOf } = await import("@/pages/automation/apps");
+    const apps = triggerAppsOf(cat);
+    expect(apps.map((a) => a.key)).toEqual(["datahub", "google_sheet", "other"]);
+    expect(apps[2]!.items.map((i) => i.type)).toEqual(["trigger.manual", "trigger.future"]);
+    expect(apps.flatMap((a) => a.items).some((i) => i.type === "sheet.row.create")).toBe(false);
+  });
+  it("the Google Sheet steps sit in their app in the step picker", () => {
+    const g = appsOf(cat).apps.find((a) => a.key === "google_sheet");
+    expect(g?.items.map((i) => i.type)).toEqual(["sheet.row.create"]);
+  });
+});

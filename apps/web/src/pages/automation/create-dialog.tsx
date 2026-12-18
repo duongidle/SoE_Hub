@@ -14,6 +14,7 @@ import { AU, saveDraft, useCatalog, useTemplateList, type AutoDetail } from "./a
 import { NodeIcon, toneOf } from "./meta";
 import { flowWithTrigger } from "./model";
 import { PersonPicker } from "./pickers";
+import { TriggerPicker } from "./trigger-picker";
 
 /** Who may make an automation of the deal tree: an Admin (picks the Manager) or a Manager. The server decides in the end. */
 export function useTreeRights() {
@@ -21,15 +22,6 @@ export function useTreeRights() {
   const roles = me?.user.roles ?? [];
   return { me, admin: roles.includes("admin"), tree: roles.includes("admin") || roles.includes("manager") };
 }
-
-const TRIGGER_GROUPS: { label: string; match: (t: string) => boolean }[] = [
-  { label: "Dữ liệu", match: (t) => t.startsWith("trigger.row.") },
-  { label: "Quản lý Deal", match: (t) => t.startsWith("trigger.deal.") },
-  { label: "Workhub", match: (t) => t.startsWith("trigger.task.") },
-  { label: "Form", match: (t) => t.startsWith("trigger.form.") },
-  { label: "Theo thời gian", match: (t) => t === "trigger.schedule" || t === "trigger.date_offset" },
-  { label: "Bên ngoài và chạy tay", match: (t) => t === "trigger.webhook" || t === "trigger.manual" },
-];
 
 /** "Tạo automation": two tabs. Picking a trigger (or a template) makes the draft at once and opens it; the name can be changed later at the top. */
 export function CreateDialog({ initialKind, onClose }: { initialKind: AutomationKind; onClose: () => void }) {
@@ -58,7 +50,6 @@ export function CreateDialog({ initialKind, onClose }: { initialKind: Automation
     onSuccess: (d) => open(d),
   });
   const busy = fromTrigger.isPending || fromTemplate.isPending;
-  const nodes = catalog.data?.nodes.filter((n) => n.group === "trigger") ?? [];
   return (
     <Modal title="Tạo automation" open onClose={onClose} wide>
       <div className="flex flex-col gap-4">
@@ -72,27 +63,22 @@ export function CreateDialog({ initialKind, onClose }: { initialKind: Automation
         <div className={cn("max-h-[60vh] overflow-y-auto pr-1", blocked && "pointer-events-none opacity-50")} aria-disabled={blocked}>
           {tab === "trigger" ? (
             catalog.isLoading ? <Skeleton className="h-40" /> : (
-              <div className="flex flex-col gap-4" data-testid="trigger-cards">
-                {TRIGGER_GROUPS.map((g) => {
-                  const list = nodes.filter((n) => g.match(n.type));
-                  if (list.length === 0) return null;
-                  return (
-                    <section key={g.label} className="flex flex-col gap-2">
-                      <h3 className="text-xs font-semibold text-muted-foreground">{g.label}</h3>
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        {list.map((n) => (
-                          <button key={n.type} type="button" disabled={busy || blocked} data-testid={`create-${n.type}`} onClick={() => fromTrigger.mutate(n.type)} className="flex items-start gap-3 rounded-[12px] border border-border-soft bg-card p-3 text-left transition-colors hover:border-primary-border hover:bg-primary-soft/40 disabled:opacity-60">
-                            <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", toneOf("trigger").tile)}><NodeIcon type={n.type} group="trigger" size={18} /></span>
-                            <span className="min-w-0">
-                              <span className="block text-[13px] font-semibold">{n.label}</span>
-                              <span className="block text-xs text-muted-foreground">{n.description.split(/(?<=[.!?])\s/)[0]}</span>
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-                    </section>
-                  );
-                })}
+              <div data-testid="trigger-cards">
+                <TriggerPicker
+                  catalog={catalog.data}
+                  ids={{ app: (k) => `create-app-${k}`, back: "create-app-back" }}
+                  tilesClass="grid gap-2 sm:grid-cols-3"
+                  eventsClass="grid gap-2 sm:grid-cols-2"
+                  renderEvent={(n) => (
+                    <button key={n.type} type="button" disabled={busy || blocked} data-testid={`create-${n.type}`} onClick={() => fromTrigger.mutate(n.type)} className="flex items-start gap-3 rounded-[12px] border border-border-soft bg-card p-3 text-left transition-colors hover:border-primary-border hover:bg-primary-soft/40 disabled:opacity-60">
+                      <span aria-hidden className={cn("inline-flex size-9 shrink-0 items-center justify-center rounded-[10px]", toneOf("trigger").tile)}><NodeIcon type={n.type} group="trigger" size={18} /></span>
+                      <span className="min-w-0">
+                        <span className="block text-[13px] font-semibold">{n.label}</span>
+                        <span className="block text-xs text-muted-foreground">{n.description}</span>
+                      </span>
+                    </button>
+                  )}
+                />
               </div>
             )
           ) : tpl.isLoading ? <Skeleton className="h-40" /> : (

@@ -36,6 +36,7 @@ test("tạo từ trống, thêm bước, chèn biến, kiểm, phát hành", asy
   await expect(page.getByTestId("auto-create")).toBeVisible(); // a person with no automation sees the empty state, not the table
   await page.getByTestId("auto-create").click();
   // Hộp tạo: chọn thẻ trigger "Có dòng mới", bản nháp có tên tự đặt và mở ngay với bảng cấu hình trigger.
+  await page.getByTestId("create-app-datahub").click();
   await page.getByTestId("create-trigger.row.created").click();
   await expect(page.getByTestId("automation-builder")).toBeVisible();
   await expect(page.getByTestId("flow-node")).toHaveCount(1);

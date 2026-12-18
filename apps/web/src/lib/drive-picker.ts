@@ -11,7 +11,7 @@ interface PickerResult { action?: string; docs?: PickerDoc[] }
 type Gapi = { load(name: string, cb: () => void): void };
 interface PickerApi {
   PickerBuilder: new () => PickerBuilder;
-  DocsView: new () => { setIncludeFolders(on: boolean): unknown; setSelectFolderEnabled(on: boolean): unknown };
+  DocsView: new () => { setIncludeFolders(on: boolean): unknown; setSelectFolderEnabled(on: boolean): unknown; setMimeTypes(types: string): unknown };
   Feature: { MULTISELECT_ENABLED: string };
   Action: { PICKED: string };
 }
@@ -36,19 +36,27 @@ function loadPicker(): Promise<PickerApi> {
   return loading;
 }
 
+/** What the box shows and allows: the default is every file and folder, several at once. */
+export interface PickOptions { /** Only these kinds of file, comma separated (a Google Sheet: `application/vnd.google-apps.spreadsheet`); folders are left out. */ mimeTypes?: string; single?: boolean }
 /** Opens the Picker and resolves with the files chosen (several allowed), or an empty list when the person closed it. */
-export async function pickDriveFiles(): Promise<PickedFile[]> {
+export async function pickDriveFiles(opts: PickOptions = {}): Promise<PickedFile[]> {
   const [t, picker] = await Promise.all([
     api<{ access_token: string; client_id: string; api_key: string; app_id: string }>("POST", "/workspace/google/drive/token"),
     loadPicker(),
   ]);
   return new Promise<PickedFile[]>((resolve) => {
     const view = new picker.DocsView();
-    view.setIncludeFolders(true);
-    view.setSelectFolderEnabled(true);
-    new picker.PickerBuilder()
-      .addView(view)
-      .enableFeature(picker.Feature.MULTISELECT_ENABLED)
+    if (opts.mimeTypes) {
+      view.setMimeTypes(opts.mimeTypes);
+      view.setIncludeFolders(true);
+      view.setSelectFolderEnabled(false);
+    } else {
+      view.setIncludeFolders(true);
+      view.setSelectFolderEnabled(true);
+    }
+    const builder = new picker.PickerBuilder().addView(view);
+    if (!opts.single) builder.enableFeature(picker.Feature.MULTISELECT_ENABLED);
+    builder
       .setOAuthToken(t.access_token)
       .setDeveloperKey(t.api_key)
       .setAppId(t.app_id)

@@ -6,9 +6,11 @@ import { Input, Textarea } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { api, qs } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { auKeys, loadColumns, type Catalog, type JsonSchema, type OutputField } from "./api";
+import { auKeys, auSheet, loadColumns, type Catalog, type SheetColumns, type JsonSchema, type OutputField } from "./api";
 import { ancestorsOf, defOf, stepNumbers } from "./model";
 import { stepName, varLabel, type Lookups } from "./describe";
+import { encodeColumnKey } from "@soe/shared";
+import { sheetKey } from "./sheet-model";
 import { fieldFits, kindOfColumn, kindOfOutputType, TEXT_KIND, type Want, type ValueKind } from "./field-kinds";
 
 /** What a field of the panel needs to offer variables: the flow, the node being edited and the catalog. */
@@ -17,6 +19,8 @@ export interface ScopeValue {
   nodeId: string;
   catalog: Catalog | undefined;
   readOnly?: boolean;
+  /** Saves the draft before the person leaves the builder for another page (to connect Google); the page they come back to has the same draft. */
+  beforeLeave?: () => Promise<unknown>;
   /** The automation that is open: its kind and (for a tree) the Manager who owns it; the API keys of its HTTP step follow them. */
   automation?: { kind: AutomationKind; treeManagerId: string | null };
   /** Names for the chips (tables, columns, people...). */
@@ -59,6 +63,8 @@ export function fieldsFromSchema(s: JsonSchema | null | undefined, prefix = "", 
 }
 
 interface ExpandLookups {
+  /** The columns of a sheet tab by `source:tab`, from row 1. */
+  sheets: Map<string, string[]>;
   columns: Map<string, { key: string; name: string; type?: string; config?: { options?: { name: string }[] } }[]>;
   operations: Map<string, JsonSchema | null>;
 }
@@ -87,6 +93,12 @@ function expand(fields: OutputField[], config: Record<string, unknown>, look: Ex
       const sample = d.sample ?? SAMPLE_KEYS.map((k) => parseSample(config[k])).find((x) => x != null);
       return { ...rest, children: fieldsFromSample(sample, `${f.path}.`) };
     }
+    if (d.kind === "sheet_columns") {
+      const names = look.sheets.get(sheetKey(d.source_id ?? config.source_id, d.sheet_id ?? config.sheet_id)) ?? [];
+      // The person sees the name as the sheet has it; the path holds it in a form the variable text can (`encodeColumnKey`).
+      return { ...rest, children: names.map((n) => ({ path: `${f.path}.${encodeColumnKey(n)}`, label: n, type: "text" as const })) };
+    }
+    if (d.kind !== "operation_output") return { ...rest, children: [] };
     const op = d.operation ?? (typeof config.operation === "string" ? config.operation : null);
     return { ...rest, children: op ? fieldsFromSchema(look.operations.get(op), `${f.path}.`) : [] };
   });
@@ -101,12 +113,14 @@ export function useScopeItems(scope: ScopeValue | null): ScopeItem[] {
   const tableIds = [...new Set(nodes.map((n) => (typeof n.config.table_id === "string" ? n.config.table_id : null)).filter((x): x is string => !!x))];
   const opNames = [...new Set(nodes.map((n) => (n.type === "operation.call" && typeof n.config.operation === "string" ? n.config.operation : null)).filter((x): x is string => !!x))];
   const cols = useQueries({ queries: tableIds.map((id) => ({ queryKey: ["automation", "columns", id], staleTime: 60_000, queryFn: () => loadColumns(id) })) });
+  const sheetPairs = [...new Map(nodes.filter((n) => typeof n.config.source_id === "string" && typeof n.config.sheet_id === "number").map((n) => [sheetKey(n.config.source_id, n.config.sheet_id), { source: n.config.source_id as string, sheet: n.config.sheet_id as number }] as const)).values()];
+  const sheets = useQueries({ queries: sheetPairs.map((p) => ({ queryKey: auSheet.columns(p.source, p.sheet), staleTime: 60_000, retry: false, queryFn: () => api<SheetColumns>("GET", `/automation-sheet-sources/${p.source}/columns${qs({ sheet_id: p.sheet })}`) })) });
   const ops = useQueries({ queries: opNames.map((n) => ({ queryKey: auKeys.operation(n), staleTime: 5 * 60_000, queryFn: () => api<Catalog>("GET", `/automation-node-catalog${qs({ operation: n })}`).then((c) => c.operation_detail ?? null) })) });
   const colSig = cols.map((c) => c.dataUpdatedAt).join();
-  const opSig = ops.map((c) => c.dataUpdatedAt).join();
+  const opSig = ops.map((c) => c.dataUpdatedAt).join() + "|" + sheets.map((c) => c.dataUpdatedAt).join();
   return useMemo(() => {
     if (!scope) return [];
-    const look: ExpandLookups = { columns: new Map(tableIds.map((id, i) => [id, cols[i]?.data ?? []])), operations: new Map(opNames.map((n, i) => [n, ops[i]?.data?.output_schema ?? null])) };
+    const look: ExpandLookups = { sheets: new Map(sheetPairs.map((p, i) => [sheetKey(p.source, p.sheet), (sheets[i]?.data?.columns ?? []).map((c) => c.name)])), columns: new Map(tableIds.map((id, i) => [id, cols[i]?.data ?? []])), operations: new Map(opNames.map((n, i) => [n, ops[i]?.data?.output_schema ?? null])) };
     const items = nodes.map((node) => {
       const def = defOf(scope.catalog, node.type);
       return { node, title: stepName(node, scope.catalog, scope.lk), fields: expand(def?.output_fields ?? [], node.config, look) };

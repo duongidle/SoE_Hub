@@ -65,6 +65,7 @@ test("dựng luồng 3 bước thông báo", async () => {
   const page = s.page;
   await page.getByRole("link", { name: "Automation" }).click();
   await page.getByTestId("auto-create").click();
+  await page.getByTestId("create-app-datahub").click();
   await page.getByTestId("create-trigger.row.created").click();
   await expect(page.getByTestId("flow-node")).toHaveCount(1);
   for (let i = 0; i < 3; i++) {

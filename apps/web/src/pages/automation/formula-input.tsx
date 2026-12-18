@@ -23,7 +23,8 @@ const ANY_REF = /\[([^[\]]+)\]/g;
 
 function flat(fields: OutputField[], title: string, nodeId: string, labels: string[], out: Ref[]): void {
   for (const f of fields) {
-    const ls = [...labels, f.label];
+    // A bracket in a column name would end the reference early: it is shown as a parenthesis.
+    const ls = [...labels, f.label.replace(/\[/g, "(").replace(/\]/g, ")")];
     out.push({ display: `${title}.${ls.join(".")}`, raw: `${nodeId}.${f.path}`, group: title, label: ls.join("."), nodeId, path: f.path });
     if (f.children?.length) flat(f.children, title, nodeId, ls, out);
   }

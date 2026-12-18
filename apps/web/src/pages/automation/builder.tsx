@@ -487,6 +487,7 @@ function Builder({ detail }: { detail: AutoDetail }) {
             <NodePanel
               number={numbers.get(panelNode.id) ?? null}
               automation={{ kind: detail.kind, treeManagerId: detail.tree_manager_id }}
+              onLeave={flush}
               sample={sampleCard}
               onChangeSample={() => setTestOpen(true)}
               flow={flow}

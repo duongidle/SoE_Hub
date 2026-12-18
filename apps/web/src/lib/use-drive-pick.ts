@@ -3,7 +3,7 @@ import { useState } from "react";
 import { errorMessage } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { useGoogle } from "@/lib/google";
-import { pickDriveFiles, type PickedFile } from "@/lib/drive-picker";
+import { pickDriveFiles, type PickedFile, type PickOptions } from "@/lib/drive-picker";
 
 /**
  * The button "Chọn từ Google Drive": shown whenever the server has Google and the browser key and project number of the Picker (`shown`).
@@ -17,14 +17,14 @@ export function useDrivePick() {
   const available = shown && g.linked && g.drive_on && g.status !== "revoked";
   const title = available ? "Chọn từ Google Drive" : "Nối Google Drive để chọn file";
   const [busy, setBusy] = useState(false);
-  const pick = async (): Promise<PickedFile[]> => {
+  const pick = async (opts?: PickOptions): Promise<PickedFile[]> => {
     if (!available) {
       void nav({ to: "/tai-khoan" });
       return [];
     }
     setBusy(true);
     try {
-      return await pickDriveFiles();
+      return await pickDriveFiles(opts);
     } catch (e) {
       notify.error(errorMessage(e));
       return [];

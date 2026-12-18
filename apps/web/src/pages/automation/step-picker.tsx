@@ -4,8 +4,9 @@ import type { NodeType } from "@soe/shared";
 import { Button, Input } from "@/components/ui/form";
 import { cn } from "@/lib/utils";
 import type { Catalog } from "./api";
-import { appsOf, fold, searchApps, type AppGroup, type AppItem } from "./apps";
-import { AppIcon, appToneKey, GROUP_ICON, NodeIcon, toneOf } from "./meta";
+import { appsOf, searchApps, type AppGroup, type AppItem } from "./apps";
+import { AppIcon, appToneKey, NodeIcon, toneOf } from "./meta";
+import { TriggerPicker } from "./trigger-picker";
 
 /** What a person picked: a kind of step, or an operation of the registry (the kind `operation.call` with `operation` filled in). */
 export interface Pick {
@@ -58,19 +59,6 @@ function AppTile({ g, onOpen, wide }: { g: AppGroup; onOpen: () => void; wide?: 
   );
 }
 
-/** The old flat list, kept for the triggers ("Kích hoạt" is one group). */
-function TriggerList({ catalog, exclude, onPick, q }: { catalog: Catalog | undefined; exclude?: NodeType; onPick: (p: Pick) => void; q: string }) {
-  const needle = fold(q.trim());
-  const nodes = (catalog?.nodes ?? []).filter((n) => n.group === "trigger" && n.type !== exclude && (!needle || fold(n.label + " " + n.description).includes(needle)));
-  if (nodes.length === 0) return <p className="px-2 py-3 text-xs text-muted-foreground">Không có bước khớp.</p>;
-  return (
-    <section className="flex flex-col">
-      <h4 className="flex items-center gap-1.5 px-2 pb-1 text-xs font-semibold text-muted-foreground">{(() => { const GI = GROUP_ICON.trigger; return GI ? <GI size={13} aria-hidden /> : null; })()}{catalog?.groups.find((g) => g.key === "trigger")?.label}</h4>
-      {nodes.map((n) => <ItemRow key={n.type} item={{ type: n.type, label: n.label, description: n.description.split(/(?<=[.!?])\s/)[0] ?? "", group: n.group, app: n.group, appLabel: "" }} onPick={onPick} />)}
-    </section>
-  );
-}
-
 /**
  * The step picker (13J-D): first the apps (a tile each: icon, name, number of operations; "Điều kiện và lặp" stands apart on top), a click on an app shows its operations,
  * and the search box on top looks across every app. Keyboard: arrows move, Enter picks, Backspace in an empty search box goes back to the apps, Esc closes.
@@ -109,7 +97,7 @@ export function StepList({ catalog, triggers, onPick, exclude, onPress, onClose,
       </div>
       <div ref={box} className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto pr-1">
         {triggers ? (
-          <TriggerList catalog={catalog} exclude={exclude} onPick={onPick} q={q} />
+          <TriggerPicker catalog={catalog} exclude={exclude} q={q} ids={{ app: (k) => `app-${k}`, back: "app-back" }} onBack={() => input.current?.focus()} renderEvent={(i, tag) => <ItemRow key={i.type} item={i} onPick={onPick} tag={tag} />} />
         ) : q.trim() ? (
           results.length === 0 ? <p className="px-2 py-3 text-xs text-muted-foreground">Không có bước khớp.</p> : results.map((i) => (
             <ItemRow key={i.operation ?? i.type} item={i} onPick={onPick} onPress={onPress} tag={i.appLabel} />

@@ -18,6 +18,8 @@ import { isShown } from "./shown-when";
 import { MoreMoments, SentenceForm } from "./sentence-form";
 import { RowAttach } from "./row-attach";
 import { sentenceOf, type Line } from "./sentence-forms";
+import { SheetColumnSelect, SheetTarget, SheetValues } from "./sheet-fields";
+import { isSheetType, looksUpByColumn } from "./sheet-model";
 
 type Obj = Record<string, unknown>;
 
@@ -35,6 +37,8 @@ const LABELS: Record<string, string> = {
   method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Khoá API", sign_hmac: "Ký HMAC",
   response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Thời gian tối đa (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
   action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp thông báo", over: "Ngưỡng gộp",
+  source_id: "File", sheet_id: "Trang tính",
+  "sheet.row.find_one.column": "Tìm ở cột", "sheet.row.find_one.value": "Giá trị cần tìm", "sheet.row.update.column": "Tìm ở cột", "sheet.row.update.value": "Giá trị cần tìm", "sheet.row.create.values": "Điền vào cột", "sheet.row.update.values": "Cột cần sửa",
   "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",
   "logic.delay.unit": "Đơn vị", "webhook.respond.status": "Mã trả về",
 };
@@ -83,6 +87,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   if (schema.type === "array") return <ArrayInput k={k} schema={schema} value={value} onChange={onChange} ctx={ctx} label={label} />;
   if (schema.type === "object" && schema.properties) return <ObjectFields schema={schema} value={asObj(value)} onChange={onChange} ctx={{ ...ctx, parent: asObj(value) }} />;
   if (schema.type === "object" || (schema.type === undefined && !schema.enum)) {
+    if (k === "values" && isSheetType(ctx.type)) return <SheetValues type={ctx.type} parent={ctx.parent} value={asObj(value)} onChange={onChange} />;
     if (k === "values") return <ValuesInput value={asObj(value)} onChange={onChange} tableId={text(ctx.parent.table_id)} />;
     if (k === "input" && ctx.type === "operation.call") return <OperationInput value={asObj(value)} onChange={onChange} operation={text(ctx.parent.operation)} />;
     if (schema.type === "object") return <KeyValueInput value={asObj(value)} onChange={onChange} />;
@@ -124,6 +129,7 @@ function FieldInput({ k, schema, value, onChange, ctx, required }: { k: string; 
   if (k === "template_id") return <TemplatePicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   if (k === "form_id") return <FormPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   if (k === "connection_id") return <ConnectionPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
+  if (k === "column" && looksUpByColumn(ctx.type)) return <SheetColumnSelect parent={ctx.parent} value={str} onChange={(v) => onChange(v || undefined)} label={label} disabled={ro} />;
   if (k === "column" || k === "key_column") return <ColumnPicker tableId={text(ctx.parent.table_id)} value={str} onChange={(v) => onChange(v || undefined)} label={label} dates={ctx.type === "trigger.date_offset"} disabled={ro} />;
   if (k === "user_id") return <PersonPicker value={str} onChange={(v) => onChange(v || undefined)} label={label} />;
   if (k === "assignee_id") return <PersonOrVariable value={str} onChange={onChange} label={label} />;
@@ -197,6 +203,9 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
           drawn = true;
           return <SentenceForm key="sentence" lines={sent.lines} value={value} set={set} readOnly={scopeRo} errors={errors} renderField={(x) => <FieldInput k={x} schema={schema.properties![x]!} value={value[x]} onChange={(v) => set(x, v)} ctx={{ ...ctx, parent: value }} required={req.has(x)} />} />;
         }
+        // A Google Sheet step: the file and the tab are one block (the tab of the file), so `sheet_id` has no box of its own.
+        if (isSheetType(ctx.type) && k === "source_id") return <SheetTarget key={k} value={value} onChange={onChange} errors={errors} />;
+        if (isSheetType(ctx.type) && k === "sheet_id") return null;
         if (ctx.type === "trigger.date_offset" && k === "more") return <Field key={k} label={labelOf(ctx.type, k)} group><MoreMoments value={value[k]} onChange={(v) => set(k, Array.isArray(v) && v.length === 0 ? undefined : v)} readOnly={scopeRo} /></Field>;
         if (ctx.type === "notify.send" && k === "group") return <GroupFold key={k} schema={s} value={asObj(value[k])} onChange={(v) => set(k, v)} error={errors?.[k]} />;
         // "Tạo việc": the table and the row it hangs on go together in one fold, closed until used.

@@ -1,9 +1,11 @@
 import { useQueries, useQuery } from "@tanstack/react-query";
 import { useMemo, type ReactNode } from "react";
-import { findVariables, type Flow, type FlowNode } from "@soe/shared";
+import { decodeColumnKey, findVariables, type Flow, type FlowNode } from "@soe/shared";
 import { getTable } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
-import { AU, useConnections, useDatahubTables, useMyLists, useTableNames, useTemplates, type Catalog, type OutputField } from "./api";
+import { AU, auSheet, useConnections, useDatahubTables, useMyLists, useSheetSources, useTableNames, useTemplates, type Catalog, type OutputField } from "./api";
+import { api } from "@/lib/api";
+import { isSheetType, sheetLabel } from "./sheet-model";
 import { usePeopleByIds } from "../workhub/api";
 import { shownDate } from "./date-text";
 import { STATUS_LABEL } from "../workhub/model";
@@ -41,6 +43,8 @@ export interface Lookups {
   template: (id: unknown) => string;
   connection: (id: unknown) => string;
   person: (id: unknown) => string;
+  /** "File › Trang" of a Google Sheet step (the file alone while the tabs are not known). */
+  sheet?: (source: unknown, tab: unknown) => string;
   /** The Manager of the tree whose Deals table this is (made from the tree's Deals template); null for any other table. */
   dealTree?: (tableId: unknown) => string | null;
 }
@@ -60,11 +64,12 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
   const configs = configsOf(flows);
   const tableIds = new Set<string>();
   const peopleIds = new Set<string>();
-  const need = { forms: false, templates: false, conns: false };
+  const need = { forms: false, templates: false, conns: false, sheets: false };
   for (const f of flows) for (const n of f.nodes) {
     if (n.type === "trigger.form.submitted") need.forms = true;
     if (n.type === "task.apply_template") need.templates = true;
     if (n.type === "http.request") need.conns = true;
+    if (isSheetType(n.type)) need.sheets = true;
   }
   for (const c of configs) walk(c, (k, val) => {
     if ((k === "table_id" || k === "row_table_id") && isId(val)) tableIds.add(val);
@@ -76,6 +81,10 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
   const templates = useTemplates(need.templates);
   const conns = useConnections();
   const people = usePeopleByIds([...peopleIds]);
+  const sheetSources = useSheetSources(need.sheets);
+  const sheetIds = need.sheets ? [...new Set(flows.flatMap((f) => f.nodes.filter((n) => isSheetType(n.type) && typeof n.config.source_id === "string").map((n) => n.config.source_id as string)))].sort() : [];
+  const sheetTabs = useQueries({ queries: sheetIds.map((id) => ({ queryKey: auSheet.tabs(id), staleTime: 60_000, retry: false, queryFn: () => api<{ name: string; tabs: { sheet_id: number; title: string }[] }>("GET", `/automation-sheet-sources/${id}/tabs`) })) });
+  const sheetSig = sheetSources.dataUpdatedAt + "|" + sheetTabs.map((q) => q.dataUpdatedAt).join();
   const ids = [...tableIds].sort();
   const idsKey = ids.join();
   const served = useTableNames(ids);
@@ -106,10 +115,16 @@ export function useLookups(flows: Flow[], catalog: Catalog | undefined): Lookups
       template: (id) => (!isId(id) ? PENDING : pick(!!templates.data || templates.isError, templates.data?.find((x) => x.id === id)?.name, templates.isError ? "một mẫu" : "mẫu đã xoá")),
       connection: (id) => (!isId(id) ? PENDING : pick(!!conns.data || conns.isError, conns.data?.find((x) => x.id === id)?.name, conns.isError ? "một khoá API" : "khoá API đã xoá")),
       person: (id) => (!isId(id) ? PENDING : people.get(id)?.full_name ?? PENDING),
+      sheet: (source, tab) => {
+        if (typeof source !== "string" || !source) return PENDING;
+        const file = sheetSources.data?.find((s) => s.id === source)?.name ?? (sheetSources.data || sheetSources.isError ? "file không dùng được" : null);
+        const title = typeof tab === "number" ? sheetTabs[sheetIds.indexOf(source)]?.data?.tabs.find((x) => x.sheet_id === tab)?.title ?? null : null;
+        return sheetLabel(file, title);
+      },
       dealTree: (id) => (isId(id) ? named.get(id)?.deal_tree ?? null : null),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catalog, tables.data, lists.data, lists.isError, forms.data, forms.isError, templates.data, templates.isError, conns.data, conns.isError, people, sig, idsKey, served.isLoading]);
+  }, [catalog, tables.data, lists.data, lists.isError, forms.data, forms.isError, templates.data, templates.isError, conns.data, conns.isError, people, sig, idsKey, served.isLoading, sheetSig]);
 }
 
 // ---- operations: the name and the group come from the catalog (the server makes them) --------------------------------------------------
@@ -187,6 +202,11 @@ function fieldLabelOf(fields: OutputField[], path: string, config: Record<string
       const name = typeof tid === "string" ? lk.column(tid, rest[0]!) : /^c_[0-9a-f]+$/.test(rest[0]!) ? "cột của deal" : rest[0]!;
       const tail = rest[1] === "old" ? " (cũ)" : rest[1] === "new" ? " (mới)" : "";
       return { s: name + tail, free: false };
+    }
+    if (d?.kind === "sheet_columns") {
+      // The column goes in the path encoded when its name has an accent, a space or a dot; the person reads the name as the sheet has it.
+      const name = decodeColumnKey(rest[0]!) ?? rest[0]!;
+      return { s: name, free: false };
     }
     if (f.children) { const hit = fieldLabelOf(f.children, path, config, lk); if (hit) return hit; }
     const last = rest[rest.length - 1];
@@ -292,6 +312,8 @@ export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
   const columns = (label: string, keys: unknown, tid: unknown): void => { if (Array.isArray(keys) && keys.length) row(label, [v(keys.map((k) => lk.column(tid, String(k))).join(", "))]); };
   const written = (): void => { const keys = Object.keys((c.values ?? {}) as object); if (keys.length) row("Ghi vào cột", [v(keys.map((k) => lk.column(c.table_id, k)).join(", "))]); };
   const sentence = (label: string): void => row(label, describeNode(node, flow, lk, { brief: true }));
+  const sheet = (): void => { if (filled(c.source_id)) row("Trang tính", [v(lk.sheet?.(c.source_id, c.sheet_id) ?? PENDING)]); };
+  const sheetCols = (): void => { const keys = Object.keys((c.values ?? {}) as object); if (keys.length) row("Ghi vào cột", [v(keys.join(", "))]); };
   switch (node.type) {
     case "trigger.row.created": table("Bảng", c.table_id); break;
     case "trigger.row.updated":
@@ -305,6 +327,10 @@ export function cardRows(node: FlowNode, flow: Flow, lk: Lookups): CardRow[] {
     case "trigger.date_offset": table("Bảng", c.table_id); if (filled(c.column) && typeof c.amount === "number") sentence("Nhắc"); break;
     case "trigger.schedule": sentence("Chạy"); break;
     case "trigger.manual": if (filled(c.table_id)) table("Bảng", c.table_id); break;
+    case "trigger.sheet.row_added": sheet(); break;
+    case "sheet.row.find_one": sheet(); if (filled(c.column)) row("Tìm ở cột", [v(String(c.column))]); val("Giá trị", c.value); break;
+    case "sheet.row.create": sheet(); sheetCols(); break;
+    case "sheet.row.update": sheet(); if (filled(c.column)) row("Tìm ở cột", [v(String(c.column))]); sheetCols(); break;
     case "trigger.webhook":
     case "trigger.deal.payment_confirmed":
     case "trigger.deal.participants_changed": sentence("Chạy khi"); break;
@@ -368,6 +394,8 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
     const keys = Object.keys((c.values ?? {}) as object);
     return keys.length ? [t(": "), v(keys.map((k) => lk.column(c.table_id, k)).join(", "))] : [];
   };
+  const sheetName = (): Seg => v(c.source_id ? lk.sheet?.(c.source_id, c.sheet_id) ?? PENDING : "…");
+  const sheetWritten = (): Seg[] => { const keys = Object.keys((c.values ?? {}) as object); return keys.length ? [t(": "), v(keys.join(", "))] : []; };
   if (card) {
     const dot = (parts: Seg[][]): Seg[] => parts.filter((p) => p.length).flatMap((p, i) => (i ? [t(" · "), ...p] : p));
     const textOf = (x: unknown): Seg[] => (x === undefined || x === null || x === "" ? [] : T(x));
@@ -391,6 +419,10 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
       case "data.row.create":
       case "data.row.update":
       case "data.row.upsert": return dot([[tb(c.table_id)], written().slice(1)]);
+      case "trigger.sheet.row_added": return [sheetName()];
+      case "sheet.row.find_one": return dot([[sheetName()], c.column ? [t(`cột ${c.column}`)] : []]);
+      case "sheet.row.create": return dot([[sheetName()], sheetWritten().slice(1)]);
+      case "sheet.row.update": return dot([[sheetName()], sheetWritten().slice(1)]);
       case "http.request": return [v(String(c.method ?? "GET")), t(" "), v(host(c.url))];
       case "operation.call": { const o = typeof c.operation === "string" ? opInfo(c.operation, lk.catalog) : null; return [v(o ? o.title : c.operation ? PENDING : "…")]; }
       default: break;
@@ -431,6 +463,10 @@ export function describeNode(node: FlowNode, flow: Flow, lk: Lookups, opts: { sh
       if (c.frequency === "monthly") return [t("Ngày "), v(String(c.day_of_month ?? "…")), t(" hàng tháng"), ...time];
       return [t("Theo lịch")];
     }
+    case "trigger.sheet.row_added": return [t("Khi có dòng mới trong "), sheetName()];
+    case "sheet.row.find_one": return [t("Tìm dòng trong "), sheetName(), ...(c.column ? [t(" có cột "), v(String(c.column)), t(" bằng "), ...T(c.value ?? "")] : [])];
+    case "sheet.row.create": return [t("Thêm dòng vào "), sheetName(), ...sheetWritten()];
+    case "sheet.row.update": return [t("Sửa dòng trong "), sheetName(), ...(c.column ? [t(" theo cột "), v(String(c.column))] : []), ...sheetWritten()];
     case "trigger.webhook": return [t("Khi hệ thống ngoài gọi vào địa chỉ riêng của automation")];
     case "trigger.manual": return [t("Khi bấm nút chạy tay"), ...(c.table_id ? [t(" ở "), tb(c.table_id)] : [])];
     case "logic.condition": return brief ? cond(c.condition) : [t("Nếu "), ...cond(c.condition)];

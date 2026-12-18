@@ -88,6 +88,7 @@ test("(a) người dùng thường: dòng mới ở bảng, thông báo; phát h
   const page = sUsr.page;
   await page.goto("/automation");
   await page.getByTestId("auto-create").click();
+  await page.getByTestId("create-app-datahub").click();
   await page.getByTestId("create-trigger.row.created").click();
   await expect(page.getByTestId("automation-builder")).toBeVisible();
   await page.getByTestId("crumb-rename").click();

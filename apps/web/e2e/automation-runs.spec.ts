@@ -152,6 +152,7 @@ test("hộp webhook có link hướng dẫn Google Sheet", async () => {
   const page = s.page;
   await page.goto("/automation");
   await page.getByTestId("auto-create").click();
+  await page.getByTestId("create-app-other").click();
   await page.getByTestId("create-trigger.webhook").click();
   await page.getByTestId("flow-node").first().click();
   await expect(page.getByTestId("webhook-box").or(page.getByText("có sau khi phát hành"))).toBeVisible();
