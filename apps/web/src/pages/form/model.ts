@@ -7,9 +7,12 @@ export interface Opt { id?: string; label: string }
 export interface Rubric { id: string; label: string; min: number; max: number; weight: number; floor?: number }
 export interface Block {
   id: string;
-  type: "question" | "heading" | "text" | "image" | "divider" | "page_break" | "group";
+  type: "question" | "heading" | "text" | "image" | "divider" | "page_break" | "group" | "row";
   [k: string]: unknown;
 }
+/** A row (7S-1): 2 or 3 columns side by side, each a list of blocks. `ratio` only for two columns; none means equal. */
+export type RowRatio = "1-1" | "1-2" | "2-1";
+export interface RowColumn { id: string; blocks: Block[] }
 export interface Question extends Block {
   type: "question";
   input: string;
@@ -83,47 +86,105 @@ export function opsFor(input: string): { op: string; label: string; noValue?: bo
 export const rid = (p = "b") => `${p}${Math.random().toString(36).slice(2, 8)}`;
 
 // ---------- tree helpers ----------
-export interface Flat { block: Block; parent: Block | null; index: number }
+export const rowColumns = (b: Block): RowColumn[] => ((b as unknown as { columns?: RowColumn[] }).columns ?? []);
+/**
+ * The ONE place of the web that knows which blocks hold blocks (same as `childLists` of the server config): a group has one list, a row one per column,
+ * the left column first. Reading order, the outline, conditions ("a question before") and the filler all follow it.
+ */
+export function childLists(b: Block): Block[][] {
+  if (b.type === "group") return [((b as unknown as { blocks?: Block[] }).blocks) ?? []];
+  if (b.type === "row") return rowColumns(b).map((c) => c.blocks ?? []);
+  return [];
+}
+/** A copy of the block with each list of children replaced by `fn(list)`. */
+export function mapChildLists(b: Block, fn: (list: Block[]) => Block[]): Block {
+  if (b.type === "group") return { ...b, blocks: fn(childLists(b)[0]!) } as Block;
+  if (b.type === "row") return { ...b, columns: rowColumns(b).map((c) => ({ ...c, blocks: fn(c.blocks ?? []) })) } as Block;
+  return b;
+}
+/** `parent` holds the block directly (a group or a row); `group` is the nearest group above (a row has no title or condition); `col` is the column index when the parent is a row. */
+export interface Flat { block: Block; parent: Block | null; group: Block | null; index: number; col?: number }
 export function flat(blocks: Block[]): Flat[] {
   const out: Flat[] = [];
-  const walk = (list: Block[], parent: Block | null) => list.forEach((b, i) => { out.push({ block: b, parent, index: i }); if (b.type === "group") walk(((b as unknown as { blocks: Block[] }).blocks) ?? [], b); });
-  walk(blocks, null);
+  const walk = (list: Block[], parent: Block | null, group: Block | null, col?: number) => list.forEach((b, i) => {
+    out.push({ block: b, parent, group, index: i, ...(col !== undefined ? { col } : {}) });
+    childLists(b).forEach((l, j) => walk(l, b, b.type === "group" ? b : group, b.type === "row" ? j : undefined));
+  });
+  walk(blocks, null, null);
   return out;
 }
 export const questions = (cfg: FormConfig): Question[] => flat(cfg.blocks).filter((f) => f.block.type === "question").map((f) => f.block as Question);
-const kids = (b: Block) => ((b as unknown as { blocks?: Block[] }).blocks ?? []);
 
 export function mapBlocks(blocks: Block[], fn: (b: Block) => Block | null): Block[] {
   const out: Block[] = [];
   for (const b of blocks) {
     const r = fn(b);
     if (!r) continue;
-    out.push(r.type === "group" ? ({ ...r, blocks: mapBlocks(kids(r), fn) } as Block) : r);
+    out.push(mapChildLists(r, (l) => mapBlocks(l, fn)));
   }
   return out;
 }
+
+// ---------- rows (7S-1) ----------
+/** What a row may hold: not a row, a group or a page break (server: `ColumnChild`). */
+export const COLUMN_TYPES: readonly string[] = ["question", "heading", "text", "image", "divider"];
+export const columnable = (b: Block) => COLUMN_TYPES.includes(b.type);
+export const MAX_COLUMNS = 3;
+/** The three steps of the bar between two columns, from the left column narrow to wide: 1/3 - 2/3, equal, 2/3 - 1/3. */
+export const RATIO_STEPS: RowRatio[] = ["1-2", "1-1", "2-1"];
+export const ratioOf = (b: Block): RowRatio => { const r = (b as { ratio?: unknown }).ratio; return r === "1-2" || r === "2-1" ? r : "1-1"; };
+/** CSS `grid-template-columns` of a row with `n` columns showing (a ratio only counts for two). */
+export const rowTemplate = (n: number, ratio: RowRatio = "1-1"): string => (n === 2 ? (ratio === "1-2" ? "minmax(0,1fr) minmax(0,2fr)" : ratio === "2-1" ? "minmax(0,2fr) minmax(0,1fr)" : "repeat(2,minmax(0,1fr))") : `repeat(${n},minmax(0,1fr))`);
+/**
+ * The one rule that keeps rows tidy: a column with no block goes, a row with no column goes, a row with one column becomes plain blocks
+ * (in the place of the row), and the ratio only stays on a row of two. Every editing function ends with it.
+ */
+export function normalizeRows(blocks: Block[]): Block[] {
+  return blocks.flatMap((b): Block[] => {
+    if (b.type === "group") return [mapChildLists(b, normalizeRows)];
+    if (b.type !== "row") return [b];
+    const cols = rowColumns(b).filter((c) => (c.blocks ?? []).length > 0);
+    if (cols.length <= 1) return cols[0]?.blocks ?? [];
+    const { ratio, ...rest } = b as unknown as Record<string, unknown>;
+    return [{ ...rest, columns: cols, ...(cols.length === 2 && ratio ? { ratio } : {}) } as unknown as Block];
+  });
+}
+const prune = (blocks: Block[]): Block[] => blocks.flatMap((b): Block[] => {
+  if (b.type === "group") return [mapChildLists(b, prune)];
+  if (b.type !== "row") return [b];
+  const cols = rowColumns(b).filter((c) => (c.blocks ?? []).length > 0);
+  return cols.length === 0 ? [] : [{ ...b, columns: cols } as unknown as Block];
+});
+const newRow = (cols: Block[][], ratio?: RowRatio): Block => ({ id: rid("r"), type: "row", columns: cols.map((blocks) => ({ id: rid("c"), blocks })), ...(ratio ? { ratio } : {}) } as unknown as Block);
+export const setRatio = (cfg: FormConfig, rowId: string, ratio: RowRatio): FormConfig => ({ ...cfg, blocks: mapBlocks(cfg.blocks, (b) => { if (b.id !== rowId || b.type !== "row") return b; const { ratio: _r, ...rest } = b as unknown as Record<string, unknown>; return (ratio === "1-1" ? rest : { ...rest, ratio }) as unknown as Block; }) });
 export const patchBlock = (cfg: FormConfig, id: string, patch: Record<string, unknown>): FormConfig => ({ ...cfg, blocks: mapBlocks(cfg.blocks, (b) => (b.id === id ? ({ ...b, ...patch } as Block) : b)) });
-export const removeBlock = (cfg: FormConfig, id: string): FormConfig => ({ ...cfg, blocks: mapBlocks(cfg.blocks, (b) => (b.id === id ? null : b)) });
+export const removeBlock = (cfg: FormConfig, id: string): FormConfig => ({ ...cfg, blocks: normalizeRows(mapBlocks(cfg.blocks, (b) => (b.id === id ? null : b))) });
 export function insertBlock(cfg: FormConfig, block: Block, afterId?: string | null): FormConfig {
   if (afterId) {
     const f = flat(cfg.blocks).find((x) => x.block.id === afterId);
     if (f) {
-      // after a group: after the whole group at top level; after a child: inside the same group
-      const insert = (list: Block[]): Block[] => list.flatMap((b) => (b.id === afterId ? [b, block] : b.type === "group" ? [{ ...b, blocks: insert(kids(b)) } as Block] : [b]));
+      // after a group: after the whole group at top level; after a child: inside the same group or column
+      const insert = (list: Block[]): Block[] => list.flatMap((b) => (b.id === afterId ? [b, block] : [mapChildLists(b, insert)]));
       if (block.type !== "group" || !f.parent) return { ...cfg, blocks: insert(cfg.blocks) };
     }
   }
   return { ...cfg, blocks: [...cfg.blocks, block] };
 }
-/** Puts `block` at `index` of the top-level list (`parentId` null) or of the group `parentId`. */
+/** Puts `block` at `index` of the top-level list (`parentId` null), of the group `parentId`, or of the column with that id. */
 export function insertAt(cfg: FormConfig, block: Block, parentId: string | null, index: number): FormConfig {
   const put = (list: Block[]): Block[] => { const c = [...list]; c.splice(Math.max(0, Math.min(index, c.length)), 0, block); return c; };
   if (!parentId) return { ...cfg, blocks: put(cfg.blocks) };
-  return { ...cfg, blocks: cfg.blocks.map((b) => (b.id === parentId && b.type === "group" ? ({ ...b, blocks: put(kids(b)) } as Block) : b)) };
+  const walk = (list: Block[]): Block[] => list.map((b) => {
+    if (b.type === "group" && b.id === parentId) return { ...b, blocks: put(childLists(b)[0]!) } as Block;
+    if (b.type === "row" && rowColumns(b).some((c) => c.id === parentId)) return { ...b, columns: rowColumns(b).map((c) => (c.id === parentId ? { ...c, blocks: put(c.blocks) } : c)) } as unknown as Block;
+    return mapChildLists(b, walk);
+  });
+  return { ...cfg, blocks: walk(cfg.blocks) };
 }
 /** A copy with fresh ids. A copy has no column (two questions may not share one), no link parameter and no reveal rules (they name other blocks). */
 export function cloneBlock(b: Block): Block {
-  if (b.type === "group") return { ...b, id: rid("g"), blocks: kids(b).map(cloneBlock) } as Block;
+  if (b.type === "group") return mapChildLists({ ...b, id: rid("g") } as Block, (l) => l.map(cloneBlock));
+  if (b.type === "row") return { ...b, id: rid("r"), columns: rowColumns(b).map((c) => ({ id: rid("c"), blocks: c.blocks.map(cloneBlock) })) } as unknown as Block;
   if (b.type !== "question") return { ...b, id: rid() };
   const q = b as Question;
   const map = new Map<string, string>();
@@ -143,39 +204,84 @@ export function moveBlock(cfg: FormConfig, id: string, dir: -1 | 1): FormConfig 
       [c[i], c[j]] = [c[j]!, c[i]!];
       return c;
     }
-    return list.map((b) => (b.type === "group" ? ({ ...b, blocks: swap(kids(b)) } as Block) : b));
+    return list.map((b) => mapChildLists(b, swap));
   };
   return { ...cfg, blocks: swap(cfg.blocks) };
 }
+/** Where a dragged block lands: next to `id` (before or after it in its own list), on its left or right edge (a row of two or three columns), or at the end of the group `id`. */
+export interface DropTarget { kind: "before" | "after" | "left" | "right" | "into"; id: string }
+
+const removeById = (blocks: Block[], id: string): Block[] => mapBlocks(blocks, (b) => (b.id === id ? null : b));
+const insertNear = (blocks: Block[], id: string, moved: Block, where: "before" | "after"): Block[] => blocks.flatMap((b) => [...(b.id === id && where === "before" ? [moved] : []), mapChildLists(b, (l) => insertNear(l, id, moved, where)), ...(b.id === id && where === "after" ? [moved] : [])]);
+function insertSide(blocks: Block[], id: string, moved: Block, side: "left" | "right"): Block[] {
+  return blocks.map((b) => {
+    if (b.type === "row") {
+      const cols = rowColumns(b);
+      const j = cols.findIndex((c) => c.blocks.some((x) => x.id === id));
+      if (j >= 0) { const columns = [...cols]; columns.splice(side === "left" ? j : j + 1, 0, { id: rid("c"), blocks: [moved] }); return { ...b, columns } as unknown as Block; }
+    }
+    if (b.id === id) return newRow(side === "left" ? [[moved], [b]] : [[b], [moved]]);
+    return mapChildLists(b, (l) => insertSide(l, id, moved, side));
+  });
+}
+
 /**
- * Drag end: put `activeId` where `overId` is. Over a group header means into that group (at the end); over a child means next to it
- * (inside its group); over a top-level block means next to it at top level. A group never goes inside a group.
+ * Moves `activeId` to `target` and tidies the rows; null when the move is not allowed or changes nothing (the editor then shows no mark and the block stays).
+ * Rules: a group goes only between blocks of the top level; a row goes between blocks of the top level or of a group, never beside a block or in a column;
+ * a column takes questions and plain blocks (no group, row or page break); a page break stays on the top level; a row takes at most three columns (counted
+ * after the moved block has left); nothing goes into itself.
  */
-export function dropBlock(cfg: FormConfig, activeId: string, overId: string): FormConfig {
-  if (activeId === overId) return cfg;
+export function placeBlock(cfg: FormConfig, activeId: string, target: DropTarget): FormConfig | null {
   const all = flat(cfg.blocks);
   const a = all.find((x) => x.block.id === activeId);
-  const o = all.find((x) => x.block.id === overId);
-  if (!a || !o) return cfg;
-  if (a.block.type === "group" && o.parent) return cfg;
-  if (o.parent?.id === activeId) return cfg;
-  const down = all.indexOf(a) < all.indexOf(o);
-  const without = removeBlock(cfg, activeId);
+  const t = all.find((x) => x.block.id === target.id);
+  if (!a || !t || a === t) return null;
+  for (let p = t.parent; p; p = all.find((x) => x.block.id === p!.id)?.parent ?? null) if (p.id === activeId) return null;
   const moved = a.block;
-  const place = (list: Block[]): Block[] => {
-    const res: Block[] = [];
-    for (const b of list) {
-      if (b.id === overId && o.block.type === "group" && moved.type !== "group" && !(a.parent && a.parent.id === overId)) {
-        res.push({ ...b, blocks: [...kids(b), moved] } as Block);
-        continue;
-      }
-      if (b.id === overId && !down) res.push(moved);
-      res.push(b.type === "group" ? ({ ...b, blocks: place(kids(b)) } as Block) : b);
-      if (b.id === overId && down) res.push(moved);
-    }
-    return res;
-  };
-  return { ...without, blocks: place(without.blocks) };
+  const where = !t.parent ? "root" : t.parent.type === "row" ? "column" : "group";
+  if (target.kind === "before" || target.kind === "after") {
+    if (where === "column" && !columnable(moved)) return null;
+    if (moved.type === "group" && where !== "root") return null;
+    if (moved.type === "page_break" && where !== "root") return null;
+  } else if (target.kind === "into") {
+    if (t.block.type !== "group" || moved.type === "group" || moved.type === "page_break") return null;
+  } else if (!columnable(moved) || !columnable(t.block)) return null;
+  let blocks = prune(removeById(cfg.blocks, activeId));
+  if (target.kind === "before" || target.kind === "after") blocks = insertNear(blocks, target.id, moved, target.kind);
+  else if (target.kind === "into") blocks = blocks.map(function into(b): Block { return b.id === target.id ? mapChildLists(b, (l) => [...l, moved]) : mapChildLists(b, (l) => l.map(into)); });
+  else {
+    const row = flat(blocks).find((f) => f.block.id === target.id)?.parent;
+    if (row?.type === "row" && rowColumns(row).length >= MAX_COLUMNS) return null;
+    blocks = insertSide(blocks, target.id, moved, target.kind);
+  }
+  const out = normalizeRows(blocks);
+  // the same place (new ids of a column or a row do not count): nothing to do
+  return JSON.stringify(structure(out)) === JSON.stringify(structure(cfg.blocks)) ? null : { ...cfg, blocks: out };
+}
+const structure = (blocks: Block[]): unknown[] => blocks.map((b) => (b.type === "row" ? ["row", ratioOf(b), rowColumns(b).map((c) => structure(c.blocks))] : b.type === "group" ? [b.id, structure(childLists(b)[0]!)] : b.id));
+/** The target of "Đưa vào cạnh khối trên": the block just above joins it as a new column (or a new column of the row above); null when nothing allows it. */
+export function joinAboveTarget(cfg: FormConfig, id: string): DropTarget | null {
+  const f = flat(cfg.blocks).find((x) => x.block.id === id);
+  if (!f || f.parent?.type === "row" || !columnable(f.block) || f.index === 0) return null;
+  const list = f.parent ? childLists(f.parent)[0]! : cfg.blocks;
+  const prev = list[f.index - 1];
+  if (!prev) return null;
+  const last = prev.type === "row" ? rowColumns(prev).at(-1)?.blocks.at(-1) : prev;
+  const target: DropTarget | null = last && columnable(last) ? { kind: "right", id: last.id } : null;
+  return target && placeBlock(cfg, id, target) ? target : null;
+}
+/** The target of "Tách khỏi hàng": right after the row that holds the block. */
+export function leaveRowTarget(cfg: FormConfig, id: string): DropTarget | null {
+  const f = flat(cfg.blocks).find((x) => x.block.id === id);
+  return f?.parent?.type === "row" ? { kind: "after", id: f.parent.id } : null;
+}
+/** The target of "Sang cột trái/phải": the block takes the same place in the next column (the end of it when that column is shorter). */
+export function shiftColumnTarget(cfg: FormConfig, id: string, dir: -1 | 1): DropTarget | null {
+  const f = flat(cfg.blocks).find((x) => x.block.id === id);
+  if (!f || f.parent?.type !== "row" || f.col === undefined) return null;
+  const next = rowColumns(f.parent)[f.col + dir];
+  if (!next || next.blocks.length === 0) return null;
+  return f.index < next.blocks.length ? { kind: "before", id: next.blocks[f.index]!.id } : { kind: "after", id: next.blocks.at(-1)!.id };
 }
 
 // ---------- conditions: the same rules the server applies (apps/api/src/modules/form/config.ts) ----------
