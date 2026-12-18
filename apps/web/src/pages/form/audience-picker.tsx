@@ -14,7 +14,7 @@ interface Opt { kind: Kind; id: string; title: string; sub: string; email?: stri
 
 const ROLES = [["manager", "Mọi Manager"], ["leader", "Mọi Leader"], ["user", "Mọi nhân viên"]] as const;
 const GUESTS = [["sale", "Mọi Guest mẫu Sale"], ["data", "Mọi Guest mẫu Data"]] as const;
-const SUB: Record<Kind, string> = { user: "Người", team: "Cả team", role: "Vai trò", guest: "Guest" };
+const SUB: Record<Kind, string> = { user: "", team: "Cả team", role: "Vai trò", guest: "Guest" };
 
 const Icon = ({ kind, name }: { kind: Kind; name: string }) => {
   if (kind === "user") return <Avatar name={name} />;
@@ -53,7 +53,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
     const low = term.toLowerCase();
     const hit = (s: string) => !low || s.toLowerCase().includes(low);
     const out: Opt[] = [];
-    if (term) for (const p of found.data ?? []) if (!value.user_ids.includes(p.id)) out.push({ kind: "user", id: p.id, title: p.full_name, sub: p.email ?? SUB.user, email: p.email });
+    if (term) for (const p of found.data ?? []) if (!value.user_ids.includes(p.id)) out.push({ kind: "user", id: p.id, title: p.full_name, sub: p.email ?? "", email: p.email });
     for (const t of teams.data ?? []) if (!value.team_ids.includes(t.id) && hit(`Team của ${t.name}`)) out.push({ kind: "team", id: t.id, title: `Team của ${t.name}`, sub: `Cả team · ${t.member_count} người` });
     for (const [r, l] of ROLES) if (!value.roles.includes(r) && hit(l)) out.push({ kind: "role", id: r, title: l, sub: SUB.role });
     for (const [g, l] of GUESTS) if (!value.guest_presets.includes(g) && hit(l)) out.push({ kind: "guest", id: g, title: l, sub: SUB.guest });
@@ -82,8 +82,9 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
     e.preventDefault();
   };
 
+  const sameName = (id: string) => { const n = nameOf(id)?.full_name; return !!n && value.user_ids.filter((x) => nameOf(x)?.full_name === n).length > 1; };
   const rows: { kind: Kind; id: string; title: string; sub: string }[] = [
-    ...value.user_ids.map((id) => ({ kind: "user" as const, id, title: shown.get(id) ?? nameOf(id)?.full_name ?? (names.isLoading ? "…" : id.slice(0, 6)), sub: SUB.user })),
+    ...value.user_ids.map((id) => ({ kind: "user" as const, id, title: shown.get(id) ?? nameOf(id)?.full_name ?? (names.isLoading ? "…" : id.slice(0, 6)), sub: sameName(id) ? (nameOf(id)?.email ?? "") : SUB.user })),
     ...value.team_ids.map((id) => ({ kind: "team" as const, id, title: `Team của ${nameOf(id)?.full_name ?? (names.isLoading ? "…" : id.slice(0, 6))}`, sub: teams.data?.find((t) => t.id === id) ? `${teams.data.find((t) => t.id === id)!.member_count} người` : SUB.team })),
     ...value.roles.map((r) => ({ kind: "role" as const, id: r, title: ROLES.find(([x]) => x === r)?.[1] ?? r, sub: SUB.role })),
     ...value.guest_presets.map((g) => ({ kind: "guest" as const, id: g, title: GUESTS.find(([x]) => x === g)?.[1] ?? g, sub: SUB.guest })),
@@ -107,7 +108,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
                   className={cn("flex min-h-11 w-full items-center gap-2.5 rounded-lg px-2 py-1 text-left sm:min-h-9", i === active && "bg-muted")}>
                   <Icon kind={o.kind} name={o.title} />
                   <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm">{o.title}</span>
-                  <span className="shrink-0 text-xs text-muted-foreground">{o.sub}</span>
+                  {o.sub && <span className="shrink-0 text-xs text-muted-foreground">{o.sub}</span>}
                 </button>
               </li>
             ))}
@@ -122,7 +123,7 @@ export function AudiencePicker({ value, onChange }: { value: Audience; onChange:
             <li key={`${r.kind}:${r.id}`} className="flex flex-wrap items-center gap-x-2.5 px-3 py-1.5 min-h-10">
               <Icon kind={r.kind} name={r.title} />
               <span className="min-w-0 flex-1 [overflow-wrap:anywhere] text-sm">{r.title}</span>
-              <span className="shrink-0 text-xs text-muted-foreground">{r.sub}</span>
+              {r.sub && <span className="shrink-0 text-xs text-muted-foreground">{r.sub}</span>}
               {r.kind === "team" && <button type="button" aria-expanded={!!openTeam[r.id]} onClick={() => setOpenTeam((o) => ({ ...o, [r.id]: !o[r.id] }))} className="shrink-0 rounded px-1.5 py-1 text-xs text-primary hover:underline" data-testid="team-members">{openTeam[r.id] ? "Ẩn từng người" : "Xem từng người"}</button>}
               <button type="button" aria-label={`Bỏ ${r.title}`} onClick={() => remove(r.kind, r.id)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground"><X size={14} aria-hidden /></button>
               {r.kind === "team" && openTeam[r.id] && <TeamMembers id={r.id} />}
