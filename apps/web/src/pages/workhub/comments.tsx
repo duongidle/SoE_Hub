@@ -1,8 +1,9 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { formatDateTime, formatRelative } from "@soe/shared";
-import { CornerDownRight, Download, Paperclip, X } from "lucide-react";
+import { CornerDownRight, Download, Ellipsis, Paperclip, Pencil, Trash2, X } from "lucide-react";
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Button, ConfirmDialog, Textarea } from "@/components/ui/form";
 import { PersonChip, PersonOption } from "@/components/ui/person";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -260,10 +261,14 @@ function CommentView({ c, target, me, people, canWrite, reply, onReply }: { c: C
         </>
       )}
       {!c.deleted && mode !== "edit" && canWrite && (
-        <div className="flex flex-wrap items-center gap-1 text-xs">
+        <div className="-ml-2 flex flex-wrap items-center gap-1 text-xs">
           {!reply && onReply && <Button variant="ghost" className="!min-h-8 !px-2 text-xs" onClick={onReply}><CornerDownRight size={12} className="mr-1" aria-hidden />Trả lời</Button>}
-          {mine && mode === "view" && <Button variant="ghost" className="!min-h-8 !px-2 text-xs" onClick={() => setMode("edit")}>Sửa</Button>}
-          {mine && mode === "view" && <Button variant="ghost" className="!min-h-8 !px-2 text-xs" onClick={() => setMode("delete")}>Xoá</Button>}
+          {mine && mode === "view" && (
+            <Menu onCloseAutoFocus={(e) => e.preventDefault()} trigger={<Button variant="ghost" className="!min-h-8 !min-w-8 !px-2 text-xs max-sm:!min-h-11 max-sm:!min-w-11" aria-label="Thêm" data-testid="comment-more"><Ellipsis size={16} aria-hidden /></Button>}>
+              <MenuItem onSelect={() => setMode("edit")} data-testid="comment-edit"><Pencil size={14} aria-hidden />Sửa</MenuItem>
+              <MenuItem danger onSelect={() => setMode("delete")} data-testid="comment-delete"><Trash2 size={14} aria-hidden />Xoá</MenuItem>
+            </Menu>
+          )}
           {mode === "delete" && (
             <span className="flex items-center gap-1" role="group" aria-label="Xoá bình luận?">
               <span className="text-muted-foreground">Xoá bình luận này?</span>

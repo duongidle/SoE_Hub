@@ -137,12 +137,14 @@ test("bình luận dòng: viết, trả lời, sửa, xoá hiện Đã xoá; s�
   await dlg.getByTestId("comment-box").first().locator("textarea").fill("Đã hẹn thứ Sáu.");
   await dlg.getByTestId("comment-send").first().click();
   await expect(dlg.getByTestId("comment-reply").filter({ hasText: "Đã hẹn thứ Sáu." })).toBeVisible();
-  await c.getByRole("button", { name: "Sửa" }).first().click();
+  await c.getByRole("button", { name: "Thêm" }).first().click();
+  await page.getByRole("menuitem", { name: "Sửa" }).click();
   await dlg.getByLabel("Sửa bình luận").fill("Khách muốn xem lại báo giá (đã sửa).");
   await dlg.getByRole("button", { name: "Lưu" }).click();
   await expect(dlg.getByText("Khách muốn xem lại báo giá (đã sửa).")).toBeVisible();
   await expect(dlg.getByText("đã sửa", { exact: false }).first()).toBeVisible();
-  await dlg.getByTestId("comment").first().getByRole("button", { name: "Xoá" }).click();
+  await dlg.getByTestId("comment").first().getByRole("button", { name: "Thêm" }).first().click();
+  await page.getByRole("menuitem", { name: "Xoá" }).click();
   await dlg.getByRole("group", { name: "Xoá bình luận?" }).getByRole("button", { name: "Xoá", exact: true }).click();
   await expect(dlg.getByTestId("comment-deleted")).toContainText("Đã xoá");
 });
