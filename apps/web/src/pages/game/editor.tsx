@@ -38,6 +38,33 @@ import {
 } from "./model";
 
 type Save = "idle" | "saving" | "saved" | "error";
+/**
+ * A secondary button of the top bar: icon only (with a tooltip and a name for screen readers) until the screen is wide enough for the words (2xl, 1536px).
+ * The bar is shared and its room is short on a laptop: the name of the game must stay readable before the words of these buttons do.
+ */
+function useMinWidth(px: number): boolean {
+  const query = `(min-width: ${px}px)`;
+  const [on, setOn] = useState(() => window.matchMedia(query).matches);
+  useEffect(() => {
+    const m = window.matchMedia(query);
+    const f = () => setOn(m.matches);
+    f();
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, [query]);
+  return on;
+}
+
+function BarButton({ icon: Icon, label, onClick, testid }: { icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; label: string; onClick: () => void; testid: string }) {
+  return (
+    <Tip label={label}>
+      <Button variant="ghost" onClick={onClick} aria-label={label} className="shrink-0 !px-2 2xl:!px-3" data-testid={testid}>
+        <Icon size={14} aria-hidden /><span className="hidden 2xl:inline">{label}</span>
+      </Button>
+    </Tip>
+  );
+}
+
 const LETTER = "ABCDEF";
 export const KIND_ICON: Record<GameKind, typeof Type> = { quiz: CircleDot, multi: ListChecks, true_false: ToggleLeft, poll: ChartColumn, type_answer: Type };
 type Local = { url: string; name: string; size: number } | undefined;
@@ -230,7 +257,9 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
   useReportSave(`game-${id}`, blocked ? "error" : save, { prefix: "Đã lưu nháp lúc" });
   const ed = useQuery({ queryKey: editorKeys.one(id), queryFn: () => api<EditorList>("GET", `/forms/${id}/editors`), retry: false });
   const owner = ed.data?.role === "owner";
-  useLeafChip(d.published_version > 0 ? "Đã phát hành" : "Bản nháp", d.published_version > 0 ? "ok" : "muted");
+  // On a narrow screen the name of the game keeps the room (at least about 160px): the chip is dropped, the publish button already says the same.
+  const roomy = useMinWidth(1180);
+  useLeafChip(roomy ? (d.published_version > 0 ? "Đã phát hành" : "Bản nháp") : null, d.published_version > 0 ? "ok" : "muted");
 
   const run = useCallback(async () => {
     try {
@@ -366,9 +395,9 @@ function EditorInner({ id, d }: { id: string; d: FormDetail }) {
     <div className="flex flex-col gap-4" style={themeVars(cfg.game?.theme)} data-theme-id={cfg.game?.theme ?? "soe"}>
       <PageTitle rename={owner ? (n) => { const t = n.trim(); if (t && t !== d.name) rename.mutate(t); } : undefined} actions={
         <>
-          <Button variant="ghost" onClick={() => setSharing(true)} data-testid="game-share"><Share2 size={14} aria-hidden /> Chia sẻ</Button>
-          <Button variant="ghost" onClick={() => setPlayersOpen(true)} data-testid="game-players"><Users size={14} aria-hidden /> {accessOf(cfg) === "public" ? "Công khai" : "Nội bộ"}</Button>
-          <Button variant="ghost" onClick={() => setMusicOpen(true)} data-testid="game-music"><Music2 size={14} aria-hidden /> Nhạc và giao diện{musicCount(cfg) > 0 ? ' (' + musicCount(cfg) + ')' : ""}</Button>
+          <BarButton icon={Share2} label="Chia sẻ" onClick={() => setSharing(true)} testid="game-share" />
+          <BarButton icon={Users} label={accessOf(cfg) === "public" ? "Công khai" : "Nội bộ"} onClick={() => setPlayersOpen(true)} testid="game-players" />
+          <BarButton icon={Music2} label={"Nhạc và giao diện" + (musicCount(cfg) > 0 ? " (" + musicCount(cfg) + ")" : "")} onClick={() => setMusicOpen(true)} testid="game-music" />
           {published && <Button variant="secondary" onClick={() => trial.mutate()} loading={trial.isPending} data-testid="game-trial"><FlaskConical size={14} aria-hidden /> Chơi thử</Button>}
           <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={conflict || (published && !hasUnpub)} data-testid="game-publish">
             {published && !hasUnpub ? <CheckCheck size={14} aria-hidden /> : <Check size={14} aria-hidden />}{published && !hasUnpub ? "Đã phát hành" : "Phát hành"}
