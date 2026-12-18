@@ -170,3 +170,37 @@ test("Leader mở Theo dõi, vào trang nhân sự, xác nhận tay checkpoint; 
   const o = await phone.page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
   expect(o.s).toBeLessThanOrEqual(o.c);
 });
+
+test("Theo dõi: nút Nhắc Leader đổi thành Đã nhắc ngay, tự về sau 24 giờ, tooltip hiện bằng bàn phím (dữ liệu giả)", async () => {
+  const pg = lead.page;
+  const now = Date.now();
+  const row = (id: string, name: string, over: Record<string, unknown>) => ({ plan_id: id, plan_name: "Lộ trình mẫu", status: "active", staff_id: `00000000-0000-4000-8000-0000000000${id.slice(-2)}`, staff_name: name, leader_id: "00000000-0000-4000-8000-000000000099", leader_name: "Leader Mẫu", start_date: "2026-12-01", current_week: 2, total_weeks: 8, progress_pct: 30, items_done: 3, items_total: 10, overdue: 2, final_result: null, mentor_id: "00000000-0000-4000-8000-000000000099", mentor_name: "Leader Mẫu", last_mentor_nudge_at: null, ...over });
+  const rows = [
+    row("00000000-0000-4000-8000-000000000011", "An Mẫu", {}),
+    row("00000000-0000-4000-8000-000000000012", "Bình Mẫu", { last_mentor_nudge_at: new Date(now - 3600_000).toISOString() }),
+    row("00000000-0000-4000-8000-000000000013", "Chi Mẫu", { mentor_id: null, mentor_name: null, leader_id: null, leader_name: null }),
+    row("00000000-0000-4000-8000-000000000014", "Dũng Mẫu", { last_mentor_nudge_at: new Date(now - 24 * 3600_000 + 3000).toISOString() }),
+  ];
+  await pg.route(/\/api\/v1\/onboarding\/overview/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: rows }) }));
+  await pg.route(/\/nudge-mentor$/, (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ data: { plan_id: "x", mentor_id: "m", mentor_name: "Leader Mẫu", late_total: 2, late_items: [], sent: 0, last_nudge_at: new Date().toISOString() } }) }));
+  await pg.goto("/onboarding/theo-doi");
+  const nudge = (name: string) => pg.getByTestId("onb-row").filter({ hasText: name }).getByTestId("onb-nudge");
+  await expect(nudge("An Mẫu")).toHaveAttribute("data-state", "ready");
+  await expect(nudge("Bình Mẫu")).toHaveAttribute("data-state", "sent");
+  await expect(nudge("Bình Mẫu")).toContainText("Đã nhắc");
+  await expect(nudge("Chi Mẫu")).toBeDisabled();
+  await expect(nudge("Chi Mẫu")).toContainText("Nhắc Leader");
+  const w = async (n: string) => (await nudge(n).boundingBox())!.width;
+  expect(Math.abs((await w("An Mẫu")) - (await w("Bình Mẫu")))).toBeLessThan(1);
+  await pg.screenshot({ path: "/private/tmp/claude-501/s/265369172872/scratchpad/nudge.png" });
+  // the tooltip opens from the keyboard on the wrapper of the disabled button
+  await nudge("Bình Mẫu").locator("xpath=..").focus();
+  await expect(pg.getByRole("tooltip").first()).toContainText(/Đã nhắc Leader Mẫu lúc .*Nhắc lại được từ/);
+  await pg.keyboard.press("Escape");
+  // a click turns it to "Đã nhắc" at once (the server wrote it even when the person turned the notification off: sent 0)
+  await nudge("An Mẫu").click();
+  await expect(nudge("An Mẫu")).toHaveAttribute("data-state", "sent");
+  // 24 hours end while the page is open: back to "Nhắc Leader" by one timer
+  await expect(nudge("Dũng Mẫu")).toHaveAttribute("data-state", "sent");
+  await expect(nudge("Dũng Mẫu")).toHaveAttribute("data-state", "ready", { timeout: 15_000 });
+});

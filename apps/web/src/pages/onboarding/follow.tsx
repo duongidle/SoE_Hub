@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { TopNavLink } from "@/components/ui/top-action";
 import { Link, useNavigate, useParams } from "@tanstack/react-router";
-import { Bell, ChevronDown, Inbox, ListFilter, Plus, Route } from "lucide-react";
-import { useState } from "react";
+import { Bell, Check, ChevronDown, Inbox, ListFilter, Plus, Route } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Button, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { FilterSearch } from "@/components/ui/filter-bar";
@@ -14,7 +14,7 @@ import { notify } from "@/components/ui/toast";
 import { Tip } from "@/components/ui/tooltip";
 import { RowMenu, StatStrip, StatusDot, type Tone } from "@/components/ui/v2";
 import { api, ApiError } from "@/lib/api";
-import { formatWhen } from "@/lib/format-date";
+import { formatClock } from "@/lib/format-date";
 import { disambiguate } from "@/lib/people";
 import { useUrlState } from "@/lib/use-url-state";
 import { cn } from "@/lib/utils";
@@ -41,19 +41,37 @@ export function FollowPage() {
 /** The button of a late row: tells the person's direct Leader (the Manager when there is none) which tasks are late. The server allows one reminder per person per 24 hours. */
 function NudgeButton({ r }: { r: Row }) {
   const qc = useQueryClient();
-  const [now] = useState(() => Date.now());
-  const recent = r.last_mentor_nudge_at && now - new Date(r.last_mentor_nudge_at).getTime() < DAY ? r.last_mentor_nudge_at : null;
+  const [sentAt, setSentAt] = useState<string | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const last = [r.last_mentor_nudge_at, sentAt].filter((x): x is string => !!x).sort().at(-1) ?? null;
+  const until = last ? new Date(last).getTime() + DAY : 0;
+  const recent = !!last && now < until;
+  // One timer to the moment the 24 hours end: the button comes back by itself, without asking the server again.
+  useEffect(() => {
+    if (!last) return;
+    const left = until - Date.now();
+    if (left <= 0) return;
+    const id = setTimeout(() => setNow(Date.now()), left + 50);
+    return () => clearTimeout(id);
+  }, [last, until]);
   const m = useMutation({
-    mutationFn: () => api<{ mentor_name: string | null; late_total: number; sent: number }>("POST", `/onboarding/plans/${r.plan_id}/nudge-mentor`, {}),
-    onSuccess: (d) => { notify.ok(d.sent > 0 ? `Đã nhắc ${d.mentor_name ?? "Leader"}` : `${d.mentor_name ?? "Leader"} đã tắt loại thông báo này`); void qc.invalidateQueries({ queryKey: ["onb", "overview"] }); },
+    mutationFn: () => api<{ mentor_name: string | null; late_total: number; sent: number; last_nudge_at: string }>("POST", `/onboarding/plans/${r.plan_id}/nudge-mentor`, {}),
+    onSuccess: (d) => { setSentAt(d.last_nudge_at); setNow(Date.now()); notify.ok(d.sent > 0 ? `Đã nhắc ${d.mentor_name ?? "Leader"}` : `${d.mentor_name ?? "Leader"} đã tắt loại thông báo này`); void qc.invalidateQueries({ queryKey: ["onb", "overview"] }); },
     onError: (e) => {
       if (e instanceof ApiError && e.code === "rate_limited") { notify.info("Đã nhắc trong 24 giờ qua. Thử lại sau."); void qc.invalidateQueries({ queryKey: ["onb", "overview"] }); }
       else notify.error(e instanceof Error ? e.message : "Chưa nhắc được.");
     },
   });
   const who = r.mentor_name ?? "Leader";
-  const btn = <Button variant="secondary" loading={m.isPending} disabled={!!recent || !r.mentor_id} onClick={(e) => { e.stopPropagation(); m.mutate(); }} data-testid="onb-nudge"><Bell size={14} aria-hidden />Nhắc Leader</Button>;
-  return <Tip label={recent ? `Đã nhắc ${who} ${formatWhen(recent)}` : r.mentor_id ? `Gửi thông báo cho ${who} kèm các việc đang trễ` : "Chưa có Leader hay Manager để nhắc"}><span className="inline-flex">{btn}</span></Tip>;
+  const off = recent || !r.mentor_id;
+  const label = recent ? `Đã nhắc ${who} lúc ${formatClock(last)}. Nhắc lại được từ ${formatClock(new Date(until))}.` : r.mentor_id ? `Gửi thông báo cho ${who} kèm các việc đang trễ` : "Chưa có Leader hay Manager để nhắc";
+  const btn = (
+    <Button variant="secondary" loading={m.isPending} disabled={off} tabIndex={-1} onClick={(e) => { e.stopPropagation(); m.mutate(); }} className="min-w-[9.5rem] justify-center sm:min-w-[9.5rem]" data-testid="onb-nudge" data-state={recent ? "sent" : "ready"}>
+      {recent ? <><Check size={14} aria-hidden />Đã nhắc</> : <><Bell size={14} aria-hidden />Nhắc Leader</>}
+    </Button>
+  );
+  // A disabled button takes no focus: the wrapper does, so the tooltip shows from the keyboard too.
+  return <Tip label={label}><span className="inline-flex rounded-lg" tabIndex={off ? 0 : undefined} aria-label={off ? label : undefined}>{btn}</span></Tip>;
 }
 
 /** Overview of the people being onboarded (for Leader, Manager, followers): four figures, one filter bar, a table of people and, on the right, the plans in use. */
