@@ -3,7 +3,8 @@ import { sql } from "drizzle-orm";
 import { newId, wsTags, wsTaskTags, wsTasks } from "@soe/db";
 import { as, fails } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
-import { makeApp, type TestApp } from "./helpers";
+import { devHeaders, makeApp, type TestApp } from "./helpers";
+import { setGoogleApi, type GoogleApi } from "../src/modules/workspace/google/client";
 import { makeList } from "./workspace-helpers";
 import { addDays, isoDow, vnDate } from "../src/modules/workspace/workload-calc";
 import { runWorkloadWarnings } from "../src/modules/workspace/workload-warn";
@@ -18,7 +19,7 @@ let org: Org;
 type Call = ReturnType<typeof as>;
 let userA1: Call, userA2: Call, leaderA: Call, mgrA: Call, admin: Call;
 beforeAll(async () => {
-  t = await makeApp();
+  t = await makeApp({ GOOGLE_CLIENT_ID: "cid.apps.example", GOOGLE_CLIENT_SECRET: "csecret" });
   org = await seedOrg(t);
   userA1 = as(t, org.userA1.id);
   userA2 = as(t, org.userA2.id);
@@ -30,6 +31,7 @@ afterAll(async () => {
   await t.close();
 });
 const db = () => t.c.db.db;
+afterAll(() => { setGoogleApi(null); });
 const A1 = () => org.userA1.id;
 const vn = (n: number) => new Date(Date.now() + 7 * 3600_000 + n * 86400_000).toISOString().slice(0, 10);
 /** The first Monday at least a week ahead: every day of the range is in the future, so the hours already gone today never matter. */
@@ -112,6 +114,37 @@ describe("capacity", () => {
     expect(w.days[2]!.working).toBe(false);
     await setSetting("workload.params", { capacity_hours: 8, overload_margin_min: 15, overrun_min: 15, per_task_day_min: 240, name_similarity_pct: 60 });
     await setSetting("workload.holidays", []);
+  });
+
+  it("a calendar I only subscribed to, already in calendar_ids with cached meetings, takes no hours of the capacity after the next read (10U-H)", async () => {
+    const ME = "a1-load@example.com";
+    const COL = "colleague-load@example.com";
+    const tue = addDays(monday, 1);
+    const ev = { id: "mine", status: "confirmed", summary: "Của mình", start: at(tue, "10:00").toISOString(), end: at(tue, "10:30").toISOString(), allDay: false, busy: true };
+    let asked: string[] = [];
+    const fake = {
+      authUrl: ({ state, scopes }: { state: string; scopes: string[] }) => { asked = scopes; return "https://accounts.example/auth?state=" + state; },
+      exchangeCode: async (code: string) => ({ accessToken: "at-" + code, refreshToken: "rt-1", scope: asked.join(" "), email: ME, expiresIn: 3600 }),
+      refresh: async () => ({ accessToken: "access-1", expiresIn: 3600 }),
+      revoke: async () => undefined,
+      listCalendars: async () => [{ id: ME, summary: "Lịch chính", primary: true, owned: true, color: null }, { id: COL, summary: "Lịch đồng nghiệp", primary: false, owned: false, color: null }],
+      listEvents: async (_t: string, cal: string) => (cal === ME ? [ev] : []),
+    } as unknown as GoogleApi;
+    await db().execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${A1()}::uuid`);
+    await db().execute(sql`DELETE FROM ws_google_links /*scope:system*/ WHERE user_id = ${A1()}::uuid`);
+    setGoogleApi(fake);
+    const { url } = await userA1("workspace.google.connect", { calendar: true, drive: false });
+    await t.app.inject({ method: "GET", url: "/api/google/link/callback?code=abc&state=" + encodeURIComponent(new URL(url).searchParams.get("state")!), headers: devHeaders(A1()) });
+    await db().execute(sql`UPDATE ws_google_links SET calendar_ids = ${"{" + [ME, COL].map((i) => '"' + i + '"').join(",") + "}"}::text[] /*scope:system*/ WHERE user_id = ${A1()}::uuid`);
+    await db().execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy) /*scope:system*/ VALUES
+      (${newId()}::uuid, ${A1()}::uuid, ${ME}, 'mine', 'Của mình', ${at(tue, "10:00").toISOString()}::timestamptz, ${at(tue, "10:30").toISOString()}::timestamptz, false, true),
+      (${newId()}::uuid, ${A1()}::uuid, ${COL}, 'theirs', 'Họp của đồng nghiệp', ${at(tue, "14:00").toISOString()}::timestamptz, ${at(tue, "15:00").toISOString()}::timestamptz, false, true) ON CONFLICT DO NOTHING`);
+    expect((await get(userA1)).days[1]!.meeting_min).toBe(90);
+    await userA1("calendar.sync");
+    expect((await get(userA1)).days[1]).toMatchObject({ meeting_min: 30, capacity_min: 450 });
+    await userA1("workspace.google.disconnect");
+    await db().execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${A1()}::uuid`);
+    setGoogleApi(null);
   });
 
   it("the settings keep their shape: a wrong shape is refused, and a non-Admin cannot write them", async () => {

@@ -27,7 +27,9 @@ export interface GoogleCalendar { id: string; summary: string; primary: boolean;
 /** A person of the company directory (People API `searchDirectoryPeople`). */
 export interface DirectoryPerson { email: string; name: string | null; photo: string | null }
 /** An event of ANOTHER person's calendar as far as Google lets the caller see it (a private event comes without a title). */
-export interface PeerEvent { id: string; status: string; summary: string | null; start: string; end: string; allDay: boolean; busy: boolean; visibility: string | null }
+export interface PeerEvent { id: string; status: string; summary: string | null; start: string; end: string; allDay: boolean; busy: boolean; visibility: string | null;
+  /** The answer of the OWNER of that calendar to this event (the attendee marked `self` on that copy); null when they are not a guest. Never the guest list. */
+  responseStatus?: ResponseStatus | null }
 /** The answer of `freebusy.query` for one calendar: `ok` false when Google could not read it (not found, no right). */
 export interface FreeBusyResult { email: string; ok: boolean; busy: { start: string; end: string }[] }
 export interface GoogleEvent {
@@ -41,6 +43,8 @@ export interface GoogleEvent {
   soeTaskId?: string | null;
   /** My own answer to the invitation; null when I am not a guest (only mine is kept, never the guest list). */
   selfResponse?: ResponseStatus | null;
+  /** The colour this event has in Google ("1".."11"); null = the colour of its calendar. */
+  colorId?: string | null;
 }
 /** What Workhub writes into an event: name, hours, the link back, the display choice, and the mark (`soeTaskId`). No guests, no emails. */
 export interface EventInput { summary: string; start: Date; end: Date; description: string; visibility: "private" | "default"; soeTaskId: string; soeUserId: string }
@@ -179,15 +183,15 @@ function realApi(cfg: Config): GoogleApi {
   const auth = (t: string) => ({ headers: { authorization: `Bearer ${t}` } });
   const send = (t: string, method: string, body?: unknown) => ({ method, headers: { authorization: `Bearer ${t}`, "content-type": "application/json" }, ...(body === undefined ? {} : { body: JSON.stringify(body) }) });
   const evUrl = (cal: string, id?: string) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(cal)}/events${id ? `/${encodeURIComponent(id)}` : ""}`;
-  const FIELDS = "id,status,summary,start,end,transparency,etag,updated,visibility,extendedProperties/private,attendees(self,responseStatus)";
-  type Raw = { id: string; status?: string; summary?: string; transparency?: string; etag?: string; updated?: string; visibility?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; extendedProperties?: { private?: Record<string, string> }; attendees?: { email?: string; displayName?: string; responseStatus?: string; self?: boolean; organizer?: boolean; optional?: boolean; resource?: boolean }[] };
+  const FIELDS = "id,status,summary,start,end,transparency,etag,updated,visibility,extendedProperties/private,colorId,attendees(self,responseStatus)";
+  type Raw = { colorId?: string; id: string; status?: string; summary?: string; transparency?: string; etag?: string; updated?: string; visibility?: string; start?: { date?: string; dateTime?: string }; end?: { date?: string; dateTime?: string }; extendedProperties?: { private?: Record<string, string> }; attendees?: { email?: string; displayName?: string; responseStatus?: string; self?: boolean; organizer?: boolean; optional?: boolean; resource?: boolean }[] };
   /** My own answer (the attendee marked `self`); null when I am not a guest. */
   const selfAnswer = (a: Raw["attendees"]): ResponseStatus | null => { const m = a?.find((x) => x.self); return m ? ((m.responseStatus as ResponseStatus | undefined) ?? "needsAction") : null; };
   const toEvent = (e: Raw): GoogleEvent | null => {
     const s = e.start?.dateTime ?? e.start?.date;
     const en = e.end?.dateTime ?? e.end?.date;
     if (!s || !en) return null;
-    return { id: e.id, status: e.status ?? "confirmed", summary: e.summary ?? null, start: s, end: en, allDay: !e.start?.dateTime, busy: e.transparency !== "transparent", etag: e.etag ?? null, updated: e.updated ?? null, visibility: e.visibility ?? null, soeTaskId: e.extendedProperties?.private?.soe_task ?? null, selfResponse: selfAnswer(e.attendees) };
+    return { id: e.id, status: e.status ?? "confirmed", summary: e.summary ?? null, start: s, end: en, allDay: !e.start?.dateTime, busy: e.transparency !== "transparent", etag: e.etag ?? null, updated: e.updated ?? null, visibility: e.visibility ?? null, soeTaskId: e.extendedProperties?.private?.soe_task ?? null, selfResponse: selfAnswer(e.attendees), colorId: e.colorId ?? null };
   };
   const written = (e: Raw): WrittenEvent => ({ id: e.id, etag: e.etag ?? null, updated: e.updated ?? null, visibility: e.visibility ?? null });
   /** A write Google refuses (no write access to this calendar, calendar not found) is the person's to fix; the rest is an error of Google. */
@@ -389,13 +393,13 @@ function realApi(cfg: Config): GoogleApi {
       let page: string | undefined;
       do {
         const u = new URL(`https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendarId)}/events`);
-        u.search = new URLSearchParams({ timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString(), singleEvents: "true", showDeleted: "false", maxResults: "250", fields: "nextPageToken,items(id,status,summary,start,end,transparency,visibility)", ...(page ? { pageToken: page } : {}) }).toString();
+        u.search = new URLSearchParams({ timeMin: timeMin.toISOString(), timeMax: timeMax.toISOString(), singleEvents: "true", showDeleted: "false", maxResults: "250", fields: "nextPageToken,items(id,status,summary,start,end,transparency,visibility,attendees(self,responseStatus))", ...(page ? { pageToken: page } : {}) }).toString();
         const res = await fetch(u, auth(t));
         if (res.status === 403 || res.status === 404) return null;
         const r = await json<{ nextPageToken?: string; items?: Raw[] }>(res, "đọc lịch của người khác");
         for (const e of r.items ?? []) {
           const ev = toEvent(e);
-          if (ev && ev.status !== "cancelled") out.push({ id: ev.id, status: ev.status, summary: ev.summary, start: ev.start, end: ev.end, allDay: ev.allDay, busy: ev.busy, visibility: ev.visibility ?? null });
+          if (ev && ev.status !== "cancelled") out.push({ id: ev.id, status: ev.status, summary: ev.summary, start: ev.start, end: ev.end, allDay: ev.allDay, busy: ev.busy, visibility: ev.visibility ?? null, responseStatus: ev.selfResponse ?? null });
         }
         page = r.nextPageToken;
       } while (page);

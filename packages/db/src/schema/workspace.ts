@@ -864,6 +864,8 @@ export const wsCalendarEvents = pgTable(
     busy: boolean("busy").notNull().default(true),
     /** My own answer to the invitation (accepted, declined, tentative, needsAction); null when I am not a guest. Only mine, never the guest list. */
     selfResponse: text("self_response"),
+    /** The colour of this event picked in Google (colorId "1".."11"); null = the colour of its calendar. */
+    colorId: text("color_id"),
     updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
   },
   (t) => [uniqueIndex("ws_calendar_events_uq").on(t.userId, t.calendarId, t.eventId), index("ws_calendar_events_user_idx").on(t.userId, t.startsAt)],

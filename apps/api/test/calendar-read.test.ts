@@ -257,10 +257,10 @@ describe("other people's calendars", () => {
     const r = await a1("calendar.people.events", { emails: "Full@example.com, slot@example.com,nobody@example.com,full@example.com", ...range(0, 6) });
     expect(r.people.map((p: { email: string; access: string }) => [p.email, p.access])).toEqual([["full@example.com", "details"], ["slot@example.com", "busy"], ["nobody@example.com", "none"]]);
     expect(r.people[0].items).toEqual([
-      { id: "p1", title: "Họp khách", start: dt(day(2), "14:00"), end: dt(day(2), "15:00"), all_day: false, busy: true, visibility: "default" },
-      { id: "p2", title: null, start: dt(day(3), "00:00"), end: dt(day(4), "00:00"), all_day: true, busy: true, visibility: "private" },
+      { id: "p1", title: "Họp khách", start: dt(day(2), "14:00"), end: dt(day(2), "15:00"), all_day: false, busy: true, visibility: "default", response_status: null },
+      { id: "p2", title: null, start: dt(day(3), "00:00"), end: dt(day(4), "00:00"), all_day: true, busy: true, visibility: "private", response_status: null },
     ]);
-    expect(r.people[1].items).toEqual([{ id: null, title: null, start: dt(day(2), "09:00"), end: dt(day(2), "10:00"), all_day: false, busy: true, visibility: null }]);
+    expect(r.people[1].items).toEqual([{ id: null, title: null, start: dt(day(2), "09:00"), end: dt(day(2), "10:00"), all_day: false, busy: true, visibility: null, response_status: null }]);
     expect(r.people[2]).toMatchObject({ items: [], error: null });
   });
   it("busy blocks are asked once for all refused calendars; too many people or a bad email are refused", async () => {
@@ -417,5 +417,34 @@ describe("calendars I only subscribed to (10U-G)", () => {
     forgetCalendars();
     peers.delete(HOL);
     await a1("home.prefs.set", { key: "calendar.overlay", value: [] });
+  });
+});
+
+describe("colour of an event and answer of another calendar (10U-H)", () => {
+  it("colorId is cached, returned by calendar.event.list, and a change of it alone is written", async () => {
+    subscribed.length = 0;
+    forgetCalendars();
+    await t.c.db.db.execute(sql`UPDATE ws_google_links SET calendar_ids = '{}'::text[] /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    store.clear();
+    put("col1", day(2), { colorId: "11" });
+    put("col2", day(2), { colorId: null });
+    await a1("calendar.sync");
+    let r = await a1("calendar.event.list", range(0, 6));
+    expect(r.items.map((x: { event_id: string; color_id: string | null }) => [x.event_id, x.color_id])).toEqual([["col1", "11"], ["col2", null]]);
+    const stamp = async (): Promise<Map<string, string>> => new Map(((await t.c.db.db.execute(sql`SELECT event_id, xmin::text AS x FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`)).rows as { event_id: string; x: string }[]).map((x) => [x.event_id, x.x]));
+    const before = await stamp();
+    put("col1", day(2), { colorId: "5" });
+    await a1("calendar.sync");
+    const after = await stamp();
+    expect([...after].filter(([k, v]) => before.get(k) !== v).map(([k]) => k)).toEqual(["col1"]);
+    r = await a1("calendar.event.list", range(0, 6));
+    expect(r.items[0].color_id).toBe("5");
+  });
+  it("another calendar answers with the response of its owner and never the guests", async () => {
+    peers.set("owner@example.com", [{ id: "q1", status: "confirmed", summary: "Họp", start: dt(day(2), "14:00"), end: dt(day(2), "15:00"), allDay: false, busy: true, visibility: "default", responseStatus: "needsAction" }]);
+    const r = await a1("calendar.people.events", { emails: "owner@example.com", ...range(0, 6) });
+    expect(r.people[0].items[0]).toMatchObject({ title: "Họp", response_status: "needsAction" });
+    expect(Object.keys(r.people[0].items[0]).sort()).toEqual(["all_day", "busy", "end", "id", "response_status", "start", "title", "visibility"]);
+    peers.delete("owner@example.com");
   });
 });

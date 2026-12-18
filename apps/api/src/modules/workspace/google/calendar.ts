@@ -27,9 +27,9 @@ export async function cacheEvent(db: Executor, userId: string, cal: string, e: G
   if (e.soeTaskId || e.status === "cancelled") return false;
   const b = eventBounds(e);
   if (!(b.end > b.start)) return false;
-  await db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response) /*scope:system*/
-    VALUES (${newId()}::uuid, ${userId}::uuid, ${cal}, ${e.id}, ${(e.summary ?? "(Không có tiêu đề)").slice(0, 300)}, ${b.start.toISOString()}::timestamptz, ${b.end.toISOString()}::timestamptz, ${e.allDay}, ${e.busy}, ${e.selfResponse ?? null})
-    ON CONFLICT (user_id, calendar_id, event_id) DO UPDATE SET title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, all_day = EXCLUDED.all_day, busy = EXCLUDED.busy, self_response = EXCLUDED.self_response, updated_at = now()`);
+  await db.execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response, color_id) /*scope:system*/
+    VALUES (${newId()}::uuid, ${userId}::uuid, ${cal}, ${e.id}, ${(e.summary ?? "(Không có tiêu đề)").slice(0, 300)}, ${b.start.toISOString()}::timestamptz, ${b.end.toISOString()}::timestamptz, ${e.allDay}, ${e.busy}, ${e.selfResponse ?? null}, ${e.colorId ?? null})
+    ON CONFLICT (user_id, calendar_id, event_id) DO UPDATE SET title = EXCLUDED.title, starts_at = EXCLUDED.starts_at, ends_at = EXCLUDED.ends_at, all_day = EXCLUDED.all_day, busy = EXCLUDED.busy, self_response = EXCLUDED.self_response, color_id = EXCLUDED.color_id, updated_at = now()`);
   return true;
 }
 export async function uncacheEvent(db: Executor, userId: string, cal: string, eventId: string): Promise<void> {
@@ -38,21 +38,21 @@ export async function uncacheEvent(db: Executor, userId: string, cal: string, ev
 /** The cache of one calendar made equal to a list read from Google for the window: only what differs is written (insert, update, delete); an unchanged read writes no row. Returns how many were kept; `stats.written` counts the rows written. */
 export async function cacheCalendar(db: Executor, userId: string, cal: string, list: GoogleEvent[], min: Date, max: Date, stats?: { written: number }): Promise<number> {
   // An event SoE wrote is a task already (its hours are in the Workload by the task): it is not a [M] block and not cached, so the capacity is not cut twice.
-  const want = new Map<string, { title: string; start: Date; end: Date; allDay: boolean; busy: boolean; resp: string | null; e: GoogleEvent }>();
+  const want = new Map<string, { title: string; start: Date; end: Date; allDay: boolean; busy: boolean; resp: string | null; color: string | null; e: GoogleEvent }>();
   for (const e of list) {
     if (e.soeTaskId || e.status === "cancelled") continue;
     const b = eventBounds(e);
     if (!(b.end > b.start)) continue;
-    want.set(e.id, { title: (e.summary ?? "(Không có tiêu đề)").slice(0, 300), start: b.start, end: b.end, allDay: e.allDay, busy: e.busy, resp: e.selfResponse ?? null, e });
+    want.set(e.id, { title: (e.summary ?? "(Không có tiêu đề)").slice(0, 300), start: b.start, end: b.end, allDay: e.allDay, busy: e.busy, resp: e.selfResponse ?? null, color: e.colorId ?? null, e });
   }
   const ids = [...want.keys()];
-  const have = await db.execute(sql`SELECT event_id, title, starts_at, ends_at, all_day, busy, self_response FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal}
+  const have = await db.execute(sql`SELECT event_id, title, starts_at, ends_at, all_day, busy, self_response, color_id FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid AND calendar_id = ${cal}
     AND ((starts_at < ${max.toISOString()}::timestamptz AND ends_at > ${min.toISOString()}::timestamptz) OR event_id = ANY(${pgArray(ids)}::text[]))`);
-  const rows = new Map((have.rows as { event_id: string; title: string; starts_at: Date | string; ends_at: Date | string; all_day: boolean; busy: boolean; self_response: string | null }[]).map((r) => [r.event_id, r]));
+  const rows = new Map((have.rows as { event_id: string; title: string; starts_at: Date | string; ends_at: Date | string; all_day: boolean; busy: boolean; self_response: string | null; color_id: string | null }[]).map((r) => [r.event_id, r]));
   let written = 0;
   for (const [id, w] of want) {
     const r = rows.get(id);
-    const same = !!r && r.title === w.title && new Date(r.starts_at).getTime() === w.start.getTime() && new Date(r.ends_at).getTime() === w.end.getTime() && r.all_day === w.allDay && r.busy === w.busy && (r.self_response ?? null) === w.resp;
+    const same = !!r && r.title === w.title && new Date(r.starts_at).getTime() === w.start.getTime() && new Date(r.ends_at).getTime() === w.end.getTime() && r.all_day === w.allDay && r.busy === w.busy && (r.self_response ?? null) === w.resp && (r.color_id ?? null) === w.color;
     if (same) continue;
     await cacheEvent(db, userId, cal, w.e);
     written++;
@@ -85,7 +85,7 @@ export interface SyncResult { events: number; calendars: number }
 
 /** A short fingerprint of the cached events of one person: two equal fingerprints mean the sync changed nothing the screens show. */
 async function cacheDigest(db: Executor, userId: string): Promise<string> {
-  const r = await db.execute(sql`SELECT coalesce(md5(string_agg(calendar_id || '|' || event_id || '|' || title || '|' || starts_at::text || '|' || ends_at::text || '|' || all_day::text || '|' || busy::text || '|' || coalesce(self_response, ''), ',' ORDER BY calendar_id, event_id)), '') AS d
+  const r = await db.execute(sql`SELECT coalesce(md5(string_agg(calendar_id || '|' || event_id || '|' || title || '|' || starts_at::text || '|' || ends_at::text || '|' || all_day::text || '|' || busy::text || '|' || coalesce(self_response, '') || '|' || coalesce(color_id, ''), ',' ORDER BY calendar_id, event_id)), '') AS d
     FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${userId}::uuid`);
   return (r.rows[0] as { d: string }).d;
 }

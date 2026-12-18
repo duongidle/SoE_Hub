@@ -158,7 +158,7 @@ export async function session(ctx: Ctx, cfg: Config, write: boolean): Promise<Se
 const cacheShape = (e: EventDetail): GoogleEvent => ({
   id: e.id, status: e.status, summary: e.summary, allDay: e.allDay, busy: e.busy, soeTaskId: e.soeTaskId,
   start: "date" in e.start ? e.start.date : e.start.dateTime, end: "date" in e.end ? e.end.date : e.end.dateTime,
-  selfResponse: e.attendees.find((a) => a.self)?.responseStatus ?? null,
+  selfResponse: e.attendees.find((a) => a.self)?.responseStatus ?? null, colorId: e.colorId,
 });
 const isSeries = (e: Pick<EventDetail, "recurrence" | "recurringEventId">): boolean => e.recurrence.length > 0 || !!e.recurringEventId;
 

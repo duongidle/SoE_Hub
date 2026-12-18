@@ -96999,6 +96999,12 @@
                                     "type": "null"
                                   }
                                 ]
+                              },
+                              "color_id": {
+                                "type": [
+                                  "string",
+                                  "null"
+                                ]
                               }
                             },
                             "required": [
@@ -97011,7 +97017,8 @@
                               "all_day",
                               "busy",
                               "source",
-                              "response_status"
+                              "response_status",
+                              "color_id"
                             ],
                             "additionalProperties": false
                           }
@@ -98635,6 +98642,22 @@
                                         "string",
                                         "null"
                                       ]
+                                    },
+                                    "response_status": {
+                                      "anyOf": [
+                                        {
+                                          "type": "string",
+                                          "enum": [
+                                            "needsAction",
+                                            "accepted",
+                                            "declined",
+                                            "tentative"
+                                          ]
+                                        },
+                                        {
+                                          "type": "null"
+                                        }
+                                      ]
                                     }
                                   },
                                   "required": [
@@ -98644,7 +98667,8 @@
                                     "end",
                                     "all_day",
                                     "busy",
-                                    "visibility"
+                                    "visibility",
+                                    "response_status"
                                   ],
                                   "additionalProperties": false
                                 }

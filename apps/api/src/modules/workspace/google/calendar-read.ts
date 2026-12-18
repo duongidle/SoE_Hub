@@ -43,6 +43,8 @@ export const CalendarItem = z.object({
   source: z.enum(["cache", "google"]),
   /** My own answer when I am a guest of the event (`needsAction`, `accepted`, `declined`, `tentative`); null otherwise. */
   response_status: z.enum(["needsAction", "accepted", "declined", "tentative"]).nullable(),
+  /** The colour picked for this event in Google ("1".."11"); null = the colour of its calendar. */
+  color_id: z.string().nullable(),
 });
 const CalendarInfo = z.object({ id: z.string(), summary: z.string(), primary: z.boolean(), /** I own it; false = a calendar I only subscribed to (read live, never ticked here). */ owned: z.boolean(), color: z.string().nullable(), selected: z.boolean() });
 const ListOut = z.object({
@@ -58,7 +60,9 @@ const ListOut = z.object({
   /** The cache was older than a minute: it is being read again; a `ws.calendar.changed` signal follows when something differs. */
   syncing: z.boolean(),
 });
-const PersonItem = z.object({ id: z.string().nullable(), title: z.string().nullable(), start: z.string(), end: z.string(), all_day: z.boolean(), busy: z.boolean(), visibility: z.string().nullable() });
+const PersonItem = z.object({ id: z.string().nullable(), title: z.string().nullable(), start: z.string(), end: z.string(), all_day: z.boolean(), busy: z.boolean(), visibility: z.string().nullable(),
+  /** The answer of the owner of that calendar (`needsAction`, `accepted`, `declined`, `tentative`); null when they are not a guest or Google shows only the busy time. Never the guest list. */
+  response_status: z.enum(["needsAction", "accepted", "declined", "tentative"]).nullable() });
 const PersonOut = z.object({
   email: z.string(),
   /** `details`: the events as the person shares them; `busy`: only busy blocks (free/busy); `none`: the caller may not see this calendar. */
@@ -78,14 +82,14 @@ export function rangeOf(from: string, to: string): { min: Date; max: Date } {
   return { min, max };
 }
 
-type CacheRow = { id: string; calendar_id: string; event_id: string; title: string; starts_at: Date; ends_at: Date; all_day: boolean; busy: boolean; self_response: string | null };
+type CacheRow = { id: string; calendar_id: string; event_id: string; title: string; starts_at: Date; ends_at: Date; all_day: boolean; busy: boolean; self_response: string | null; color_id: string | null };
 /** The one place that reads the cache for a range: used by `calendar.event.list` and by the older `workspace.google.event.list`. */
 export async function cachedItems(db: Executor, userId: string, min: Date, max: Date, calendarIds?: string[]): Promise<z.infer<typeof CalendarItem>[]> {
   const arr = calendarIds ? "{" + calendarIds.map((c) => '"' + c.replace(/["\\]/g, "") + '"').join(",") + "}" : null;
   const only = arr !== null ? sql` AND calendar_id = ANY(${arr}::text[])` : sql``;
-  const r = await db.execute(sql`SELECT id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response FROM ws_calendar_events /*scope:system*/
+  const r = await db.execute(sql`SELECT id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response, color_id FROM ws_calendar_events /*scope:system*/
     WHERE user_id = ${userId}::uuid AND starts_at < ${max.toISOString()}::timestamptz AND ends_at > ${min.toISOString()}::timestamptz${only} ORDER BY starts_at, id LIMIT 2000`);
-  return (r.rows as unknown as CacheRow[]).map((x) => ({ id: x.id, calendar_id: x.calendar_id, event_id: x.event_id, title: x.title, start: new Date(x.starts_at).toISOString(), end: new Date(x.ends_at).toISOString(), all_day: x.all_day, busy: x.busy, source: "cache" as const, response_status: (x.self_response as ResponseStatus | null) ?? null }));
+  return (r.rows as unknown as CacheRow[]).map((x) => ({ id: x.id, calendar_id: x.calendar_id, event_id: x.event_id, title: x.title, start: new Date(x.starts_at).toISOString(), end: new Date(x.ends_at).toISOString(), all_day: x.all_day, busy: x.busy, source: "cache" as const, response_status: (x.self_response as ResponseStatus | null) ?? null, color_id: x.color_id ?? null }));
 }
 
 // ---- calendars of the person (colour, name): read from Google, kept in memory for a few minutes ----------------------------------------------------
@@ -217,7 +221,7 @@ export async function listCalendar(ctx: Ctx, cfg: Config, i: { from: string; to:
           if (e.soeTaskId || e.status === "cancelled") continue;
           const t = eventBounds(e);
           if (!(t.end > t.start)) continue;
-          items.push({ id: null, calendar_id: cal, event_id: e.id, title: (e.summary ?? "(Không có tiêu đề)").slice(0, 300), start: t.start.toISOString(), end: t.end.toISOString(), all_day: e.allDay, busy: e.busy, source: "google", response_status: e.selfResponse ?? null });
+          items.push({ id: null, calendar_id: cal, event_id: e.id, title: (e.summary ?? "(Không có tiêu đề)").slice(0, 300), start: t.start.toISOString(), end: t.end.toISOString(), all_day: e.allDay, busy: e.busy, source: "google", response_status: e.selfResponse ?? null, color_id: e.colorId ?? null });
         }
       }
     }
@@ -270,7 +274,7 @@ export async function peopleEvents(ctx: Ctx, cfg: Config, i: { emails: string; f
     try {
       const list = await s.api.listPeerEvents(s.token, email, min, max);
       if (list === null) return void denied.push(email);
-      out.set(email, { email, access: "details", error: null, items: list.filter((e) => e.status !== "cancelled").map((e) => ({ id: e.id, title: e.summary, ...isoOf(e), all_day: e.allDay, busy: e.busy, visibility: e.visibility })) });
+      out.set(email, { email, access: "details", error: null, items: list.filter((e) => e.status !== "cancelled").map((e) => ({ id: e.id, title: e.summary, ...isoOf(e), all_day: e.allDay, busy: e.busy, visibility: e.visibility, response_status: e.responseStatus ?? null })) });
     } catch (e) {
       if (!(e instanceof AppError)) throw e;
       out.set(email, { email, access: "none", items: [], error: e.message });
@@ -290,7 +294,7 @@ export async function peopleEvents(ctx: Ctx, cfg: Config, i: { emails: string; f
     }
     for (const email of denied) {
       const b = blocks.get(email);
-      out.set(email, b ? { email, access: "busy", error: null, items: b.map((x) => ({ id: null, title: null, start: new Date(x.start).toISOString(), end: new Date(x.end).toISOString(), all_day: false, busy: true, visibility: null })) } : { email, access: "none", items: [], error: err });
+      out.set(email, b ? { email, access: "busy", error: null, items: b.map((x) => ({ id: null, title: null, start: new Date(x.start).toISOString(), end: new Date(x.end).toISOString(), all_day: false, busy: true, visibility: null, response_status: null })) } : { email, access: "none", items: [], error: err });
     }
   }
   return { people: emails.map((e) => out.get(e)!) };
