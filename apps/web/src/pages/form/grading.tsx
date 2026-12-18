@@ -71,10 +71,10 @@ function GradeForm({ detail, next, skip, onDone }: { detail: Detail; next: () =>
         </div>
       </div>
       <div className="flex flex-col gap-3 px-5 py-4">
-        {detail.items.map((i, n) => (
+        {detail.items.map((i) => (
           <section key={i.question_id} className={"flex flex-col gap-2.5 rounded-card border p-4 " + (i.manual ? "border-border bg-card" : "border-border-soft bg-muted/40")} data-testid="grade-item" data-question={i.question_id}>
             <div className="flex items-baseline justify-between gap-3">
-              <p className="min-w-0 font-medium [overflow-wrap:anywhere]"><span className="mr-2 text-xs font-semibold text-primary">Câu {n + 1}</span>{i.label || i.question_id}</p>
+              <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{i.label || i.question_id}</p>
               <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{i.manual ? `tối đa ${i.max}` : `${i.points}/${i.max}`}</span>
             </div>
             <p className="whitespace-pre-line rounded-control border border-border-soft bg-background px-3 py-2 text-sm [overflow-wrap:anywhere]" data-testid="grade-answer">{show(i.answer)}</p>
@@ -96,7 +96,7 @@ function GradeForm({ detail, next, skip, onDone }: { detail: Detail; next: () =>
             ) : (
               <label className="flex items-center gap-2 text-sm"><span className="font-medium">Điểm</span><Input type="number" min={0} max={i.max} step="any" value={pts[i.question_id] ?? ""} onChange={(e) => setPts({ ...pts, [i.question_id]: e.target.value })} className="w-24 text-right" data-testid="grade-points" /><span className="tabular-nums text-muted-foreground">/ {i.max}</span></label>
             ))}
-            {i.manual && <Textarea rows={2} value={cm[i.question_id] ?? ""} onChange={(e) => setCm({ ...cm, [i.question_id]: e.target.value })} placeholder="Nhận xét cho câu này" aria-label={`Nhận xét câu ${n + 1}`} />}
+            {i.manual && <Textarea rows={2} value={cm[i.question_id] ?? ""} onChange={(e) => setCm({ ...cm, [i.question_id]: e.target.value })} placeholder="Nhận xét cho câu này" aria-label={`Nhận xét: ${i.label || i.question_id}`} />}
           </section>
         ))}
         <Textarea rows={2} value={total} onChange={(e) => setTotal(e.target.value)} placeholder="Nhận xét chung" aria-label="Nhận xét chung" />
@@ -205,12 +205,12 @@ function MyAttempts({ code, compact }: { code: string; compact?: boolean }) {
           {a.comment && <p className="border-t border-border-soft bg-muted/40 px-4 py-2 text-sm">{a.comment}</p>}
           {a.items && a.items.length > 0 && (
             <ol className="divide-y divide-border-soft border-t border-border-soft" data-testid="my-quiz-items">
-              {a.items.map((i, n) => {
+              {a.items.map((i) => {
                 const right = a.correct_answers?.[i.question_id];
                 return (
                   <li key={i.question_id} className="flex flex-col gap-1.5 px-4 py-3 text-sm">
                     <div className="flex items-baseline justify-between gap-3">
-                      <p className="min-w-0 font-medium [overflow-wrap:anywhere]"><span className="mr-2 text-xs font-semibold text-primary">Câu {n + 1}</span>{i.label ?? i.question_id}</p>
+                      <p className="min-w-0 font-medium [overflow-wrap:anywhere]">{i.label ?? i.question_id}</p>
                       <span className="flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground">{i.correct === true ? <Check size={13} className="text-ok" aria-hidden /> : i.correct === false ? <X size={13} className="text-bad" aria-hidden /> : null}{num(i.points)}/{num(i.max)}</span>
                     </div>
                     <p className={"rounded-control border px-3 py-1.5 [overflow-wrap:anywhere] " + (i.correct === true ? "border-ok/30 bg-ok-bg" : i.correct === false ? "border-bad/30 bg-bad-bg" : "border-border-soft bg-muted/40")}>{show(i.answer)}</p>

@@ -125,7 +125,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   const dropDraft = useMutation({ mutationFn: () => api("POST", `/forms/${id}/discard-draft`), onSuccess: async () => { setDiscard(false); setIssues([]); await reload(); } });
 
   const all = flat(cfg.blocks);
-  const numbers = new Map(all.filter((f) => f.block.type === "question").map((f, n) => [f.block.id, n + 1] as const));
+  const questionCount = all.filter((f) => f.block.type === "question").length;
   const issueIds = new Set(issues.map((i) => i.block_id).filter(Boolean));
   const unlinked = issues.filter((i) => i.code === "unlinked_question").length ? Number((/(\d+)/.exec(issues.find((i) => i.code === "unlinked_question")!.message) ?? [])[1] ?? 0) : 0;
   const jump = (blockId: string) => {
@@ -147,7 +147,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
       {blocks.map((b, i) => (
         <div key={b.id} className="contents">
           <InsertBar inGroup={!!parentId} testid={`insert-${parentId ?? "root"}-${i}`} onPick={(t) => addAt(t, parentId, i)} />
-          <BlockCard b={b} num={numbers.get(b.id) ?? null} quiz={!!cfg.quiz?.enabled} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1}
+          <BlockCard b={b} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1}
             onSelect={() => { setSelected(b.id); setSide("props"); }} onMove={(dir) => change(moveBlock(cfg, b.id, dir))} onClone={() => clone(b)} onDelete={() => { change(removeBlock(cfg, b.id)); if (selected === b.id) setSelected(null); }}>
             {b.type === "group" && (
               <div className="mt-3 flex flex-col border-t border-dashed border-border pt-1">
@@ -206,7 +206,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
                   <div className="border-b border-border-soft px-6 pb-4 pt-5">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
                       {d.table_name ? <span className="block min-w-0 max-w-full truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary" data-testid="source-chip" title={d.table_name}>Datahub · {d.table_name}</span> : <span />}
-                      <span className="text-xs text-muted-foreground">{numbers.size} câu hỏi · Tự động đồng bộ bảng</span>
+                      <span className="text-xs text-muted-foreground">{questionCount} câu hỏi · Tự động đồng bộ bảng</span>
                     </div>
                     <input value={cfg.title} placeholder="Tiêu đề form" aria-label="Tiêu đề form" onChange={(e) => change({ ...cfg, title: e.target.value })} data-testid="form-title" className="-ml-2 w-full rounded-[9px] border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold tracking-tight outline-none hover:border-border focus:border-primary" />
                     <textarea rows={2} value={cfg.description} placeholder="Thêm mô tả hướng dẫn điền biểu mẫu..." aria-label="Mô tả form" onChange={(e) => change({ ...cfg, description: e.target.value })} className="-ml-2 mt-1 w-full resize-none rounded-[9px] border border-transparent bg-transparent px-2 py-1.5 text-sm leading-relaxed text-muted-foreground outline-none hover:border-border focus:border-primary" />
@@ -223,7 +223,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
                 </div>
               </div>
           </section>
-          <FormSidebar d={d} cfg={cfg} change={change} side={side} setSide={setSide} selected={selected} numbers={numbers} onJump={jump} flush={flush} reload={reload} />
+          <FormSidebar d={d} cfg={cfg} change={change} side={side} setSide={setSide} selected={selected} count={questionCount} onJump={jump} flush={flush} reload={reload} />
         </div>
       )}
       {step !== "design" && (

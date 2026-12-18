@@ -5,16 +5,15 @@ import { Button, Input, Select } from "@/components/ui/form";
 import { fold } from "@/components/command-palette/match";
 import { FilteredEmptyState } from "@/components/ui/states";
 import { cn } from "@/lib/utils";
+import { questionTitle } from "./names";
 import { fmtNum, kindLabel, NO_TILE, QuestionChart, rateTone, type QSum, type Summary } from "./responses-parts";
 
 const PAGE = 25;
 
-/** "15", "Q15", "câu 15" match the question number; any text matches the question or one of its options. */
+/** Any text matches the question or one of its options. */
 function matches(q: QSum, term: string): boolean {
   const t = fold(term.trim());
   if (!t) return true;
-  const m = /^(?:q|cau)?\s*0*(\d+)$/.exec(t);
-  if (m && Number(m[1]) === q.index) return true;
   return fold(q.label).includes(t) || !!q.options?.some((o) => fold(o.label).includes(t));
 }
 
@@ -37,11 +36,11 @@ function Tile({ q, quiz, showSection, wide, onOpen }: { q: QSum; quiz: boolean; 
     <article className={cn("flex min-w-0 flex-col rounded-card bg-card p-5 shadow-surface transition-shadow hover:ring-1 hover:ring-primary-border sm:h-[304px]", wide && "sm:col-span-2 lg:col-span-3")} data-testid="question-summary">
       <header className="flex flex-col gap-1">
         <div className="flex items-start gap-2">
-          <h4 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]" title={q.label}>{q.label}</h4>
+          <h4 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]" title={q.label}>{questionTitle(q)}</h4>
           {quiz && <Rate q={q} />}
         </div>
         <div className="flex flex-wrap items-center text-xs text-muted-foreground">
-          <span className="tabular-nums">Câu {q.index}</span><Dot />{kindLabel(q.input)}<Dot /><span><span className="tabular-nums">{q.answered}</span> phản hồi</span>
+          {kindLabel(q.input)}<Dot /><span><span className="tabular-nums">{q.answered}</span> phản hồi</span>
           {showSection && q.section && <><Dot /><span className="truncate">{q.section}</span></>}
         </div>
       </header>
@@ -117,7 +116,6 @@ export function SummaryTab({ sum, onOpenQuestion }: { sum: Summary; onOpenQuesti
               {g.s && (
                 <div className="mb-3 mt-4 flex items-baseline gap-2 border-b border-border pb-2" data-testid="resp-section-head">
                   <h3 className="text-base font-semibold [overflow-wrap:anywhere]">{g.s}</h3>
-                  <span className="shrink-0 text-xs tabular-nums text-muted-foreground">Câu {g.q[0]!.index}{g.q.length > 1 ? `–${g.q[g.q.length - 1]!.index}` : ""}</span>
                 </div>
               )}
               <div className={grid}>{tiles(g.q, quiz, false, onOpenQuestion)}</div>

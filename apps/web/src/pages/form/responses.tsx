@@ -109,7 +109,7 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
   } else if (view === "cau-hoi") {
     body = s.questions.length ? <QuestionTab formId={form.id} sum={s} index={qn} onIndex={(n) => setUrl({ cau: String(n) })} /> : <p className="text-xs text-muted-foreground">Form chưa có câu hỏi nối với bảng.</p>;
   } else {
-    body = <PersonTab formId={form.id} total={s.total} questionCount={s.question_count || s.questions.length} tableId={form.table_id} hasTasks={!!form.options.tasks?.enabled} />;
+    body = <PersonTab formId={form.id} total={s.total} tableId={form.table_id} hasTasks={!!form.options.tasks?.enabled} />;
   }
 
   return <div className="flex flex-col gap-4">{hero}{body}</div>;

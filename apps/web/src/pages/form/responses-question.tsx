@@ -9,7 +9,8 @@ import { ErrorState, NoAccessState } from "@/components/ui/states";
 import { formatDate, formatDateTime } from "@soe/shared";
 import { api, qs as qsOf } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { codeOf, colorOf, fmtNum, iconBtn, isNoAccess, kindLabel, nameOf, QuestionChart, showValue, type Opt, type QSum, type Summary } from "./responses-parts";
+import { questionTitle } from "./names";
+import { colorOf, fmtNum, iconBtn, isNoAccess, kindLabel, nameOf, QuestionChart, showValue, type Opt, type QSum, type Summary } from "./responses-parts";
 
 interface Answer { row_id: string; name: string | null; value: unknown; created_at: string }
 type Detail = QSum & { total: number; answers?: Answer[]; next_cursor?: string | null };
@@ -95,7 +96,6 @@ function QuestionBody({ formId, q, quiz, hideZero }: { formId: string; q: QSum; 
 
 export function QuestionTab({ formId, sum, index, onIndex }: { formId: string; sum: Summary; index: number; onIndex: (n: number) => void }) {
   const qs = sum.questions;
-  const total = sum.question_count || qs.length;
   const pos = Math.min(Math.max(qs.findIndex((x) => x.index === index), 0), qs.length - 1);
   const q = qs[pos]!;
   const quiz = !!sum.quiz;
@@ -122,7 +122,7 @@ export function QuestionTab({ formId, sum, index, onIndex }: { formId: string; s
     for (const x of qs) { const l = out[out.length - 1]; if (l && l.s === x.section) l.q.push(x); else out.push({ s: x.section, q: [x] }); }
     return out;
   }, [qs]);
-  const optionOf = (x: QSum) => <option key={x.question_id} value={x.question_id}>{codeOf(x.index, total)}. {short(x.label)}</option>;
+  const optionOf = (x: QSum) => <option key={x.question_id} value={x.question_id}>{short(questionTitle(x))}</option>;
 
   return (
     <div className="flex flex-col gap-3" data-testid="resp-question">
@@ -145,12 +145,11 @@ export function QuestionTab({ formId, sum, index, onIndex }: { formId: string; s
       <section className="rounded-card bg-card shadow-surface" data-testid="question-card">
         <div className="flex flex-col gap-4 p-5 sm:p-8">
           <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            <span className="shrink-0 rounded-md bg-primary-soft px-1.5 py-0.5 font-semibold tabular-nums text-primary">{codeOf(q.index, total)} / {total}</span>
             <span className="min-w-0 truncate">{kindLabel(q.input)}{q.section ? ` · ${q.section}` : ""}</span>
             {q.options && <Switch checked={hideZero} onChange={setHideZero} label="Ẩn lựa chọn 0%" className="ml-auto min-h-0 gap-2 py-0 sm:min-h-0" testid="hide-zero" />}
           </div>
           <div>
-            <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">{q.label}</h3>
+            <h3 className="text-lg font-semibold [overflow-wrap:anywhere]">{questionTitle(q)}</h3>
             <p className="mt-1 text-xs tabular-nums text-muted-foreground">{q.answered} / {sum.total} người đã trả lời</p>
             {quiz && q.expected != null && !q.options && <p className="mt-1 text-xs font-medium text-ok">Đáp án đúng: {showValue(q.expected)}</p>}
           </div>

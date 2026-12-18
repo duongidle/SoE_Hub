@@ -22,12 +22,12 @@ function blockText(b: Block): string {
   return BLOCK_NAME[b.type] ?? b.type;
 }
 
-export function FormToc({ cfg, numbers, selected, unlinked, onJump }: { cfg: FormConfig; numbers: Map<string, number>; selected: string | null; unlinked: Set<string>; onJump: (id: string) => void }) {
+export function FormToc({ cfg, count, selected, unlinked, onJump }: { cfg: FormConfig; count: number; selected: string | null; unlinked: Set<string>; onJump: (id: string) => void }) {
   const all = flat(cfg.blocks);
   return (
     <nav aria-label="Mục lục câu hỏi" data-testid="block-bar">
       <div className="flex items-center gap-2 px-5 pb-2 pt-3.5 text-xs text-muted-foreground" data-testid="toc-summary">
-        <span className="tabular-nums">{numbers.size} câu</span>
+        <span className="tabular-nums">{count} câu</span>
         {unlinked.size > 0 && <><span aria-hidden>·</span><span className="flex items-center gap-1.5 text-warn"><Dot />{unlinked.size} chưa nối cột</span></>}
       </div>
       {all.length === 0 && <p className="px-5 py-1 text-xs text-muted-foreground">Chưa có câu nào.</p>}
@@ -49,7 +49,6 @@ export function FormToc({ cfg, numbers, selected, unlinked, onJump }: { cfg: For
             <li key={b.id}>
               <button type="button" onClick={() => onJump(b.id)} aria-current={selected === b.id ? "true" : undefined} data-testid="toc-item"
                 className={cn("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[9px] py-1.5 pr-2 text-left text-sm sm:min-h-9", f.parent ? "pl-7" : "pl-2", selected === b.id ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted", b.type === "group" && "font-semibold")}>
-                <span className={cn("w-5 shrink-0 text-right text-xs tabular-nums", selected === b.id ? "text-primary" : "text-muted-foreground")}>{isQ ? `${numbers.get(b.id)}.` : ""}</span>
                 <span className={cn("flex shrink-0", selected === b.id ? "text-primary" : "text-muted-foreground")}><meta.icon size={14} aria-hidden /></span>
                 <span className="min-w-0 flex-1 truncate">{blockText(b)}</span>
                 {marks}
@@ -58,7 +57,7 @@ export function FormToc({ cfg, numbers, selected, unlinked, onJump }: { cfg: For
           );
         })}
       </ol>
-      {numbers.size > 0 && (
+      {count > 0 && (
         <div className="flex flex-wrap items-center gap-x-3.5 gap-y-1 border-t border-border-soft px-5 pb-4 pt-3 text-xs text-muted-foreground" aria-label="Chú thích">
           <span className="flex items-center gap-1"><Dot />Chưa nối cột</span>
           <span className="flex items-center gap-1"><EyeOff size={14} aria-hidden />Trường ẩn</span>

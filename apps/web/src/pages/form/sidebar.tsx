@@ -7,6 +7,7 @@ import { SlideTabs } from "@/components/ui/slide-tabs";
 import { cn } from "@/lib/utils";
 import { AppearancePanel } from "./appearance";
 import { type FormConfig, type FormDetail, flat, type Question } from "./model";
+import { questionTitle } from "./names";
 import { Hint } from "./panel-parts";
 import { PropsPanel } from "./props";
 import { Dot, FormToc, unlinkedIds } from "./toc";
@@ -14,7 +15,7 @@ import { Dot, FormToc, unlinkedIds } from "./toc";
 export type SideTab = "props" | "toc" | "look";
 
 /** What is left to do: one line per question and problem, in the order of the form. */
-function TodoList({ cfg, numbers, unlinked, onJump }: { cfg: FormConfig; numbers: Map<string, number>; unlinked: Set<string>; onJump: (id: string) => void }) {
+function TodoList({ cfg, unlinked, onJump }: { cfg: FormConfig; unlinked: Set<string>; onJump: (id: string) => void }) {
   const qs = flat(cfg.blocks).map((f) => f.block).filter((b): b is Question => b.type === "question");
   const items = qs.flatMap((q) => [
     ...(unlinked.has(q.id) ? [{ q, kind: "Chưa nối cột" }] : []),
@@ -27,7 +28,7 @@ function TodoList({ cfg, numbers, unlinked, onJump }: { cfg: FormConfig; numbers
       {items.map(({ q, kind }) => (
         <button key={`${q.id}:${kind}`} type="button" onClick={() => onJump(q.id)} data-testid="todo-item" className="flex min-h-11 w-full cursor-pointer items-center gap-2 border-t border-border-soft px-3 py-2 text-left text-sm hover:bg-muted sm:min-h-9">
           <Dot />
-          <span className="min-w-0 flex-1 truncate">Câu {numbers.get(q.id)}. {q.label.trim() || "(chưa có tiêu đề)"}</span>
+          <span className="min-w-0 flex-1 truncate">{questionTitle(q)}</span>
           <Badge tone="warn" className="shrink-0 text-xs">{kind}</Badge>
         </button>
       ))}
@@ -35,7 +36,7 @@ function TodoList({ cfg, numbers, unlinked, onJump }: { cfg: FormConfig; numbers
   );
 }
 
-function NothingChosen(p: { cfg: FormConfig; numbers: Map<string, number>; unlinked: Set<string>; onJump: (id: string) => void }) {
+function NothingChosen(p: { cfg: FormConfig; unlinked: Set<string>; onJump: (id: string) => void }) {
   return (
     <div data-testid="props-empty">
       <div className="px-6 pb-4 pt-10 text-center">
@@ -49,9 +50,9 @@ function NothingChosen(p: { cfg: FormConfig; numbers: Map<string, number>; unlin
   );
 }
 
-export function FormSidebar({ d, cfg, change, side, setSide, selected, numbers, onJump, flush, reload, className }: {
+export function FormSidebar({ d, cfg, change, side, setSide, selected, count, onJump, flush, reload, className }: {
   d: FormDetail; cfg: FormConfig; change: (c: FormConfig) => void; side: SideTab; setSide: (t: SideTab) => void; selected: string | null;
-  numbers: Map<string, number>; onJump: (id: string) => void; flush: () => Promise<void>; reload: () => Promise<void>; className?: string;
+  count: number; onJump: (id: string) => void; flush: () => Promise<void>; reload: () => Promise<void>; className?: string;
 }) {
   const chosen = flat(cfg.blocks).find((f) => f.block.id === selected)?.block ?? null;
   const unlinked = unlinkedIds(cfg, d.table_id, d.disabled_question_ids ?? []);
@@ -61,15 +62,15 @@ export function FormSidebar({ d, cfg, change, side, setSide, selected, numbers, 
         <SlideTabs label="Bảng bên phải" value={side} onChange={setSide}
           items={[
             { value: "props", label: "Câu hỏi", testid: "side-props" },
-            { value: "toc", label: "Mục lục", count: numbers.size, testid: "side-toc" },
+            { value: "toc", label: "Mục lục", count, testid: "side-toc" },
             { value: "look", label: "Giao diện", testid: "side-look" },
           ]} />
       </div>
       <div className="min-h-0 flex-1 lg:overflow-y-auto">
         {side === "look" ? <AppearancePanel cfg={cfg} change={change} />
-          : side === "toc" ? <FormToc cfg={cfg} numbers={numbers} selected={selected} unlinked={unlinked} onJump={onJump} />
-          : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} num={numbers.get(chosen.id) ?? null} change={change} formId={d.id} tableId={d.table_id} flush={flush} reload={reload} />
-          : <NothingChosen cfg={cfg} numbers={numbers} unlinked={unlinked} onJump={onJump} />}
+          : side === "toc" ? <FormToc cfg={cfg} count={count} selected={selected} unlinked={unlinked} onJump={onJump} />
+          : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} change={change} formId={d.id} tableId={d.table_id} flush={flush} reload={reload} />
+          : <NothingChosen cfg={cfg} unlinked={unlinked} onJump={onJump} />}
       </div>
     </aside>
   );

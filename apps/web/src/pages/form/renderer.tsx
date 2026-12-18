@@ -1,9 +1,10 @@
 // The filler: one renderer for the editor preview and (7B2) the public page and the internal fill page.
 // It shows the form from a `soe-form/1` config and a map of answers (question id -> value). The server decides what is kept (design module7 2.4).
-import { ArrowRight, Check, Flag, LayoutGrid, Star } from "lucide-react";
+import { ArrowRight, Check, Circle, Flag, LayoutGrid, Star } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Drawer } from "@/components/ui/drawer";
 import { Button, Input, Select, Textarea } from "@/components/ui/form";
+import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { ACCENTS, type Block, type FormConfig, isEmptyAnswer, isSelect, type Question, visibleIds } from "./model";
 
@@ -161,8 +162,7 @@ function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value
 }
 
 interface Ctx extends RendererProps {
-  nums: Map<string, number>;
-  /** Quiz forms number their questions ("Câu 3"); plain forms show the number alone. */
+  /** Quiz forms show the question tools row (review flag, required); questions are never numbered. */
   quiz: boolean;
   active: string | null;
   setActive: (id: string) => void;
@@ -203,7 +203,6 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
       const q = b as Question;
       if (q.hidden) return null;
       const err = p.errors?.[q.id];
-      const answered = !isEmptyAnswer(p.answers[q.id]);
       const flagged = p.flags?.has(q.id) ?? false;
       const focus = p.active === q.id && !err;
       return (
@@ -215,8 +214,7 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
           onClick={() => p.setActive(q.id)}
         >
           {p.quiz && (
-            <div className="mb-2 flex items-center justify-between gap-2">
-              <span className="rounded-md px-2 py-0.5 font-mono text-[11.5px] font-bold tabular-nums transition-colors" style={answered ? { background: "var(--form-accent)", color: "#fff" } : { background: mix(10), color: "var(--form-accent)" }} data-testid={`qn-${q.id}`}>Câu {p.nums.get(q.id)}</span>
+            <div className="mb-2 flex items-center justify-end gap-2">
               <div className="flex items-center gap-2">
                 {p.onFlag && (
                   <button type="button" aria-pressed={flagged} data-testid={`flag-${q.id}`} onClick={() => p.onFlag?.(q.id)} className={cn("inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium transition-colors", flagged ? "bg-warn-bg text-warn" : "text-muted-foreground hover:bg-muted")}><Flag size={12} aria-hidden />Xem lại</button>
@@ -254,27 +252,34 @@ const FILL_WIDTHS = { narrow: "lg:max-w-[880px]", medium: "lg:max-w-[960px]", wi
 const PLAIN_WIDTHS = { narrow: "max-w-[560px]", medium: "max-w-[680px]", wide: "max-w-[860px]" } as const;
 const PREVIEW_WIDTHS = { narrow: "max-w-md", medium: "max-w-2xl", wide: "max-w-4xl" } as const;
 
-/** Answered / being viewed / empty / marked for review, a 3-column grid of numbered buttons; a tap goes to the question. */
-function QuestionMap({ qs, nums, answers, active, flags, onGo }: { qs: Question[]; nums: Map<string, number>; answers: Record<string, unknown>; active: string | null; flags?: ReadonlySet<string>; onGo: (id: string) => void }) {
+/** The questions on show as a list of titles: answered (check) or not (empty circle), the one being viewed highlighted, a flag dot for review; a tap goes to the question. */
+function QuestionMap({ qs, answers, active, flags, onGo }: { qs: Question[]; answers: Record<string, unknown>; active: string | null; flags?: ReadonlySet<string>; onGo: (id: string) => void }) {
   return (
     <>
-      <div className="grid grid-cols-3 gap-2" data-testid="question-map">
+      <ul className="flex max-h-72 flex-col gap-1 overflow-y-auto overscroll-contain" data-testid="question-map">
         {qs.map((q) => {
           const answered = !isEmptyAnswer(answers[q.id]);
           const cur = active === q.id;
+          const title = q.label.trim() || "(chưa có tiêu đề)";
           return (
-            <button key={q.id} type="button" onClick={() => onGo(q.id)} aria-label={"Tới câu " + nums.get(q.id) + (answered ? " (đã làm)" : "") + (flags?.has(q.id) ? " (xem lại)" : "")} aria-current={cur ? "true" : undefined} data-state={cur ? "current" : answered ? "done" : "empty"}
-              className={cn("relative h-8 cursor-pointer rounded-[8px] border text-xs font-semibold tabular-nums transition-colors", cur ? "border-2 border-(--form-accent) bg-[color-mix(in_srgb,var(--form-accent)_8%,var(--card))] text-foreground" : answered ? "border-(--form-accent) bg-(--form-accent) text-white" : "border-border bg-muted text-muted-foreground hover:border-primary-border")}>
-              {nums.get(q.id)}
-              {flags?.has(q.id) && <i aria-hidden className="absolute right-[3px] top-[3px] size-1.5 rounded-full bg-warn-dot" />}
-            </button>
+            <li key={q.id}>
+              <Tip label={title} side="left">
+                <button type="button" onClick={() => onGo(q.id)} aria-current={cur ? "true" : undefined} data-state={cur ? "current" : answered ? "done" : "empty"}
+                  className={cn("relative flex min-h-9 w-full cursor-pointer items-center gap-2 rounded-[8px] border px-2 py-1.5 text-left text-xs transition-colors", cur ? "border-2 border-(--form-accent) bg-[color-mix(in_srgb,var(--form-accent)_8%,var(--card))] font-semibold text-foreground" : "border-transparent text-muted-foreground hover:bg-muted")}>
+                  {answered ? <Check size={14} aria-hidden className="shrink-0" style={{ color: "var(--form-accent)" }} /> : <Circle size={14} aria-hidden className="shrink-0 text-faint" />}
+                  <span className="min-w-0 flex-1 truncate">{title}</span>
+                  <span className="sr-only">{answered ? "đã làm" : "chưa làm"}{flags?.has(q.id) ? ", xem lại" : ""}</span>
+                  {flags?.has(q.id) && <i aria-hidden className="size-1.5 shrink-0 rounded-full bg-warn-dot" />}
+                </button>
+              </Tip>
+            </li>
           );
         })}
-      </div>
+      </ul>
       <div className="mt-3 flex items-center justify-between gap-1 border-t border-border-soft pt-2 text-[11px] text-muted-foreground">
-        <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] bg-(--form-accent)" />Đã làm</span>
+        <span className="flex items-center gap-1"><Check size={12} aria-hidden style={{ color: "var(--form-accent)" }} />Đã làm</span>
         <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] border-2 border-(--form-accent)" />Đang xem</span>
-        <span className="flex items-center gap-1"><i className="inline-block size-2.5 rounded-[4px] border border-border bg-muted" />Trống</span>
+        <span className="flex items-center gap-1"><Circle size={12} aria-hidden className="text-faint" />Trống</span>
       </div>
     </>
   );
@@ -297,7 +302,6 @@ export function FormRenderer(p: RendererProps) {
   const accent = accentOf(config);
   const quiz = p.quizMode ?? !!config.quiz?.enabled;
   const qs = useMemo(() => questionsIn(config.blocks).filter((q) => !q.hidden && visible.has(q.id)), [config.blocks, visible]);
-  const nums = useMemo(() => new Map(qs.map((q, i) => [q.id, i + 1] as const)), [qs]);
   const groupIds = useMemo(() => config.blocks.filter((b) => b.type === "group"), [config.blocks]);
   const groups = useMemo(() => new Map(groupIds.map((g, i) => [g.id, i + 1] as const)), [groupIds]);
   const active = activeId ?? qs[0]?.id ?? null;
@@ -369,7 +373,7 @@ export function FormRenderer(p: RendererProps) {
     return () => document.removeEventListener("keydown", onKey);
   }, [fill, qs, activeId, pages, cur, curAnswers, setAnswers]);
   const errors = { ...pageErr, ...(p.errors ?? {}) };
-  const ctx: Ctx = { ...p, errors, nums, quiz, active: activeId, setActive: setActiveId, groups, groupTotal: groupIds.length };
+  const ctx: Ctx = { ...p, errors, quiz, active: activeId, setActive: setActiveId, groups, groupTotal: groupIds.length };
 
   const submitText = p.submitLabel ?? "Gửi";
   const actions = (
@@ -437,7 +441,7 @@ export function FormRenderer(p: RendererProps) {
       <div className={cn("mx-auto w-full", PREVIEW_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">{body}</div>
     );
   }
-  const map = <QuestionMap qs={qs} nums={nums} answers={p.answers} active={active} flags={p.flags} onGo={(id) => { setMapOpen(false); goTo(id); }} />;
+  const map = <QuestionMap qs={qs} answers={p.answers} active={active} flags={p.flags} onGo={(id) => { setMapOpen(false); goTo(id); }} />;
   return (
     <div className={cn("mx-auto grid w-full items-start gap-6 pb-28 lg:pb-8", quiz ? ["lg:grid-cols-[minmax(0,1fr)_240px]", FILL_WIDTHS[ap.width ?? "medium"]] : PLAIN_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">
       {body}

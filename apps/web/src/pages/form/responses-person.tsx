@@ -15,7 +15,7 @@ import { lookupPeople } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
 import { useRowTasks } from "@/pages/workhub/api";
 import { STATUS_LABEL } from "@/pages/workhub/model";
-import { codeOf, fmtNum, GradeLink, iconBtn, isNoAccess, nameOf, showValue } from "./responses-parts";
+import { fmtNum, GradeLink, iconBtn, isNoAccess, nameOf, showValue } from "./responses-parts";
 
 interface Row { row_id: string; created_at: string; created_by: string | null }
 interface Item { question_id: string; index: number; section: string | null; label: string; input: string; value: unknown; correct?: boolean | null; points?: number; max?: number; expected?: unknown }
@@ -60,7 +60,7 @@ function DetailSkeleton() {
   return <div className="flex flex-col gap-3" aria-busy="true" aria-label="Đang tải"><Skeleton className="h-20 w-full rounded-card" /><Skeleton className="h-28 w-full rounded-card" /><Skeleton className="h-28 w-full rounded-card" /></div>;
 }
 
-export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: { formId: string; total: number; questionCount: number; tableId?: string | null; hasTasks?: boolean }) {
+export function PersonTab({ formId, total, tableId, hasTasks }: { formId: string; total: number; tableId?: string | null; hasTasks?: boolean }) {
   const [search, setSearch] = useState("");
   const term = useDebounced(search.trim(), 350);
   const list = useInfiniteQuery({
@@ -97,8 +97,8 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
   const shown = useMemo(() => {
     if (!d) return [];
     const t = fold(itemTerm.trim());
-    return d.items.filter((i) => (only === "all" || i.correct === false) && (!t || fold(i.label).includes(t) || fold(showValue(i.value, i.input)).includes(t) || codeOf(i.index, questionCount).toLowerCase() === itemTerm.trim().toLowerCase()));
-  }, [d, only, itemTerm, questionCount]);
+    return d.items.filter((i) => (only === "all" || i.correct === false) && (!t || fold(i.label).includes(t) || fold(showValue(i.value, i.input)).includes(t)));
+  }, [d, only, itemTerm]);
   /** Runs of consecutive answers of one part, each under its part's title. */
   const runs = useMemo(() => {
     const out: { s: string | null; i: Item[] }[] = [];
@@ -193,7 +193,6 @@ export function PersonTab({ formId, total, questionCount, tableId, hasTasks }: {
                   <article key={i.question_id} data-testid="person-item"
                     className={cn("px-4 py-3.5 sm:px-5", state && "border-l-2", state === "ok" && "border-l-ok-dot", state === "bad" && "border-l-bad-dot", state === "warn" && "border-l-warn-dot")}>
                     <div className="flex items-start gap-2">
-                      <span className="mt-px shrink-0 text-xs font-semibold tabular-nums text-muted-foreground">{codeOf(i.index, questionCount)}</span>
                       <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{i.label}</p>
                       {state && <Badge tone={state}>{state === "ok" ? "Đúng" : state === "bad" ? "Sai" : "Chờ chấm"}</Badge>}
                     </div>

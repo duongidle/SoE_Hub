@@ -27,7 +27,6 @@ export interface Summary { total: number; today: number; last_at: string | null;
 
 export const fmtNum = (n: number) => new Intl.NumberFormat("vi-VN", { maximumFractionDigits: 1 }).format(n);
 /** "Q07" padded to the digits of the total, so codes line up. */
-export const codeOf = (index: number, total: number) => `Q${String(index).padStart(String(Math.max(total, 1)).length, "0")}`;
 /** An unknown or missing name is an anonymous filler. */
 export const nameOf = (n: string | null | undefined) => n || "Ẩn danh";
 /** Green from 80%, amber below (text class, token colors; module 12 V1). */

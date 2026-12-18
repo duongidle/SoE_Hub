@@ -14,6 +14,7 @@ import { getTable } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
 import { BLOCK_NAME, metaOf, TONE_CLS } from "./kinds";
 import { type Block, type Cond, flat, isNumeric, isSelect, kindLabel, opsFor, patchBlock, QUESTION_KINDS, type Question, type FormConfig, type Rubric, rid } from "./model";
+import { pickerNames, questionTitle } from "./names";
 import { AddLink, Fld, Hint, PanelSection, SubLabel, useFolds } from "./panel-parts";
 
 type Patch = (patch: Record<string, unknown>) => void;
@@ -22,18 +23,15 @@ const IconX = ({ label, onClick }: { label: string; onClick: () => void }) => (
   <button type="button" aria-label={label} title={label} onClick={onClick} className="inline-flex size-11 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground sm:size-7"><X size={14} aria-hidden /></button>
 );
 
-/** "Câu 3. Tên câu" for a question, "Nhóm: tên" for a group, for the pickers of Logic. */
-function blockName(b: Block, nums: Map<string, number>): string {
-  if (b.type === "group") return `Nhóm: ${String(b.title ?? "") || BLOCK_NAME.group}`;
-  const q = b as Question;
-  const n = nums.get(b.id);
-  return `${n ? `Câu ${n}. ` : ""}${q.label || "(chưa có tiêu đề)"}`;
+/** The title of a question, "Nhóm: tên" for a group, for the pickers of Logic (`names` from `pickerNames`). */
+function blockName(b: Block, names: Map<string, string>): string {
+  return names.get(b.id) ?? (b.type === "group" ? `Nhóm: ${String(b.title ?? "") || BLOCK_NAME.group}` : questionTitle(b as Question));
 }
 
 const condCount = (c?: Cond): number => (!c ? 0 : "and" in c ? c.and.length : "or" in c ? c.or.length : 1);
 
 /** Condition cards on earlier questions: the question on one line, operator and value on the next; "all" or "any" (design module7 2.4). */
-function CondEditor({ value, onChange, before, nums }: { value?: Cond; onChange: (v: Cond | undefined) => void; before: Question[]; nums: Map<string, number> }) {
+function CondEditor({ value, onChange, before, names }: { value?: Cond; onChange: (v: Cond | undefined) => void; before: Question[]; names: Map<string, string> }) {
   const mode: "and" | "or" = value && "or" in value ? "or" : "and";
   const rows: Cond[] = !value ? [] : "and" in value ? value.and : "or" in value ? value.or : [value];
   const emit = (list: Cond[], m = mode) => onChange(list.length === 0 ? undefined : list.length === 1 ? list[0] : ({ [m]: list } as Cond));
@@ -57,7 +55,7 @@ function CondEditor({ value, onChange, before, nums }: { value?: Cond; onChange:
           <div key={i} className="relative flex flex-col gap-2 rounded-xl border border-border-soft p-2.5" data-testid="cond-row">
             <div className="absolute right-1 top-1"><IconX label="Bỏ điều kiện" onClick={() => emit(rows.filter((_, j) => j !== i))} /></div>
             <span className="pr-10 text-xs font-medium text-muted-foreground">Câu hỏi</span>
-            <Select aria-label="Câu hỏi" value={src.id} onChange={(e) => { const s = before.find((b) => b.id === e.target.value)!; edit(i, { field: s.id, op: opsFor(s.input)[0]!.op, value: undefined }); }}>{before.map((b) => <option key={b.id} value={b.id}>{blockName(b, nums)}</option>)}</Select>
+            <Select aria-label="Câu hỏi" value={src.id} onChange={(e) => { const s = before.find((b) => b.id === e.target.value)!; edit(i, { field: s.id, op: opsFor(s.input)[0]!.op, value: undefined }); }}>{before.map((b) => <option key={b.id} value={b.id}>{blockName(b, names)}</option>)}</Select>
             <div className={cn("grid gap-2", !op.noValue && "grid-cols-[minmax(0,.9fr)_minmax(0,1.1fr)]")}>
               <Select aria-label="Phép so sánh" value={op.op} onChange={(e) => edit(i, { field: src.id, op: e.target.value, value: c.value })}>{ops.map((o) => <option key={o.op} value={o.op}>{o.label}</option>)}</Select>
               {!op.noValue && (isSelect(src.input) ? (
@@ -77,7 +75,7 @@ function CondEditor({ value, onChange, before, nums }: { value?: Cond; onChange:
 }
 
 /** "Khi chọn thì hiện": one line per option → block (data: `q.reveal`, option id → block ids). */
-function RevealEditor({ q, set, after, nums }: { q: Question; set: Patch; after: Block[]; nums: Map<string, number> }) {
+function RevealEditor({ q, set, after, names }: { q: Question; set: Patch; after: Block[]; names: Map<string, string> }) {
   const opts = (q.options ?? []).filter((o) => o.id);
   const reveal = q.reveal ?? {};
   const [adding, setAdding] = useState<{ opt: string; target: string } | null>(null);
@@ -96,7 +94,7 @@ function RevealEditor({ q, set, after, nums }: { q: Question; set: Patch; after:
           <div key={`${opt}:${id}`} className="flex items-center gap-2 rounded-xl border border-border-soft py-1 pl-2.5 pr-1 text-sm" data-testid="reveal-rule">
             <span className="max-w-[40%] shrink-0 truncate rounded-md bg-muted px-2 py-0.5 font-medium">{o ? o.label || "(trống)" : "(lựa chọn đã bỏ)"}</span>
             <span aria-hidden className="text-muted-foreground">→</span>
-            <span className={cn("min-w-0 flex-1 truncate", !t && "text-bad")}>{t ? blockName(t, nums) : "(câu đã xoá hoặc đứng trước)"}</span>
+            <span className={cn("min-w-0 flex-1 truncate", !t && "text-bad")}>{t ? blockName(t, names) : "(câu đã xoá hoặc đứng trước)"}</span>
             <IconX label="Bỏ quy tắc" onClick={() => drop(opt, id)} />
           </div>
         );
@@ -104,7 +102,7 @@ function RevealEditor({ q, set, after, nums }: { q: Question; set: Patch; after:
       {adding ? (
         <div className="flex flex-col gap-2 rounded-xl border border-border-soft p-2.5">
           <Fld label="Khi chọn"><Select aria-label="Khi chọn" value={adding.opt} data-testid="reveal-opt" onChange={(e) => setAdding({ opt: e.target.value, target: free(e.target.value)[0]?.id ?? "" })}>{opts.map((o) => <option key={o.id} value={o.id}>{o.label || "(trống)"}</option>)}</Select></Fld>
-          <Fld label="Thì hiện"><Select aria-label="Thì hiện" value={adding.target} data-testid="reveal-target" onChange={(e) => setAdding({ ...adding, target: e.target.value })}><option value="">Chọn…</option>{free(adding.opt).map((b) => <option key={b.id} value={b.id}>{blockName(b, nums)}</option>)}</Select></Fld>
+          <Fld label="Thì hiện"><Select aria-label="Thì hiện" value={adding.target} data-testid="reveal-target" onChange={(e) => setAdding({ ...adding, target: e.target.value })}><option value="">Chọn…</option>{free(adding.opt).map((b) => <option key={b.id} value={b.id}>{blockName(b, names)}</option>)}</Select></Fld>
           <div className="flex gap-2">
             <Button disabled={!adding.target} onClick={() => { put({ ...reveal, [adding.opt]: [...(reveal[adding.opt] ?? []), adding.target] }); setAdding(null); }} data-testid="reveal-confirm">Thêm</Button>
             <Button variant="ghost" onClick={() => setAdding(null)}>Huỷ</Button>
@@ -326,7 +324,7 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
   const set: Patch = (p) => change(patchBlock(cfg, block.id, p));
   const all = flat(cfg.blocks);
   const questions = all.filter((f) => f.block.type === "question").map((f) => f.block as Question);
-  const nums = new Map(questions.map((b, n) => [b.id, n + 1] as const));
+  const names = pickerNames(cfg);
   const pos = all.findIndex((f) => f.block.id === block.id);
   const before = all.slice(0, pos).map((f) => f.block).filter((b): b is Question => b.type === "question");
   const after = all.slice(pos + 1).map((f) => f.block).filter((b) => b.type === "question" || b.type === "group");
@@ -350,7 +348,7 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
         <PanelSection id="content" title="Nội dung" summary={String(block.title ?? "")} folds={folds}><Fld label="Tên nhóm"><Input value={String(block.title ?? "")} onChange={(e) => set({ title: e.target.value })} /></Fld></PanelSection>
         <PanelSection id="logic" title="Logic" summary={logicSum} folds={folds} testid="logic-section">
           <SubLabel>Hiện nhóm này khi</SubLabel>
-          <CondEditor value={block.show_if as Cond | undefined} onChange={(v) => set({ show_if: v })} before={before} nums={nums} />
+          <CondEditor value={block.show_if as Cond | undefined} onChange={(v) => set({ show_if: v })} before={before} names={names} />
         </PanelSection>
       </div>
     );
@@ -398,11 +396,11 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
       {quiz && <PanelSection id="quiz" title="Bài kiểm tra" summary={q.points ? `${q.points} điểm` : "Chưa có điểm"} folds={folds}><QuizSection q={q} set={set} /></PanelSection>}
       <PanelSection id="logic" title="Logic" summary={logicSum} folds={folds} testid="logic-section">
         <SubLabel>Hiện câu này khi</SubLabel>
-        <CondEditor value={q.show_if} onChange={(v) => set({ show_if: v })} before={before} nums={nums} />
+        <CondEditor value={q.show_if} onChange={(v) => set({ show_if: v })} before={before} names={names} />
         {isSelect(q.input) && (q.options ?? []).length > 0 && (
           <>
             <SubLabel className="mt-1.5">Khi chọn thì hiện</SubLabel>
-            <RevealEditor q={q} set={set} after={after} nums={nums} />
+            <RevealEditor q={q} set={set} after={after} names={names} />
           </>
         )}
       </PanelSection>
@@ -415,9 +413,8 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
   );
 }
 
-/** The "Câu hỏi" tab: the kind of the chosen block and its number, then its groups. */
-export function PropsPanel(p: { cfg: FormConfig; block: Block; num: number | null; change: (c: FormConfig) => void; formId: string; tableId: string | null; flush: () => Promise<void>; reload: () => Promise<void> }) {
-  const { num, ...rest } = p;
+/** The "Câu hỏi" tab: the kind of the chosen block, then its groups. */
+export function PropsPanel(p: { cfg: FormConfig; block: Block; change: (c: FormConfig) => void; formId: string; tableId: string | null; flush: () => Promise<void>; reload: () => Promise<void> }) {
   const b = p.block;
   const q = b as Question;
   const meta = metaOf(b.type, q.input);
@@ -425,9 +422,8 @@ export function PropsPanel(p: { cfg: FormConfig; block: Block; num: number | nul
     <div className="flex flex-col">
       <div className="flex items-center gap-2.5 px-5 pb-3 pt-4">
         <span className={cn("inline-flex h-[26px] items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium", TONE_CLS[meta.tone])}><meta.icon size={14} aria-hidden />{b.type === "question" ? kindLabel(q.input) : BLOCK_NAME[b.type]}</span>
-        {num !== null && <span className="text-sm text-muted-foreground" data-testid="props-number">Câu {num}</span>}
       </div>
-      <div className="border-t border-border-soft"><PropsBody {...rest} /></div>
+      <div className="border-t border-border-soft"><PropsBody {...p} /></div>
     </div>
   );
 }
