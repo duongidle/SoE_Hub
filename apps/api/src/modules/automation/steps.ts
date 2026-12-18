@@ -283,7 +283,7 @@ const notifySend: StepFn = async (env, node, cfg, iteration) => {
   // Grouping (the old due reminders: over N notices to one person in one tick, one notice with the count): only for the runs of a tick (`trigger.batch`), never in a trial run.
   // A notice that cannot be switched off: the Manager of a tree only (checked again here, the flow may have been stored behind publish_check).
   const mandatory = cfg.mandatory === true;
-  if (mandatory && env.auto.kind !== "tree") throw new StepError("mandatory_tree_only", "Thông báo không tắt được chỉ dùng trong automation của cây.");
+  if (mandatory && env.auto.kind !== "tree") throw new StepError("mandatory_tree_only", "Thông báo mà người nhận không tắt được chỉ dùng trong automation Quản lý Deal.");
   const group = cfg.group as { over: number; title: string; body: string } | undefined;
   const batch = env.run.trigger.batch;
   const counts = group && batch && env.mode === "real" ? await batchCounts(env, node.id, batch, group.over, (sib) => recipientsOf(sib, node, cfg.recipients as Recipient[], iteration)) : null;

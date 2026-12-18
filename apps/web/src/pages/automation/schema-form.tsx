@@ -34,7 +34,7 @@ const LABELS: Record<string, string> = {
   due_at: "Hạn", due_date: "Hạn", template_id: "Mẫu list", task_id: "Việc", reason: "Lý do", body: "Nội dung", recipients: "Người nhận", link: "Liên kết", operation: "Thao tác", input: "Dữ liệu vào",
   method: "Phương thức", url: "Địa chỉ", headers: "Header", query: "Tham số URL", body_mode: "Kiểu nội dung", connection_id: "Khoá API", sign_hmac: "Ký HMAC",
   response_sample: "Phản hồi mẫu (JSON)", code: "Mã JavaScript", inputs: "Đầu vào", timeout_ms: "Thời gian tối đa (ms)", output_sample: "Đầu ra mẫu (JSON)", user_id: "Người", kind: "Loại",
-  action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Đợt thanh toán", mandatory: "Bắt buộc nhận", group: "Gộp thông báo", over: "Ngưỡng gộp",
+  action: "Gắn việc cần xử lý", object_type: "Loại việc", object_id: "Đợt thanh toán", mandatory: "Người nhận không tắt được thông báo này", group: "Gộp thông báo", over: "Ngưỡng gộp",
   "payment.match.amount": "Số tiền", "payment.confirm.amount": "Số tiền (gồm VAT)", "deal.upsert.source": "Nguồn", "trigger.date_offset.amount": "Số lượng", "logic.delay.amount": "Khoảng chờ",
   "logic.delay.unit": "Đơn vị", "webhook.respond.status": "Mã trả về",
 };
@@ -175,6 +175,7 @@ export function splitIssues<I extends { path: string; code: string; message: str
 /** The fields of an object schema, each with its name; the discriminator of a union is skipped (the union draws it). `errors` (top level only) marks a field red with one line under it. */
 export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { schema: JsonSchema; value: Obj; onChange: (v: Obj) => void; ctx: Ctx; skip?: string; errors?: Record<string, string> }) {
   const scopeRo = !!useScope()?.readOnly;
+  const personalScope = useScope()?.automation?.kind === "personal";
   const props = Object.entries(schema.properties ?? {}).filter(([k]) => k !== skip && isShown(ctx.type, k, value));
   const req = new Set(schema.required ?? []);
   const set = (k: string, v: unknown) => {
@@ -220,6 +221,8 @@ export function ObjectFields({ schema, value, onChange, ctx, skip, errors }: { s
             </Field>
           );
         }
+        // Only an automation of Quản lý Deal can send a notice the people it names cannot switch off; a personal one does not show the switch (unless an old config still has it on, so it can be turned off).
+        if (ctx.type === "notify.send" && k === "mandatory" && personalScope && value[k] !== true) return null;
         if (k === "only_when_becomes_match") {
           if (!ROW_BOTH.has(ctx.type) || !hasCondition(value.condition)) return null;
           return (

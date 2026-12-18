@@ -91,7 +91,7 @@ function rawHint(error: unknown): { text: string; action: FixAction } | null {
     case "not_supported":
       return { text: "Hệ thống chưa hỗ trợ lựa chọn này. Chọn cách khác.", action: "setup" };
     case "mandatory_tree_only":
-      return { text: "Thông báo bắt buộc chỉ dùng trong automation Quản lý Deal. Bỏ chọn ô này.", action: "setup" };
+      return { text: "Thông báo mà người nhận không tắt được chỉ dùng trong automation Quản lý Deal. Bỏ chọn ô này.", action: "setup" };
     case "invalid_url":
       return { text: "Địa chỉ không hợp lệ. Kiểm tra địa chỉ bắt đầu bằng https:// và các biến trong địa chỉ có giá trị.", action: "setup" };
     case "http_status":

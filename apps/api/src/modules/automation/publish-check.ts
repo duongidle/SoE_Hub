@@ -120,7 +120,7 @@ export function checkFlow(raw: unknown, env: CheckEnv, kind?: "tree" | "personal
       const ok = isOperationOfferedToAutomation(op);
       if (!ok.allowed) issues.push(issue(n.id, ok.reason === "no_menu" && !op ? "operation_unknown" : "operation_forbidden", ok.message, "operation"));
     }
-    if (n.type === "notify.send" && n.config.mandatory === true && kind === "personal") issues.push(issue(n.id, "mandatory_tree_only", "Thông báo bắt buộc chỉ dùng trong automation Quản lý Deal.", "mandatory"));
+    if (n.type === "notify.send" && n.config.mandatory === true && kind === "personal") issues.push(issue(n.id, "mandatory_tree_only", "Thông báo mà người nhận không tắt được chỉ dùng trong automation Quản lý Deal.", "mandatory"));
     if (n.type === "http.request" && n.config.sign_hmac === true && !n.config.connection_id) issues.push(issue(n.id, "hmac_needs_connection", "Ký HMAC cần chọn khoá API.", "connection_id"));
     if (n.type === "webhook.respond" && triggers[0]?.type !== "trigger.webhook") issues.push(issue(n.id, "respond_without_webhook", "Trả lời webhook chỉ dùng khi Kích hoạt là Webhook vào."));
   }
