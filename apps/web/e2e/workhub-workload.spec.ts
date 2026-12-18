@@ -109,16 +109,14 @@ test("biểu đồ: xếp từ đáy lên (việc, họp, không xếp được 
   const over = line.y + line.height - topY; // px above the capacity line
   const scale = task.height / d.planned_min;
   expect(Math.abs(over / scale - d.over_min)).toBeLessThanOrEqual(d.over_min * 0.06 + 3);
-  // today: the striped block (hours that cannot be planned any more) is on TOP of the stack, the task block is the floor
+  // today, when part of the shift has gone: its line is LOWER than the line of a normal day (it has fewer hours), and no block is drawn for the hours gone
   const today = wl.days.find((x) => x.elapsed_min > 0);
   if (today) {
     const t = page.getByTestId(`workload-day-${today.date}`);
-    const c2 = (await t.locator("span.relative").boundingBox())!;
-    const g = (await t.getByTestId("workload-elapsed").boundingBox())!;
-    const tb = await t.getByTestId("workload-bar-task").boundingBox();
-    const mb = await t.getByTestId("workload-bar-meeting").boundingBox();
-    if (tb && tb.height > 0) expect(Math.abs(tb.y + tb.height - (c2.y + c2.height))).toBeLessThanOrEqual(1.5);
-    for (const b of [tb, mb]) if (b && b.height > 0) expect(g.y + g.height).toBeLessThanOrEqual(b.y + 1.5);
+    const tl = (await t.getByTestId("workload-capacity-line").boundingBox())!;
+    expect(tl.y).toBeGreaterThan(line.y + 1);
+    await expect(t.getByTestId("workload-elapsed")).toHaveCount(0);
+    await expect(t.getByTestId("workload-head")).toContainText("Hôm nay");
   }
 });
 
@@ -291,7 +289,7 @@ async function drag(page: Page, from: ReturnType<Page["locator"]>, to: ReturnTyp
   await page.mouse.up();
 }
 
-test("ảnh biểu đồ: hôm nay đủ ba phần và thiếu giờ, ngày kế có Họp + Việc", async () => {
+test("ảnh biểu đồ: hôm nay vạch thấp và thiếu giờ, ngày làm việc kế có Họp + Việc; chữ trong khối không đè vạch", async () => {
   const page = userS.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   let nx = 1; // the next working day (Saturday and Sunday are not in the chart)
@@ -303,4 +301,30 @@ test("ảnh biểu đồ: hôm nay đủ ba phần và thiếu giờ, ngày kế
   await page.goto("/workhub?v=workload");
   await expect(page.getByTestId("workload-chart")).toBeVisible();
   await userS.shot("h-workload-cot");
+  const wl = await user.call<{ days: { date: string; available_min: number; meeting_min: number; planned_min: number; over_min: number; free_min: number; overloaded: boolean; working: boolean }[] }>("GET", "/workspace/workload?days=14");
+  // the words in the blocks, and never a word under the line of its column
+  await expect(page.getByTestId("workload-label-task").first()).toHaveText(/^Việc \d/);
+  await expect(page.getByTestId("workload-day-" + vnDay(0))).toHaveAttribute("aria-label", /^Hôm nay \d+\/\d+: còn .*, việc .*, họp .*, thiếu /);
+  for (const day of await page.locator('[data-testid^="workload-day-"]').all()) {
+    const line = (await day.getByTestId("workload-capacity-line").boundingBox())!;
+    for (const lb of await day.locator('[data-testid^="workload-label-"]').all()) {
+      const bb = (await lb.boundingBox())!;
+      expect(bb.y + bb.height <= line.y || bb.y >= line.y + line.height).toBe(true);
+    }
+  }
+  // the equality: work + meetings over the hours of the day = "thiếu" (or "trống" under it); the 15-minute margin keeps "thiếu" at 0
+  for (const d of wl.days.filter((x) => x.working)) {
+    const diff = d.planned_min + d.meeting_min - d.available_min;
+    if (d.overloaded) expect(diff).toBe(d.over_min);
+    else if (diff > 0) expect(diff).toBeLessThanOrEqual(15);
+    else expect(-diff).toBe(d.free_min);
+  }
+  await page.getByTestId("workload-day-" + vnDay(0)).click();
+  await expect(page.getByTestId("workload-summary")).toHaveText(/^Còn .*, họp 1h, 2 việc cần 8h → thiếu /);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await userS.shot("h-workload-cot-1280");
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.evaluate(() => document.documentElement.setAttribute("data-theme", "dark"));
+  await userS.shot("h-workload-cot-toi");
+  await page.evaluate(() => document.documentElement.removeAttribute("data-theme"));
 });

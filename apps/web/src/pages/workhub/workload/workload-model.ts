@@ -5,7 +5,7 @@ import { addDays, estimateText, isoWeekday, weekdayName } from "../model";
 export interface WTask { id: string; name: string | null; minutes: number; source: "estimate" | "name" | "focus" | "default" | "plan"; estimated: boolean; priority: string | null; due_date: string; private: boolean }
 export interface WMeeting { id: string | null; name: string | null; start: string; end: string; source?: "task" | "google" }
 export interface WDay {
-  date: string; working: boolean; capacity_min: number; /** Today only: the part of the capacity already gone. */ elapsed_min: number; meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number;
+  date: string; working: boolean; capacity_min: number; /** Today only: the part of the capacity already gone. */ elapsed_min: number; /** The hours the day has for work before the meetings (min of the shift still to come and the capacity hours). */ available_min: number; meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number;
   tasks: WTask[]; meetings: WMeeting[];
 }
 export interface WSuggestion { task_id: string; name: string | null; from_date: string; to_date: string | null; minutes: number }

@@ -181,13 +181,15 @@ export interface DayCap {
   capacity_min: number;
   /** Today only: the part of the capacity (hours of the shift, lunch out) that has already gone; 0 on any other day. */
   elapsed_min: number;
+  /** The hours the day has for work, before the meetings: min(window, capacity hours) (0 on a day off). The chart line, the head of a column and the detail line read it; the web never works it out. */
+  available_min: number;
 }
 
 /** The capacity of one day: the shift without lunch, only the part not yet gone today, at most `capacity_hours`, minus the meetings (design 8.1). */
 export function dayCapacity(i: DayCapInput): DayCap {
   const today = vnDate(i.now);
   const working = i.workDays.includes(isoDow(i.date)) && !i.holidays.includes(i.date) && i.date >= today;
-  if (!working) return { working: false, window_min: 0, meeting_min: 0, capacity_min: 0, elapsed_min: 0 };
+  if (!working) return { working: false, window_min: 0, meeting_min: 0, capacity_min: 0, elapsed_min: 0, available_min: 0 };
   let segs: Seg[] = subtract([[minOfHhmm(i.shift.start), minOfHhmm(i.shift.end)]], [minOfHhmm(i.lunch.start), minOfHhmm(i.lunch.end)]);
   const whole = total(segs);
   if (i.date === today) segs = subtract(segs, [0, Math.ceil((i.now.getTime() + VN_MS) % DAY_MS / 60000)]);
@@ -207,7 +209,7 @@ export function dayCapacity(i: DayCapInput): DayCap {
     }
   }
   const meeting = Math.round(total(merge(taken)));
-  return { working: true, window_min: window, meeting_min: meeting, capacity_min: Math.max(0, base - meeting), elapsed_min: i.date === today ? Math.max(0, Math.min(whole, cap) - base) : 0 };
+  return { working: true, window_min: window, meeting_min: meeting, capacity_min: Math.max(0, base - meeting), available_min: base, elapsed_min: i.date === today ? Math.max(0, Math.min(whole, cap) - base) : 0 };
 }
 
 /** Minutes of a block (a task's "Lịch làm") that fall on one calendar day, without the lunch of that day. */

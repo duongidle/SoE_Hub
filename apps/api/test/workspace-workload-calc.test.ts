@@ -28,6 +28,27 @@ describe("dayCapacity", () => {
     expect(dayCapacity({ ...base, date: MON, now: at(MON, "19:00"), meetings: [] }).elapsed_min).toBe(480);
     expect(dayCapacity({ ...base, date: MON, now: early, meetings: [] }).elapsed_min).toBe(0);
   });
+  it("available_min = min(hours of the shift still to come, capacity hours); the cases A-G of the 18/12 review: meetings never change it, over/free keep their own rules", () => {
+    const FRI = "2026-12-18";
+    const mk = (date: string, now: Date, ms: [string, string][], planned: number, cap = 8) => {
+      const c = dayCapacity({ ...base, params: { capacity_hours: cap }, date, now, meetings: ms.map(([a, b]) => ({ start: at(date, a), end: at(date, b) })) });
+      return { ...c, over: overMin(planned, c.capacity_min, 15), free: Math.max(0, c.capacity_min - planned) };
+    };
+    const now = at(FRI, "15:00");
+    // A: 15:00, meeting 16-17, 120 of work: the day has 180, nothing over, nothing free
+    expect(mk(FRI, now, [["16:00", "17:00"]], 120)).toMatchObject({ available_min: 180, meeting_min: 60, capacity_min: 120, elapsed_min: 300, over: 0, free: 0 });
+    // B: 130 of work: the 15-minute margin keeps "over" at 0 (the chart may rise 10 minutes over the line and still say "Vừa đủ")
+    expect(mk(FRI, now, [["16:00", "17:00"]], 130)).toMatchObject({ available_min: 180, over: 0, free: 0 });
+    // C: a meeting already over does not count; D: one in progress counts from now
+    expect(mk(FRI, now, [["09:00", "10:00"]], 60)).toMatchObject({ available_min: 180, meeting_min: 0, free: 120 });
+    expect(mk(FRI, now, [["14:00", "16:00"]], 60)).toMatchObject({ available_min: 180, meeting_min: 60, free: 60 });
+    // E: capacity hours 6, a meeting of the whole shift: the day has 360, the meeting stays 480 (not cut), "over" is the work that has no room
+    expect(mk("2026-12-21", now, [["08:30", "18:00"]], 60, 6)).toMatchObject({ available_min: 360, meeting_min: 480, capacity_min: 0, over: 60 });
+    // F: another day: 8h, G: after the shift: 0 hours; a day off: 0
+    expect(mk("2026-12-21", now, [["10:00", "11:00"]], 180)).toMatchObject({ available_min: 480, capacity_min: 420, free: 240 });
+    expect(mk(FRI, at(FRI, "18:30"), [], 0)).toMatchObject({ available_min: 0, elapsed_min: 480 });
+    expect(dayCapacity({ ...base, date: addDays(MON, 5), now: early, meetings: [] }).available_min).toBe(0);
+  });
   it("the column adds up: the hours gone + the meetings + what is left to plan = the capacity of the day, at any hour of today", () => {
     for (const s of D.shifts.default) {
       for (const hhmm of ["08:00", "09:10", "11:59", "12:30", "13:45", "17:20", "18:30"]) {
