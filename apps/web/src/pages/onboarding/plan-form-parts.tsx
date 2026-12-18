@@ -1,7 +1,9 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
+import { Plus, RefreshCw } from "lucide-react";
 import { useState } from "react";
 import { Button, ErrorText, Field, Input, Modal, Select } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
+import { Tip } from "@/components/ui/tooltip";
 import { api } from "@/lib/api";
 import { idToPath } from "@soe/shared";
 import type { FormBrief } from "../form/model";
@@ -43,17 +45,26 @@ export function NewFormDialog({ onClose, onCreated }: { onClose: () => void; onC
 }
 
 export function FormPick({ value, onChange, forms, reload, onNew, label }: { value: string | null | undefined; onChange: (v: string | null) => void; forms: FormBrief[]; reload: () => void; onNew: () => void; label?: string }) {
+  const [spin, setSpin] = useState(false);
+  const refresh = () => {
+    setSpin(true);
+    reload();
+    setTimeout(() => setSpin(false), 700);
+  };
+  // The two square buttons sit in the same row as the select, inside the field: the label above and an error below stay in line with the select.
+  const sq = "!size-11 shrink-0 !p-0 sm:!size-9";
   return (
-    <div className="flex flex-wrap items-end gap-1">
-      <Field label={label ?? "Form gắn"}>
-        <Select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} data-testid="form-pick">
+    <div className="min-w-[min(100%,18rem)] flex-1">
+    <Field label={label ?? "Form gắn"}>
+      <div className="flex items-center gap-1.5">
+        <div className="min-w-0 flex-1"><Select value={value ?? ""} onChange={(e) => onChange(e.target.value || null)} data-testid="form-pick">
           <option value="">Không gắn form</option>
           {forms.map((f) => <option key={f.id} value={f.id}>{f.name}{f.status === "draft" ? " (chưa xuất bản)" : ""}</option>)}
-        </Select>
-      </Field>
-      <Button variant="secondary" onClick={reload} aria-label="Làm mới danh sách form">Làm mới</Button>
-      <Button variant="secondary" onClick={onNew} data-testid="form-new">Tạo form mới</Button>
+        </Select></div>
+        <Tip label="Làm mới danh sách form"><Button variant="secondary" className={sq} onClick={refresh} aria-label="Làm mới danh sách form" data-testid="form-refresh"><RefreshCw size={16} aria-hidden className={spin ? "animate-spin motion-reduce:animate-none" : undefined} /></Button></Tip>
+        <Tip label="Tạo form mới"><Button variant="secondary" className={sq} onClick={onNew} aria-label="Tạo form mới" data-testid="form-new"><Plus size={16} aria-hidden /></Button></Tip>
+      </div>
+    </Field>
     </div>
   );
 }
-
