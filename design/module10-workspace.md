@@ -433,6 +433,7 @@ Thiếu một điều thì là **việc công**. Hệ thống tự tính lại m
 | Bình luận                                                                        | Ai thấy công việc thì bình luận được (list, dòng Datahub: ai thấy thì bình luận được)                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | Admin | **Không** xem, không tạo, không sửa (Dương chốt 09/12; Admin không có nghiệp vụ, Module 11) |
 
+- **Quản lý list, Leader là người nhận việc do người khác giao** (Dương chốt 18/12/2026, đổi dòng "Sửa mọi trường của việc"): chỉ có quyền của **người nhận** trên việc đó, không sửa thời hạn, mô tả, người giao, người nhận, cài đặt duyệt; muốn dời hạn thì Xin dời hạn. Lý do: người nhận xếp việc vào list mình tạo là thành Quản lý list và tự sửa được hết. Manager của cây giữ quyền sửa như cũ (trừ cài đặt duyệt và người duyệt, mục 3.5).
 - Kiểm quyền ở server (`access` của từng thao tác), mọi kênh như nhau (kể cả kéo thả, menu chuột phải, AI: server từ chối thao tác vượt quyền, giao diện chỉ phản ánh).
 
 ### 4.1 Ma trận phân quyền của list · [Lõi] [Khó đảo]
