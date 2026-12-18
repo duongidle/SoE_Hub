@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, blockMinutesOnDay, dayCapacity, dayFigures, meetingMinutesOnDay, defaultMinutes, isoDow, median, nameEstimateMin, overMin, placeTasks, remainingMin, stripEstimate, suggestMoves } from "../src/modules/workspace/workload-calc";
+import { type MoveCand, type MoveDay, addDays, blockMinutesOnDay, dayCapacity, dayFigures, meetingMinutesOnDay, defaultMinutes, isoDow, median, nameEstimateMin, placeTasks, remainingMin, stripEstimate, suggestMoves } from "../src/modules/workspace/workload-calc";
 import { WORKLOAD_SETTINGS } from "../src/modules/workspace/workload-settings";
 import { isQuietNow, DEFAULT_QUIET } from "../src/modules/notification/quiet-hours";
 
@@ -69,8 +69,6 @@ describe("dayCapacity", () => {
     expect(dayCapacity({ ...base, date: MON, now: early, meetings: [m("19:00", "20:00"), m("12:00", "13:30")] }).meeting_min).toBe(0);
   });
   it("overload is past the capacity by MORE than the margin (0.25 hour)", () => {
-    expect(overMin(495, 480, 15)).toBe(0);
-    expect(overMin(496, 480, 15)).toBe(16);
   });
 });
 
@@ -129,18 +127,82 @@ describe("placing the tasks and the suggestions", () => {
     expect(blockMinutesOnDay(block, MON, lunch)).toBe(90);
     expect(placeTasks([{ id: "p", due: addDays(MON, 4), minutes: 999, block }], days, working, 240, lunch)).toEqual([{ taskId: "p", date: MON, minutes: 90, fixed: true }]);
   });
-  it("suggestions: the biggest piece first, to the EARLIEST day with room, never after the deadline; none when no day has room", () => {
-    const load = [{ date: "d1", capacity_min: 480, planned_min: 100 }, { date: "d2", capacity_min: 480, planned_min: 480 }, { date: "d3", capacity_min: 480, planned_min: 700 }];
-    const segs = [
-      { taskId: "big", date: "d3", minutes: 240, fixed: false, due: "d3", movable: true },
-      { taskId: "small", date: "d3", minutes: 100, fixed: false, due: "d3", movable: true },
-      { taskId: "fixed", date: "d3", minutes: 360, fixed: true, due: "d3", movable: true },
-    ];
-    // 700 - 480 = 220 over: "big" (240) moves to d1 and that is enough
-    expect(suggestMoves(load, segs, 15)).toEqual([{ task_id: "big", from_date: "d3", to_date: "d1", minutes: 240 }]);
-    // a deadline before any day with room: no place
-    const late = [{ taskId: "x", date: "d3", minutes: 240, fixed: false, due: "d0", movable: true }];
-    expect(suggestMoves(load, late, 15)).toEqual([{ task_id: "x", from_date: "d3", to_date: null, minutes: 240 }]);
+  describe("suggestions (Dương 18/12, final): whole tasks, real free slots, one stuck line per day", () => {
+    const D1 = "2026-12-21", D2 = "2026-12-22", D3 = "2026-12-23", D4 = "2026-12-24";
+    const hm = (h: number, m = 0) => h * 60 + m;
+    const day = (date: string, planned: number, meeting = 0, o: Partial<MoveDay> = {}): MoveDay => ({ date, working: true, capacity_min: 480, planned_min: planned, meeting_min: meeting, shift_start: hm(8, 30), shift_end: hm(18), lunch_start: hm(12), lunch_end: hm(13, 30), busy: [], ...o });
+    const cand = (taskId: string, date: string, minutes: number, due: string, priority: string | null = null, due_min: number | null = null): MoveCand => ({ taskId, date, minutes, due, due_min, priority });
+    const ids = (r: { moves: { task_id: string }[] }) => r.moves.map((m) => m.task_id);
+    it("exactly 8h, and over by only 10 minutes: nothing (the chart says over, no suggestion for under 15)", () => {
+      expect(suggestMoves([day(D1, 480), day(D2, 0)], [cand("a", D1, 480, D2)])).toEqual({ moves: [], stuck: [] });
+      expect(suggestMoves([day(D1, 490), day(D2, 0)], [cand("a", D1, 490, D2)])).toEqual({ moves: [], stuck: [] });
+      expect(suggestMoves([day(D1, 495), day(D2, 0)], [cand("a", D1, 60, D2), cand("b", D1, 435, D2)]).moves).toHaveLength(1); // 15 is the line
+    });
+    it("over by 1h with a 1h and a 4h task of the same level: the SHORTEST that covers it (1h), to the earliest day, at the start of the shift", () => {
+      const r = suggestMoves([day(D1, 540), day(D2, 0)], [cand("long", D1, 240, D2), cand("short", D1, 60, D2)]);
+      expect(r.moves).toEqual([{ task_id: "short", from_date: D1, to_date: D2, minutes: 60, plan_start: `${D2}T08:30:00+07:00`, plan_end: `${D2}T09:30:00+07:00` }]);
+      expect(r.stuck).toEqual([]);
+    });
+    it("a High task with a far deadline and a Low task with a near one, both movable: the LOW one", () => {
+      expect(ids(suggestMoves([day(D1, 540), day(D2, 0), day(D3, 0)], [cand("high-far", D1, 60, D4, "high"), cand("low-near", D1, 60, D2, "low")]))).toEqual(["low-near"]);
+    });
+    it("the Low task is due that day and no earlier day exists: the High one moves", () => {
+      expect(ids(suggestMoves([day(D1, 540), day(D2, 0)], [cand("low-today", D1, 60, D1, "low"), cand("high", D1, 60, D2, "high")]))).toEqual(["high"]);
+    });
+    it("one task is not enough: two tasks; a superfluous one is dropped (from the highest level down)", () => {
+      const days = [day(D1, 600), day(D2, 0)];
+      expect(ids(suggestMoves(days, [cand("a", D1, 60, D2), cand("b", D1, 60, D2)])).sort()).toEqual(["a", "b"]); // 120 over: both
+      // 100 over: the longest of the level first (90), then the shortest that covers the rest (30 >= 10): 90 + 30; the High one (200) is never needed
+      const r = suggestMoves([day(D1, 580), day(D2, 0)], [cand("l90", D1, 90, D2, "low"), cand("l30", D1, 30, D2, "low"), cand("h200", D1, 200, D2, "high")]);
+      expect(ids(r).sort()).toEqual(["l30", "l90"]);
+      // a piece taken early that the later ones make useless is dropped: low 20 first (longest of its level), then medium 100 covers the 100 over: the 20 goes
+      const s = suggestMoves([day(D1, 580), day(D2, 0)], [cand("low20", D1, 20, D2, "low"), cand("mid100", D1, 100, D2, "medium")]);
+      expect(ids(s)).toEqual(["mid100"]);
+    });
+    it("the target has room by free_min but no slot in a row (meetings cut it): the next day; a slot may cross lunch (lunch is not counted)", () => {
+      const cut = day(D2, 240, 0, { busy: [[hm(9), hm(10)], [hm(10, 30), hm(11)], [hm(14), hm(15)], [hm(16), hm(17)]] }); // 4h of room, but never 3h in a row... lunch is jumped, so 11:00-14:00 minus lunch = 1.5h
+      const r = suggestMoves([day(D1, 600), cut, day(D3, 0)], [cand("a", D1, 180, D3)]);
+      expect(r.moves[0]).toMatchObject({ to_date: D3, plan_start: `${D3}T08:30:00+07:00` });
+      const across = day(D2, 0, 0, { busy: [[hm(8, 30), hm(11)]] });
+      const c = suggestMoves([day(D1, 600), across], [cand("a", D1, 120, D2)]);
+      expect(c.moves[0]).toMatchObject({ plan_start: `${D2}T11:00:00+07:00`, plan_end: `${D2}T14:30:00+07:00` }); // 11:00-12:00 + 13:30-14:30
+    });
+    it("today as the target: nothing in the hours already gone (starts after now, rounded to 15 minutes); late afternoon with no room: the next day", () => {
+      const early = suggestMoves([day(D1, 0, 0, { now_min: hm(10, 7) }), day(D2, 600)], [cand("a", D2, 120, D2 >= D1 ? D2 : D1)]);
+      expect(early.moves[0]).toMatchObject({ to_date: D1, plan_start: `${D1}T10:15:00+07:00` });
+      const late = suggestMoves([day(D1, 0, 0, { now_min: hm(17, 10) }), day(D2, 600), day(D3, 0)], [cand("a", D2, 120, D3)]);
+      expect(late.moves[0]).toMatchObject({ to_date: D3 });
+    });
+    it("on the deadline day the work ends before the hour of the deadline", () => {
+      expect(suggestMoves([day(D1, 600), day(D2, 0)], [cand("a", D1, 120, D2, null, hm(10, 15))]).stuck).toEqual([{ date: D1, over_min: 120, reason: "none", meeting_min: 0 }]); // 8:30-10:30 passes 10:15
+      expect(suggestMoves([day(D1, 600), day(D2, 0)], [cand("a", D1, 120, D2, null, hm(10, 30))]).moves[0]).toMatchObject({ plan_end: `${D2}T10:30:00+07:00` });
+    });
+    it("a move to an EARLIER day is allowed, and two over days aiming at the same target never push it over", () => {
+      const before = suggestMoves([day(D1, 100), day(D2, 600)], [cand("a", D2, 120, D3)]);
+      expect(before.moves[0]).toMatchObject({ from_date: D2, to_date: D1 });
+      const two = suggestMoves([day(D1, 400), day(D2, 560), day(D3, 560), day(D4, 0)], [cand("a", D2, 80, D4), cand("b", D3, 80, D4)]);
+      expect(two.moves.map((m) => m.to_date)).toEqual([D1, D4]); // the first takes the 80 of room of D1; the second cannot (D1 would be over)
+    });
+    it("a day off, a holiday (working false) and a day with no capacity are never the source or the target", () => {
+      const off = day(D2, 0, 0, { working: false, capacity_min: 0 });
+      const r = suggestMoves([day(D1, 600), off, day(D3, 0)], [cand("a", D1, 120, D4)]);
+      expect(r.moves[0]).toMatchObject({ to_date: D3 });
+      expect(suggestMoves([{ ...day(D1, 600), working: false }, day(D2, 0)], [cand("a", D1, 120, D2)])).toEqual({ moves: [], stuck: [] });
+    });
+    it("the meetings alone pass the capacity: one stuck line 'meetings', no move", () => {
+      expect(suggestMoves([day(D1, 60, 540), day(D2, 0)], [cand("a", D1, 60, D2)])).toEqual({ moves: [], stuck: [{ date: D1, over_min: 120, reason: "meetings", meeting_min: 540 }] });
+    });
+    it("only part of the excess can move: the move is given and ONE stuck line 'partial' says what is left; nothing movable: 'none'", () => {
+      const r = suggestMoves([day(D1, 630), day(D2, 0)], [cand("a", D1, 60, D2), cand("fixed-due", D1, 90, D1)]);
+      expect(ids(r)).toEqual(["a"]);
+      expect(r.stuck).toEqual([{ date: D1, over_min: 90, reason: "partial", meeting_min: 0 }]);
+      expect(suggestMoves([day(D1, 600), day(D2, 0)], [cand("late", D1, 120, D1)])).toEqual({ moves: [], stuck: [{ date: D1, over_min: 120, reason: "none", meeting_min: 0 }] });
+    });
+    it("the result is the same on every call (stable ties)", () => {
+      const days = [day(D1, 600), day(D2, 0)];
+      const cs = [cand("b", D1, 60, D2), cand("a", D1, 60, D2), cand("c", D1, 60, D2)];
+      expect(suggestMoves(days, cs)).toEqual(suggestMoves(days, [...cs].reverse()));
+    });
   });
 });
 

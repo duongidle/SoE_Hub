@@ -6,7 +6,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import { DateStr, type Ctx } from "./tasks";
 import { staffOf } from "./staff";
 import { taskVisibleSql, uuidArray, viewerOf, type Viewer } from "./visibility";
-import { addDays, alikeValues, dayCapacity, dayFigures, defaultMinutes, meetingMinutesOnDay, median, nameEstimateMin, placeTasks, remainingMin, stripEstimate, suggestMoves, vnDate, type Block, type PlaceTask } from "./workload-calc";
+import { addDays, alikeValues, dayCapacity, dayFigures, defaultMinutes, meetingMinutesOnDay, median, nameEstimateMin, placeTasks, remainingMin, stripEstimate, suggestMoves, vnDate, type MoveCand, type MoveDay, type Segment, type Block, type PlaceTask } from "./workload-calc";
 import { loadWorkloadConfig, type Shift, type WorkloadConfig } from "./workload-settings";
 
 /**
@@ -43,7 +43,8 @@ export const WorkloadTask = z.object({
   /** False for `default`: the label "chưa có giờ dự kiến". */
   estimated: z.boolean(),
   priority: z.string().nullable(),
-  due_date: z.string(),
+  /** Null for a task that has a Lịch làm but no deadline (it counts on the day of its block). */
+  due_date: z.string().nullable(),
   private: z.boolean(),
 });
 export const WorkloadDay = z.object({
@@ -84,7 +85,10 @@ export const WorkloadOut = z.object({
   total_capacity_min: z.number().int(),
   /** More tasks than `MAX_TASKS`: the numbers cover the first ones by deadline. */
   truncated: z.boolean(),
-  suggestions: z.array(z.object({ task_id: Id, name: z.string().nullable(), from_date: z.string(), to_date: z.string().nullable(), minutes: z.number().int() })),
+  /** Moves that end an over day (Dương 18/12): the WHOLE task goes to the earliest day with room and a real free slot; `plan_start`/`plan_end` are the Lịch làm to write. */
+  suggestions: z.array(z.object({ task_id: Id, name: z.string().nullable(), from_date: z.string(), to_date: z.string(), minutes: z.number().int(), plan_start: z.string(), plan_end: z.string() })),
+  /** Over days that cannot be moved all the way, one line per day: `meetings` the meetings alone pass the capacity, `partial` still over after the suggestions, `none` nothing can move. */
+  stuck: z.array(z.object({ date: z.string(), over_min: z.number().int(), reason: z.enum(["meetings", "partial", "none"]), meeting_min: z.number().int() })),
 });
 export type WorkloadResult = z.infer<typeof WorkloadOut>;
 
@@ -100,9 +104,11 @@ interface TRow {
   priority: string | null;
   /** The Google event a meeting was made from (its id, or for an older one the id of the cache row); null when it was not. */
   source_ref: string | null;
+  status: string;
+  due_at: Date | string | null;
   list_default: number | null;
 }
-const COLS = ["name", "kind", "plan_start", "plan_end", "estimate_min", "list_id", "priority", "source_ref"];
+const COLS = ["name", "kind", "plan_start", "plan_end", "estimate_min", "list_id", "priority", "source_ref", "status", "due_at"];
 const asDate = (d: Date | string | null): Date | null => (d ? new Date(d) : null);
 
 /** The shift of a person: their own row, or the default of the settings. */
@@ -124,7 +130,7 @@ interface PersonData {
 }
 const emptyData = (): PersonData => ({ cal: [], calendarLinked: false, pub: [], priv: [], attend: [], unscheduled: 0, truncated: false });
 const OPEN_SQL = sql`('todo', 'doing', 'review')`;
-const ROW_COLS = sql`t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, t.source_ref`;
+const ROW_COLS = sql`t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, t.source_ref, t.status, t.due_at`;
 
 /**
  * The open tasks of a GROUP of people that Workload counts, plus their private ones and the meetings they only attend (hours only), each in ONE query for the
@@ -142,7 +148,7 @@ async function readPeople(db: Executor, v: Viewer, ids: string[], from: string, 
   // Private tasks of the people: authorised by "the caller is this person or their Leader/Manager"; only hours leave (names are dropped by the caller).
   const priv = (await db.execute(sql`SELECT * FROM (SELECT ${ROW_COLS}, t.assignee_id AS pid, l.default_est_min AS list_default, row_number() OVER (PARTITION BY t.assignee_id ORDER BY t.due_date, t.id) AS rn
       FROM ws_tasks t LEFT JOIN ws_lists l ON l.id = t.list_id /*scope:system*/
-      WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ANY(${uuidArray(ids)}) AND t.status IN ${OPEN_SQL} AND t.due_date IS NOT NULL AND t.due_date <= ${horizon}::date AND ${noOpenChild("t")}) x WHERE x.rn <= ${MAX_TASKS}`)).rows as unknown as (TRow & { pid: string })[];
+      WHERE t.deleted_at IS NULL AND t.is_private AND t.assignee_id = ANY(${uuidArray(ids)}) AND t.status IN ${OPEN_SQL} AND ((t.due_date IS NOT NULL AND t.due_date <= ${horizon}::date) OR (t.due_date IS NULL AND t.plan_start IS NOT NULL AND t.plan_end IS NOT NULL)) AND ${noOpenChild("t")}) x WHERE x.rn <= ${MAX_TASKS}`)).rows as unknown as (TRow & { pid: string })[];
   const attend = (await db.execute(sql`SELECT ${ROW_COLS}, w.user_id AS pid, NULL::int AS list_default
     FROM ws_task_watchers w JOIN ws_tasks t ON t.id = w.task_id /*scope:system*/
     WHERE w.user_id = ANY(${uuidArray(ids)}) AND t.deleted_at IS NULL AND t.kind = 'meeting' AND NOT t.is_private AND t.status IN ('todo', 'doing') AND t.assignee_id IS DISTINCT FROM w.user_id
@@ -331,7 +337,8 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
   const data = pre.data.get(personId)!;
   const isWorking = (d: string): boolean => cfg.workDays.includes(new Date(`${d}T00:00:00Z`).getUTCDay() || 7) && !cfg.holidays.includes(d) && d >= today;
 
-  const tasksRows = [...data.pub.filter((t) => t.kind === "task" && t.due_date), ...data.priv.filter((t) => t.kind === "task")];
+  // A task with a Lịch làm but no deadline (just dragged from the tray into the calendar) counts too, on the day of its block; it stays out of "Việc chưa có hạn".
+  const tasksRows = [...data.pub.filter((t) => t.kind === "task" && (t.due_date || (t.plan_start && t.plan_end))), ...data.priv.filter((t) => t.kind === "task")];
   const meetingRows = [...data.pub.filter((t) => t.kind === "meeting" && t.plan_start), ...data.priv.filter((t) => t.kind === "meeting" && t.plan_start), ...data.attend.filter((t) => t.plan_start)];
   const hours = hoursOf(pre, personId, [...tasksRows, ...meetingRows.filter((m) => !m.plan_end && !(m.estimate_min ?? 0))], cfg, addDays(to, MEDIAN_REACH_DAYS));
 
@@ -352,12 +359,11 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
     const ps = asDate(t.plan_start);
     const pe = asDate(t.plan_end);
     const block: Block | null = ps && pe && pe > ps ? { start: ps, end: pe } : null;
-    place.push({ id: t.id, due: t.due_date!, minutes: h.minutes, block });
+    place.push({ id: t.id, due: t.due_date ?? vnDate(ps ?? new Date(0)), minutes: h.minutes, block });
   }
   const segs = placeTasks(place, days, isWorking, cfg.params.per_task_day_min, cfg.lunch);
   const privIds = new Set(data.priv.map((t) => t.id));
 
-  const left = new Map<string, number>();
   const out: WorkloadResult["days"] = days.map((date) => {
     // The meetings of the day that are inside the working hours (the ones outside them are neither counted nor listed); the same list feeds the hours and the detail.
     const mt = meetings.filter((m) => meetingMinutesOnDay({ start: m.start, end: m.end }, date, shift, cfg.lunch) > 0);
@@ -366,7 +372,6 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
     const planned = mine.reduce((n, s) => n + s.minutes, 0);
     const private_min = mine.filter((s) => privIds.has(s.taskId)).reduce((n, s) => n + s.minutes, 0);
     const fig = dayFigures(cap, planned, cfg.params.capacity_hours);
-    left.set(date, cap.capacity_min); // for the move suggestions only: the hours still to come today (the one place that does not use the whole day)
     return {
       date, working: cap.working, capacity_min: fig.capacity_min, meeting_min: fig.meeting_min, planned_min: planned, private_min,
       free_min: fig.free_min, fill_pct: fig.fill_pct, overloaded: fig.overloaded, over_min: fig.over_min,
@@ -376,7 +381,7 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
               const t = by.get(s.taskId)!;
               const h = hours.get(s.taskId)!;
               const isPriv = privIds.has(s.taskId);
-              return { id: t.id, name: isPriv && !self ? null : t.name, minutes: s.minutes, source: (s.fixed ? "plan" : h.source) as Hours["source"], estimated: s.fixed || h.source !== "default", priority: t.priority, due_date: t.due_date!, private: isPriv };
+              return { id: t.id, name: isPriv && !self ? null : t.name, minutes: s.minutes, source: (s.fixed ? "plan" : h.source) as Hours["source"], estimated: s.fixed || h.source !== "default", priority: t.priority, due_date: t.due_date, private: isPriv };
             })
             .sort((a, b) => (PRIORITY_RANK[a.priority ?? ""] ?? 3) - (PRIORITY_RANK[b.priority ?? ""] ?? 3) || b.minutes - a.minutes || a.id.localeCompare(b.id))
         : [],
@@ -390,15 +395,59 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
   const fixedIds = new Set(segs.filter((s) => s.fixed).map((s) => s.taskId));
   const no_estimate = [...touched].filter((id) => !fixedIds.has(id) && hours.get(id)?.source === "default").length;
   const overdue = data.pub.concat(data.priv).filter((t) => t.kind === "task" && t.due_date && t.due_date < today).length;
-  const suggestions = o.detail
-    ? suggestMoves(out.map((d) => ({ date: d.date, capacity_min: left.get(d.date) ?? 0, planned_min: d.planned_min })), segs.map((s) => ({ ...s, due: by.get(s.taskId)!.due_date!, movable: !privIds.has(s.taskId) || self })), cfg.params.overload_margin_min)
-        .map((m) => ({ ...m, name: by.get(m.task_id)?.name ?? null }))
-    : [];
+  const sug = o.detail ? moveSuggestions({ days, out, segs, by, tasksRows, meetings, shift, cfg, today, now: o.now, privIds, self }) : { moves: [], stuck: [] };
+  const suggestions = sug.moves.map((m) => ({ ...m, name: by.get(m.task_id)?.name ?? null }));
   return {
     person_id: personId, calendar_linked: self ? data.calendarLinked : null, from, to, shift: { ...shift, is_default: isDefault }, days: out, unscheduled: data.unscheduled, no_estimate, overdue,
     overloaded_days: out.filter((d) => d.overloaded).length, total_planned_min: out.reduce((n, d) => n + d.planned_min, 0), total_capacity_min: out.reduce((n, d) => n + d.capacity_min, 0),
-    truncated: data.truncated, suggestions,
+    truncated: data.truncated, suggestions, stuck: sug.stuck,
   };
+}
+
+const minOfDay = (d: Date): number => { const v = new Date(d.getTime() + 7 * 3600_000); return v.getUTCHours() * 60 + v.getUTCMinutes(); };
+const toMin = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
+/** The time of a block inside one day (minutes of the day), or null when it does not touch the day. */
+function clipToDay(start: Date, end: Date, date: string): [number, number] | null {
+  const d0 = new Date(`${date}T00:00:00+07:00`).getTime();
+  const s = Math.max(0, Math.round((start.getTime() - d0) / 60000));
+  const e = Math.min(1440, Math.round((end.getTime() - d0) / 60000));
+  return e > s ? [s, e] : null;
+}
+
+interface MoveInput {
+  days: string[];
+  out: WorkloadResult["days"];
+  segs: Segment[];
+  by: Map<string, TRow>;
+  tasksRows: TRow[];
+  meetings: { start: Date; end: Date }[];
+  shift: Shift;
+  cfg: WorkloadConfig;
+  today: string;
+  now: Date;
+  privIds: Set<string>;
+  self: boolean;
+}
+/** The suggested moves of one person, from the numbers already computed for the days (the chart's) and the tasks that may move. */
+function moveSuggestions(i: MoveInput) {
+  const blocks = i.tasksRows.filter((t) => t.plan_start && t.plan_end).map((t) => ({ start: new Date(t.plan_start!), end: new Date(t.plan_end!) }));
+  const days: MoveDay[] = i.out.map((d) => ({
+    date: d.date, working: d.working, capacity_min: d.capacity_min, planned_min: d.planned_min, meeting_min: d.meeting_min,
+    shift_start: toMin(i.shift.start), shift_end: toMin(i.shift.end), lunch_start: toMin(i.cfg.lunch.start), lunch_end: toMin(i.cfg.lunch.end),
+    busy: [...i.meetings, ...blocks].map((b) => clipToDay(b.start, b.end, d.date)).filter((x): x is [number, number] => x !== null),
+    ...(d.date === i.today ? { now_min: minOfDay(i.now) } : {}),
+  }));
+  const cands: MoveCand[] = [];
+  for (const t of i.tasksRows) {
+    // Only what nobody placed: no Lịch làm, a deadline not yet past, to do or doing; the person's own private task only for them; all its minutes on ONE day.
+    if (t.plan_start || t.plan_end || !t.due_date || t.due_date < i.today || (t.status !== "todo" && t.status !== "doing")) continue;
+    if (i.privIds.has(t.id) && !i.self) continue;
+    const mine = i.segs.filter((s) => s.taskId === t.id);
+    if (mine.length !== 1 || mine[0]!.fixed) continue;
+    const dueAt = asDate(t.due_at);
+    cands.push({ taskId: t.id, date: mine[0]!.date, minutes: mine[0]!.minutes, due: t.due_date, due_min: dueAt && vnDate(dueAt) === t.due_date ? minOfDay(dueAt) : null, priority: t.priority });
+  }
+  return suggestMoves(days, cands);
 }
 
 // ---- commands --------------------------------------------------------------------------------------------------------------------------------
@@ -461,7 +510,7 @@ export async function workloadStaff(ctx: Ctx, i: z.output<typeof WorkloadStaffIn
 }
 
 export const ConfigOut = z.object({
-  params: z.object({ capacity_hours: z.number(), overload_margin_min: z.number(), overrun_min: z.number(), per_task_day_min: z.number(), name_similarity_pct: z.number() }),
+  params: z.object({ capacity_hours: z.number(), overrun_min: z.number(), per_task_day_min: z.number(), name_similarity_pct: z.number() }),
   shifts: z.array(z.object({ start: z.string(), end: z.string() })),
   default_shift: z.object({ start: z.string(), end: z.string() }),
   lunch: z.object({ start: z.string(), end: z.string() }),

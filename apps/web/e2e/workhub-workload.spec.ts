@@ -122,20 +122,44 @@ test("biểu đồ: cột cao 10h, vạch 8h cùng chỗ mọi ngày; xếp từ
   await expect(day.getByTestId("workload-over")).toHaveText(/^Vượt /);
 });
 
-test("đề xuất dời: bấm Chấp nhận đổi Lịch làm của việc (chưa bấm thì không đổi gì)", async () => {
+test("gợi ý dời việc: tooltip nguyên tắc, bấm Dời ghi đúng Lịch làm server chọn, Hoàn tác trả lại (chưa bấm thì không đổi gì)", async () => {
   const page = userS.page;
+  await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/workhub?v=workload");
   const rows = page.getByTestId("workload-suggestion");
   await expect(rows.first()).toBeVisible();
-  const accept = page.getByTestId("workload-accept").first();
-  await expect(accept).toBeVisible();
-  const before = await Promise.all(bigIds.map(async (id) => (await user.call<{ plan_start: string | null }>("GET", `/workspace/tasks/${id}`)).plan_start));
-  expect(before.every((x) => x === null)).toBe(true);
-  await accept.click();
-  await expect(async () => {
-    const after = await Promise.all(bigIds.map(async (id) => (await user.call<{ plan_start: string | null }>("GET", `/workspace/tasks/${id}`)).plan_start));
-    expect(after.filter((x) => x !== null).length).toBe(1);
-  }).toPass({ timeout: 8000 });
+  await expect(page.getByTestId("workload-suggestions").getByRole("heading")).toHaveText("Gợi ý dời việc");
+  // the line says what moves where and at what hour: "1h · T6 18/12 → T2 21/12, 09:00-10:00"
+  await expect(rows.first()).toContainText(/\d.* · T\d|CN .*→ .*, \d\d:\d\d-\d\d:\d\d/);
+  await expect(rows.first()).toContainText(/→ .*, \d\d:\d\d-\d\d:\d\d/);
+  // the rules: hover and keyboard focus
+  const tip = page.getByTestId("workload-rules-tip");
+  await tip.hover();
+  const rules = page.getByTestId("workload-rules");
+  await expect(rules).toBeVisible();
+  await expect(rules).toContainText("Chỉ gợi ý khi một ngày vượt 8h từ 15 phút trở lên");
+  await expect(rules.locator("li")).toHaveCount(5);
+  await userS.shot("h-workload-goiy-tip");
+  await page.mouse.move(5, 5);
+  await expect(rules).toHaveCount(0);
+  await page.waitForTimeout(400);
+  await tip.blur();
+  await tip.focus();
+  await expect(rules).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(rules).toHaveCount(0);
+  await page.mouse.move(700, 800);
+  await userS.shot("h-workload-goiy");
+  const name = (await rows.first().locator("button").first().innerText()).trim();
+  const row = () => page.getByTestId("workload-suggestion").filter({ hasText: name });
+  await expect(row()).toHaveCount(1);
+  const n = await rows.count();
+  await row().getByTestId("workload-accept").click();
+  await expect(page.getByText("Đã dời việc")).toBeVisible();
+  await expect(row()).toHaveCount(0); // it has a Lịch làm now: it is no longer offered
+  await page.getByRole("button", { name: "Hoàn tác" }).click();
+  await expect(row()).toHaveCount(1); // given back: it is offered again
+  expect(await rows.count()).toBeGreaterThanOrEqual(n);
   // Việc của tôi có dải mỏng; bấm một ngày mở Workload.
   await page.goto("/workhub?v=mine");
   await expect(page.getByTestId("workload-mini")).toBeVisible();
@@ -169,7 +193,7 @@ test("Nhân viên của tôi, tab Workload: dòng từng người, mở chi ti�
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
   await expect(row).toContainText("1 chưa có giờ dự kiến");
   await expect(row.getByTestId("workload-view")).toBeVisible();
-  await expect(row.getByTestId("workload-suggestions")).toHaveCount(0);
+  await expect(row.getByTestId("workload-accept")).toHaveCount(0); // the Leader sees the suggestions but Lịch làm is the receiver's: no "Dời" button
   await leadS.shot("workload-staff");
   await chooseOption(row.getByTestId("staff-shift"), "08:00-17:30");
   await expect(async () => expect((await user.call<{ my_shift: { start: string; is_default: boolean } }>("GET", "/workspace/workload/config")).my_shift).toMatchObject({ start: "08:00", is_default: false })).toPass({ timeout: 8000 });

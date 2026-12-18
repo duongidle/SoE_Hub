@@ -886,3 +886,15 @@ Dương duyệt phạm vi 16/12: làm chuỗi duyệt và hai kiểu phụ thu�
 
 - Dưới mỗi cột: "Vượt 1h30" (đỏ), "Còn 3h" (`free_min`, muted) hoặc "Đủ 8h" (số từ cấu hình, muted) — `dayNote` ở `workload-model.ts`, số lấy nguyên từ server. Dòng chi tiết ngày "Việc 4h · Họp 4h · Đủ 8h", title và aria-label cùng chữ.
 - Tab Nhân viên: API chỉ trả giờ đã xếp và cờ `overloaded` theo ngày (không có `free_min`/`over_min`), nên giữ ô nhiệt như cũ, không thêm chữ.
+
+## 10U-P: "Gợi ý dời việc" bản chốt (Dương 18/12), THAY mọi quyết định đề xuất dời trước đó (biên 15 phút, "Không còn chỗ trước hạn", nút "Chấp nhận", `suggestedSlot` ở web)
+
+- Lỗi gốc đã sửa: nút cũ đặt Lịch làm bằng một khối đúng số phút của MỘT đoạn nên việc rải nhiều ngày mất các đoạn khác khỏi Workload, và giờ lấy từ đầu ca có thể đè họp. Nay gợi ý dời CẢ việc, giờ do server chọn trên khe trống thật (`findSlot` ở `workload-calc.ts`); web chỉ ghi `plan_start`/`plan_end` server trả.
+- Nguồn: ngày làm việc có `over_min` ≥ 15 phút (`MOVE_MIN_OVER`, cùng số `dayFigures` với biểu đồ, kể cả hôm nay). Vượt dưới 15 phút: biểu đồ vẫn báo vượt, không gợi ý. `overload_margin_min` bỏ khỏi cài đặt (cấu hình cũ còn khoá đó vẫn đọc được, bị bỏ qua).
+- Việc được dời (`moveSuggestions` ở `workload.ts`): chưa có Lịch làm, toàn bộ phút ở đúng một ngày, hạn chưa quá, Cần làm/Đang làm, loại việc (không họp), việc riêng tư chỉ khi chính chủ xem.
+- Ngày đích: ngày làm việc từ hôm nay (có thể trước ngày nguồn), không sau Hạn, còn `free` đủ sau các gợi ý trước, có khe trống liền (trừ họp, khối Lịch làm, khe đã cấp, giờ đã qua hôm nay, làm tròn 15 phút, vắt qua nghỉ trưa không tính phút; ngày Hạn có giờ hạn thì xong trước giờ hạn); lấy ngày sớm nhất, khe sớm nhất.
+- Chọn việc: ưu tiên thấp, chưa đặt, trung bình, cao; trong một mức lấy việc ngắn nhất đủ bù phần vượt còn lại (bằng nhau: hạn xa trước), không có thì dài nhất rồi tính tiếp; xong bỏ gợi ý thừa từ mức cao xuống. Ổn định giữa các lần tải.
+- Không dời hết được: `stuck` {date, over_min, reason: meetings | partial | none, meeting_min}, một dòng mỗi ngày. Không gợi ý và không stuck thì ẩn cả khối.
+- Giao diện: "Gợi ý dời việc" + icon (i) có nguyên tắc (rê chuột, focus bàn phím, chạm); dòng "1h · T6 18/12 → T2 21/12, 09:00-10:00" + nút "Dời" (chỉ chính người nhận, Leader xem thấy gợi ý nhưng không có nút); toast "Đã dời việc" có "Hoàn tác" (trả Lịch làm về trống); xung đột version báo "Lịch vừa thay đổi, đã cập nhật gợi ý".
+- Việc có Lịch làm mà không có Hạn (kéo từ khay vào lịch) nay được tính vào Workload ở ngày của khối; vẫn nằm trong "Việc chưa có hạn". `due_date` của việc trong API Workload có thể null.
+- Họp một mình quá sức chứa chỉ xảy ra khi `capacity_hours` nhỏ hơn giờ của ca (họp trừ nghỉ trưa): khi đó `stuck` reason `meetings`.

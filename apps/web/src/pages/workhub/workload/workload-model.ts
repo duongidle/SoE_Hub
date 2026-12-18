@@ -2,21 +2,22 @@ import { addDays, estimateText, isoWeekday, weekdayName } from "../model";
 
 /** Pure rules of the Workload screens (design 8.1). The numbers (capacity, overload, hours of each task) are counted by the server; here they are only shown. */
 
-export interface WTask { id: string; name: string | null; minutes: number; source: "estimate" | "name" | "focus" | "default" | "plan"; estimated: boolean; priority: string | null; due_date: string; private: boolean }
+export interface WTask { id: string; name: string | null; minutes: number; source: "estimate" | "name" | "focus" | "default" | "plan"; estimated: boolean; priority: string | null; due_date: string | null; private: boolean }
 export interface WMeeting { id: string | null; name: string | null; start: string; end: string; source?: "task" | "google" }
 export interface WDay {
   date: string; working: boolean; capacity_min: number; /** All the meetings inside the shift, the ones already over today too (a declined one is not counted). */ meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number;
   tasks: WTask[]; meetings: WMeeting[];
 }
-export interface WSuggestion { task_id: string; name: string | null; from_date: string; to_date: string | null; minutes: number }
+export interface WSuggestion { task_id: string; name: string | null; from_date: string; to_date: string; minutes: number; plan_start: string; plan_end: string }
+export interface WStuck { date: string; over_min: number; reason: "meetings" | "partial" | "none"; meeting_min: number }
 export interface WorkloadData {
   person_id: string; /** My own Google Calendar is linked (null when somebody else is read). */ calendar_linked?: boolean | null; from: string; to: string; shift: { start: string; end: string; is_default: boolean }; days: WDay[];
-  unscheduled: number; no_estimate: number; overdue: number; overloaded_days: number; total_planned_min: number; total_capacity_min: number; truncated: boolean; suggestions: WSuggestion[];
+  unscheduled: number; no_estimate: number; overdue: number; overloaded_days: number; total_planned_min: number; total_capacity_min: number; truncated: boolean; suggestions: WSuggestion[]; stuck: WStuck[];
 }
 export interface HoursRule { name: string; kind: "meeting" | "task" | "any"; keywords: string[]; tags: string[]; minutes: number }
 export interface Range { start: string; end: string }
 export interface WorkloadConfig {
-  params: { capacity_hours: number; overload_margin_min: number; overrun_min: number; per_task_day_min: number; name_similarity_pct: number };
+  params: { capacity_hours: number; overrun_min: number; per_task_day_min: number; name_similarity_pct: number };
   shifts: Range[]; default_shift: Range; lunch: Range; work_days: number[]; holidays: string[]; hours: HoursRule[]; my_shift: Range & { is_default: boolean };
 }
 export interface StaffWorkloadRow {
@@ -69,24 +70,15 @@ export const shiftMinutes = (s: Range): { start: number; end: number } => ({ sta
 /** A minute of the day (0 to 1439) that falls inside the lunch block. */
 export const inLunch = (minute: number, lunch: Range): boolean => minute >= toMin(lunch.start) && minute < toMin(lunch.end);
 
-/**
- * Where a suggested move puts the work on its new day: at the start of the shift, or after lunch when the work does not fit before it but fits in
- * the afternoon. The Lịch làm it writes is only a plan the person can still drag.
- */
-export function suggestedSlot(date: string, minutes: number, shift: Range, lunch: Range): { day: string; start: number; end: number } {
-  const s = toMin(shift.start);
-  const e = toMin(shift.end);
-  const ls = toMin(lunch.start);
-  const le = toMin(lunch.end);
-  let start = s;
-  if (s < ls && s + minutes > ls && le + minutes <= e) start = le;
-  return { day: date, start, end: Math.min(1440, start + Math.max(15, minutes)) };
-}
-
-/** The text of one suggested move (design 8.1: only Lịch làm moves, only after a click). */
-export function suggestionText(s: WSuggestion): string {
-  const dm = (d: string) => `${d.slice(8, 10)}/${d.slice(5, 7)}`;
-  return s.to_date ? `Dời ${hoursText(s.minutes)} từ ${dm(s.from_date)} sang ${dm(s.to_date)}` : `Không còn chỗ trước hạn (${hoursText(s.minutes)} ngày ${dm(s.from_date)}): xin dời hạn hoặc nhờ người giao đổi`;
+/** "T6 18/12" */
+const dayShort = (d: string): string => { const l = dayLabel(d); return `${l.weekday} ${l.dm}`; };
+/** The line of one suggested move: "1h · T6 18/12 → T2 21/12, 09:00-10:00" (the time is the one the server chose on a free slot). */
+export const suggestionText = (s: WSuggestion): string => `${hoursText(s.minutes)} · ${dayShort(s.from_date)} → ${dayShort(s.to_date)}, ${s.plan_start.slice(11, 16)}-${s.plan_end.slice(11, 16)}`;
+/** One line for an over day that cannot be moved all the way (never one per task). */
+export function stuckText(s: WStuck): string {
+  if (s.reason === "meetings") return `${dayShort(s.date)}: riêng họp đã ${hoursText(s.meeting_min)}`;
+  if (s.reason === "partial") return `${dayShort(s.date)}: dời xong vẫn vượt ${hoursText(s.over_min)}`;
+  return `${dayShort(s.date)} vượt ${hoursText(s.over_min)}, không có việc nào dời được mà vẫn kịp hạn`;
 }
 
 /** Hours of the private tasks of a day, as the one line a Leader sees ("Việc riêng: 2h"). Nothing when none. */

@@ -597,7 +597,7 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
 - **Việc riêng tư** vẫn tính giờ vào Workload của chủ. Leader, Manager chỉ thấy một dòng "Việc riêng: X giờ" mỗi ngày, không thấy tên (mục 4.0).
 - **Họp** (mục 3.12) trừ vào sức chứa như họp Google; họp trùng giờ với họp Google chỉ tính một lần.
 
-**Biểu đồ và số ngày (Dương chốt 18/12, bản cuối; chi tiết ở `module10-quyet-dinh-khi-code.md` 10U-L, thay các quyết định Workload trước đó):** cột cao 10h, vạch đứt 8h cùng chỗ mọi cột kể cả hôm nay; xếp từ đáy lên Việc rồi Họp; ngày có việc + họp quá 8h ghi đỏ "Vượt Xh" dưới cột. Họp tính cả họp đã qua trong ngày; họp đã từ chối thì không tính, đã nhận / có thể / chưa trả lời / tự tạo thì tính; họp vừa là việc Workhub vừa là sự kiện Google tính một lần.
+**Biểu đồ và số ngày (Dương chốt 18/12, bản cuối; chi tiết ở `module10-quyet-dinh-khi-code.md` 10U-L, thay các quyết định Workload trước đó):** cột cao 10h, vạch đứt 8h cùng chỗ mọi cột kể cả hôm nay; xếp từ đáy lên Việc rồi Họp; ngày có việc + họp quá 8h ghi đỏ "Vượt Xh" dưới cột. Gợi ý dời việc theo luật ở `module10-quyet-dinh-khi-code.md` 10U-P (dời cả việc, khe trống thật, từ ngày vượt ≥ 15 phút). Họp tính cả họp đã qua trong ngày; họp đã từ chối thì không tính, đã nhận / có thể / chưa trả lời / tự tạo thì tính; họp vừa là việc Workhub vừa là sự kiện Google tính một lần.
 
 ### 8.2 Nối Google Calendar (tuỳ chọn, từng người) · [Khó đảo]
 

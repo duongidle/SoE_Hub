@@ -43,7 +43,7 @@ const monday = (() => {
 const at = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+07:00`);
 
 interface Day { date: string; working: boolean; capacity_min: number; meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number; tasks: { id: string; name: string | null; minutes: number; source: string; estimated: boolean; private: boolean }[]; meetings: { id: string | null; name: string | null; start: string; end: string }[] }
-interface Out { shift: { start: string; end: string; is_default: boolean }; days: Day[]; unscheduled: number; no_estimate: number; overdue: number; overloaded_days: number; total_planned_min: number; suggestions: { task_id: string; to_date: string | null; from_date: string; minutes: number }[] }
+interface Out { stuck: { date: string; over_min: number; reason: string; meeting_min: number }[]; shift: { start: string; end: string; is_default: boolean }; days: Day[]; unscheduled: number; no_estimate: number; overdue: number; overloaded_days: number; total_planned_min: number; suggestions: { task_id: string; to_date: string; from_date: string; minutes: number; plan_start: string; plan_end: string }[] }
 const get = (call: Call, o: Record<string, unknown> = {}) => call("workspace.workload.get", { from: monday, days: 7, ...o }) as Promise<Out>;
 /** Minutes of one task over the whole range, and where its hours came from. */
 const hoursOf = (w: Out, id: string) => {
@@ -337,7 +337,7 @@ describe("overload and suggestions", () => {
     await db().execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${A1()}::uuid AND calendar_id = 'c'`);
   });
 
-  it("tasks + meetings past the capacity make an overloaded day (no margin: 8h05 is over by 5 minutes); the biggest piece is suggested to the earliest day with room, before its deadline", async () => {
+  it("tasks + meetings past the capacity make an overloaded day (no margin: 8h05 is over by 5 minutes); the piece to move is the lowest priority (then the smaller), to the earliest day with room, before its deadline, and just enough", async () => {
     const thu = addDays(monday, 3);
     const big = await task({ name: "Việc lớn", est: 240, due: thu, priority: "high" });
     const mid = await task({ name: "Việc vừa", est: 200, due: thu });
@@ -346,9 +346,10 @@ describe("overload and suggestions", () => {
     expect(w.days[3]).toMatchObject({ planned_min: 540, capacity_min: 480, overloaded: true, over_min: 60, fill_pct: 100 });
     expect(w.overloaded_days).toBe(1);
     expect(w.days[3]!.tasks.map((x) => x.id)).toEqual([big, mid, small]); // by priority, then by size
-    // 60 over: the biggest piece (240) moves to Monday, the first day with room
-    expect(w.suggestions).toEqual([expect.objectContaining({ task_id: big, from_date: thu, to_date: monday, minutes: 240 })]);
-    // exactly the capacity is not over; 5 minutes more is over by 5 (the margin of 15 only keeps the suggestions quiet)
+    // 60 over: the High one stays; of the two with no priority the smaller piece (100, enough) moves to Monday, the first day with room
+    expect(w.suggestions).toEqual([expect.objectContaining({ task_id: small, from_date: thu, to_date: monday, minutes: 100, plan_start: `${monday}T08:30:00+07:00`, plan_end: `${monday}T10:10:00+07:00` })]);
+    expect(w.stuck).toEqual([]);
+    // exactly the capacity is not over; 5 minutes more is over by 5 (and with no day over there is nothing to suggest)
     await db().execute(sql`UPDATE ws_tasks SET estimate_min = 140 /*scope:system*/ WHERE id = ${mid}::uuid`);
     const ok = await get(userA1);
     expect(ok.days[3]).toMatchObject({ planned_min: 480, overloaded: false, over_min: 0, free_min: 0 });
@@ -356,16 +357,20 @@ describe("overload and suggestions", () => {
     await db().execute(sql`UPDATE ws_tasks SET estimate_min = 145 /*scope:system*/ WHERE id = ${mid}::uuid`);
     const five = await get(userA1);
     expect(five.days[3]).toMatchObject({ planned_min: 485, overloaded: true, over_min: 5 });
-    expect(five.suggestions).toEqual([]);
+    expect(five.suggestions).toEqual([]); // 5 minutes over: the chart says over, nothing is suggested for under 15
+    await db().execute(sql`UPDATE ws_tasks SET estimate_min = 155 /*scope:system*/ WHERE id = ${mid}::uuid`);
+    const fifteen = await get(userA1);
+    expect(fifteen.days[3]).toMatchObject({ over_min: 15 });
+    expect(fifteen.suggestions).toEqual([expect.objectContaining({ task_id: small, minutes: 100 })]);
   });
 
   it("a private task is suggested to move only for its owner; the Leader and the Manager looking at the same overloaded day never get it", async () => {
     const thu = addDays(monday, 3);
-    const priv = await task({ name: "Việc riêng lớn", priv: true, est: 240, due: thu });
+    const priv = await task({ name: "Việc riêng lớn", priv: true, est: 120, due: thu });
     const pub = await task({ name: "Việc chung", est: 200, due: thu });
-    await task({ name: "Việc nhỏ chung", est: 140, due: thu });
+    await task({ name: "Việc to chung", est: 260, due: thu });
     const mine = await get(userA1);
-    expect(mine.suggestions).toEqual([expect.objectContaining({ task_id: priv, from_date: thu, to_date: monday, minutes: 240, name: "Việc riêng lớn" })]);
+    expect(mine.suggestions).toEqual([expect.objectContaining({ task_id: priv, from_date: thu, to_date: monday, minutes: 120, name: "Việc riêng lớn" })]);
     for (const viewer of [leaderA, mgrA]) {
       const w = await get(viewer, { person_id: A1() });
       expect(w.days[3]).toMatchObject({ overloaded: true });
@@ -373,6 +378,34 @@ describe("overload and suggestions", () => {
       expect(JSON.stringify(w.suggestions)).not.toContain(priv);
       expect(JSON.stringify(w)).not.toContain("Việc riêng lớn");
     }
+  });
+
+  it("what may move: not a task with a Lịch làm, not one spread over days; the rest of the excess is ONE stuck line; the move keeps the minutes of the task and ends the excess; a task with Lịch làm and no deadline counts on its day", async () => {
+    const tue = addDays(monday, 1);
+    const wed = addDays(monday, 2);
+    await task({ name: "Khối cả ngày", est: 60, due: tue, start: at(tue, "09:00"), end: at(tue, "18:00") }); // 450 minutes, lunch out
+    await task({ name: "Việc rải", est: 400, due: wed }); // 240 on Wednesday, 160 on Tuesday
+    const est = await task({ name: "Việc dời được", est: 100, due: tue });
+    let w = await get(userA1);
+    expect(w.days[1]).toMatchObject({ planned_min: 710, over_min: 230 });
+    expect(w.suggestions).toEqual([expect.objectContaining({ task_id: est, from_date: tue, to_date: monday, minutes: 100 })]); // the block and the spread task are never offered
+    expect(w.stuck).toEqual([{ date: tue, over_min: 130, reason: "partial", meeting_min: 0 }]);
+    const before = hoursOf(w, est).minutes;
+    // the person accepts: the Lịch làm the server chose is written as it is, the minutes stay and the day is no longer over by those 100
+    const s = w.suggestions[0]!;
+    await db().execute(sql`UPDATE ws_tasks SET plan_start = ${s.plan_start}::timestamptz, plan_end = ${s.plan_end}::timestamptz /*scope:system*/ WHERE id = ${est}::uuid`);
+    w = await get(userA1);
+    expect(hoursOf(w, est).minutes).toBe(before);
+    expect(w.days[1]).toMatchObject({ over_min: 130 });
+    expect(w.days[0]!.planned_min).toBe(before);
+    expect(w.suggestions).toEqual([]);
+    expect(w.stuck).toEqual([{ date: tue, over_min: 130, reason: "none", meeting_min: 0 }]);
+    // a task with a Lịch làm and NO deadline (dragged from the tray) counts on its day and stays in "Việc chưa có hạn"
+    const free = await task({ name: "Việc không hạn có lịch", est: 60, due: null, start: at(addDays(monday, 4), "09:00"), end: at(addDays(monday, 4), "10:30") });
+    w = await get(userA1);
+    expect(w.days[4]!.planned_min).toBe(90);
+    expect(w.unscheduled).toBe(1);
+    void free;
   });
 
   it("a task with no deadline is not planned, only counted; an overdue task is planned on the first day of the range", async () => {

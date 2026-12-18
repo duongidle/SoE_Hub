@@ -1,18 +1,20 @@
 import { Link } from "@tanstack/react-router";
-import { CalendarDays } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { CalendarDays, Info } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { Skeleton } from "@/components/ui/skeleton";
-import { api } from "@/lib/api";
+import { api, ApiError } from "@/lib/api";
+import { Popover } from "@/components/ui/popover";
+import { notify } from "@/components/ui/toast";
 import { useGoogle } from "@/lib/google";
 import { useRequestCalendarSync } from "../../calendar/api";
 import { cn } from "@/lib/utils";
 import { patch, taskPath, useAct } from "../api";
 import { PRIORITY_LABEL, vnTime } from "../model";
-import { vnInstant } from "../list-views/drag-rules";
 import { useWorkload, useWorkloadConfig } from "./use-workload";
-import { dayLabel, dayNote, dayTone, fillText, hoursText, overText, privateText, SOURCE_LABEL, suggestedSlot, suggestionText, type DayTone, type WDay, type WorkloadData, type WSuggestion } from "./workload-model";
+import { dayLabel, dayNote, dayTone, fillText, hoursText, overText, privateText, SOURCE_LABEL, stuckText, suggestionText, type DayTone, type WDay, type WorkloadData, type WSuggestion } from "./workload-model";
 
 const TONE_CELL: Record<DayTone, string> = {
   off: "border-border-soft bg-muted/50 text-faint",
@@ -189,32 +191,66 @@ export function DayDetail({ day, onOpen, showPrivate, fill }: { day: WDay; onOpe
   );
 }
 
-/** The suggested moves of Lịch làm: one click writes the plan (nothing moves before that); a task with no room before its deadline says so. */
-function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: string) => void }) {
+/** Why the suggestions are what they are: the rules (the capacity comes from the settings). */
+const rulesClosedAt = { t: 0 };
+function SuggestionRules({ capText }: { capText: string }) {
+  // Open by hover, by keyboard focus and by a tap (a phone has no hover): any of the three keeps it open; Esc or a tap outside closes all.
+  const [hover, setHover] = useState(false);
+  const [focus, setFocus] = useState(false);
+  const [tap, setTap] = useState(false);
+  const open = hover || focus || tap;
+  // Radix gives the focus back to the button when the panel closes: that focus must not open it again.
+  useEffect(() => { if (!open) rulesClosedAt.t = Date.now(); }, [open]);
+  return (
+    <Popover open={open} onOpenChange={(o) => { if (!o) { setHover(false); setFocus(false); setTap(false); } }} width="w-80" label="Nguyên tắc gợi ý" align="start" side="bottom" onOpenAutoFocus={(e) => e.preventDefault()}
+      trigger={<button type="button" aria-label="Nguyên tắc gợi ý dời việc" data-testid="workload-rules-tip" onClick={(e) => { e.preventDefault(); setTap((x) => !x); }} onMouseEnter={() => setHover(true)} onMouseLeave={() => { setHover(false); setFocus(false); }} onFocus={() => { if (Date.now() - rulesClosedAt.t > 300) setFocus(true); }} onBlur={() => setFocus(false)} className="grid size-4 place-items-center rounded-full text-muted-foreground hover:text-foreground"><Info size={16} aria-hidden /></button>}>
+      <ul className="list-disc space-y-1 pl-4 text-xs" data-testid="workload-rules">
+        <li>Chỉ gợi ý khi một ngày vượt {capText} từ 15 phút trở lên</li>
+        <li>Ưu tiên thấp dời trước. Cùng mức thì chọn cách dời ít giờ nhất</li>
+        <li>Chuyển sang ngày sớm nhất còn trống, vẫn kịp hạn</li>
+        <li>Không dời họp, việc đã có Lịch làm và việc kéo dài nhiều ngày</li>
+        <li>Việc chưa nhập giờ được tính theo giờ tạm</li>
+      </ul>
+    </Popover>
+  );
+}
+
+/**
+ * "Gợi ý dời việc" (Dương 18/12): the server says which WHOLE task goes where and at what hour (a free slot); "Dời" writes exactly that Lịch làm, then "Hoàn tác" gives it back. Over days that cannot
+ * be moved all the way are one line each. Nothing shows when there is neither. Only the person themselves can press "Dời" (Lịch làm is the receiver's).
+ */
+function Suggestions({ data, onOpen, canMove }: { data: WorkloadData; onOpen?: (id: string) => void; canMove: boolean }) {
   const act = useAct();
+  const qc = useQueryClient();
   const cfg = useWorkloadConfig();
   const [busy, setBusy] = useState<string | null>(null);
-  if (data.suggestions.length === 0) return null;
+  if (data.suggestions.length === 0 && data.stuck.length === 0) return null;
+  const capText = hoursText(Math.round((cfg.data?.params.capacity_hours ?? 8) * 60));
+  const write = async (id: string, body: { plan_start: string | null; plan_end: string | null }): Promise<boolean> => {
+    const t = await api<{ version: number }>("GET", taskPath(id));
+    await patch(taskPath(id), { ...body, version: t.version });
+    return true;
+  };
+  const stale = () => { notify.error("Lịch vừa thay đổi, đã cập nhật gợi ý"); void qc.invalidateQueries({ queryKey: ["ws"] }); };
   const accept = async (s: WSuggestion) => {
-    if (!s.to_date || !cfg.data) return;
-    const slot = suggestedSlot(s.to_date, s.minutes, data.shift, cfg.data.lunch);
     setBusy(s.task_id);
-    await act(async () => {
-      const t = await api<{ version: number }>("GET", taskPath(s.task_id));
-      return patch(taskPath(s.task_id), { plan_start: vnInstant(slot.day, slot.start), plan_end: vnInstant(slot.day, slot.end), version: t.version });
-    });
+    const done = await act(() => write(s.task_id, { plan_start: s.plan_start, plan_end: s.plan_end }), (e) => { if (e instanceof ApiError && (e.status === 409 || e.status === 422)) { stale(); return true; } });
     setBusy(null);
+    if (done) notify.ok("Đã dời việc", { label: "Hoàn tác", onClick: () => void act(() => write(s.task_id, { plan_start: null, plan_end: null })) });
   };
   return (
-    <section className="shrink-0 rounded-card bg-card px-4 py-3 shadow-surface" data-testid="workload-suggestions" aria-label="Đề xuất dời Lịch làm">
-      <h3 className="text-sm font-semibold">Đề xuất dời Lịch làm</h3>
-      <ul className="mt-1 flex max-h-28 flex-col divide-y divide-border-soft overflow-y-auto">
+    <section className="shrink-0 rounded-card bg-card px-4 py-3 shadow-surface" data-testid="workload-suggestions" aria-label="Gợi ý dời việc">
+      <h3 className="flex items-center gap-1.5 text-sm font-semibold">Gợi ý dời việc<SuggestionRules capText={capText} /></h3>
+      <ul className="mt-1 flex max-h-[calc(5*2.5rem)] flex-col divide-y divide-border-soft overflow-y-auto">
         {data.suggestions.map((s) => (
-          <li key={`${s.task_id}-${s.from_date}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm" data-testid="workload-suggestion">
+          <li key={s.task_id} className="flex min-h-10 flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm" data-testid="workload-suggestion">
             {s.name && onOpen ? <button type="button" className="min-w-0 max-w-full truncate text-left font-medium hover:underline" onClick={() => onOpen(s.task_id)}>{s.name}</button> : <span className="font-medium">{s.name ?? "Việc"}</span>}
-            <span className={cn("min-w-0 flex-1 text-xs", s.to_date ? "text-muted-foreground" : "text-warn")}>{suggestionText(s)}</span>
-            {s.to_date && <Button variant="secondary" loading={busy === s.task_id} disabled={!cfg.data} onClick={() => void accept(s)} data-testid="workload-accept">Chấp nhận</Button>}
+            <span className="min-w-0 flex-1 text-xs tabular-nums text-muted-foreground">{suggestionText(s)}</span>
+            {canMove && <Button variant="secondary" loading={busy === s.task_id} onClick={() => void accept(s)} data-testid="workload-accept">Dời</Button>}
           </li>
+        ))}
+        {data.stuck.map((s) => (
+          <li key={s.date} className="flex min-h-10 items-center py-1.5 text-xs text-warn" data-testid="workload-stuck">{stuckText(s)}</li>
         ))}
       </ul>
     </section>
@@ -260,7 +296,7 @@ export function WorkloadView({ personId, onOpen, initialDate, fill }: { personId
       <Counts data={data} />
       {showLink && <p className="flex items-center justify-between rounded-lg bg-info-bg px-3 py-2 text-xs text-info" data-testid="workload-no-calendar">Giờ họp chưa được tính vì chưa nối Google Calendar.<Link to="/tai-khoan" className="font-medium underline">Nối lịch</Link></p>}
       <WorkloadStrip days={data.days} selected={selected.date} onSelect={setPick} />
-      {!personId && <Suggestions data={data} onOpen={onOpen} />}
+      <Suggestions data={data} onOpen={onOpen} canMove={!personId} />
       <DayDetail day={selected} onOpen={onOpen} showPrivate={!!personId} fill={fill} />
       {data.truncated && <p className="text-xs text-muted-foreground">Có quá nhiều việc: số liệu chỉ tính các việc có hạn gần nhất.</p>}
     </div>

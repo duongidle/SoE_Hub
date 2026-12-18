@@ -50,7 +50,6 @@ function TimeRange({ value, onChange, label }: { value: Range; onChange: (r: Ran
 
 const PARAM_FIELDS: { key: keyof WorkloadParams; label: string; unit: string; step?: number }[] = [
   { key: "capacity_hours", label: "Sức chứa mỗi ngày", unit: "giờ", step: 0.5 },
-  { key: "overload_margin_min", label: "Ngưỡng quá tải (vượt sức chứa hơn)", unit: "phút" },
   { key: "overrun_min", label: "Việc quá giờ dự kiến mà chưa xong tính thêm", unit: "phút" },
   { key: "per_task_day_min", label: "Một việc chiếm tối đa mỗi ngày", unit: "phút" },
   { key: "name_similarity_pct", label: "Tên giống nhau từ", unit: "%" },

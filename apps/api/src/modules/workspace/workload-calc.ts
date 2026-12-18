@@ -299,42 +299,157 @@ export function placeTasks(tasks: PlaceTask[], days: string[], isWorking: (date:
   return out;
 }
 
-export interface DayLoad {
+/** The smallest excess (minutes) that gets a suggestion: a day over by less than this is still shown over in the chart, but nothing is moved for it. */
+export const MOVE_MIN_OVER = 15;
+const SLOT_STEP = 15;
+const NO_DUE = "9999-99-99";
+const MOVE_RANK: Record<string, number> = { low: 0, medium: 2, high: 3 };
+
+export interface MoveDay {
   date: string;
+  working: boolean;
+  /** The capacity, the tasks and the meetings of the day: the same numbers as the chart (`dayFigures`). */
   capacity_min: number;
   planned_min: number;
+  meeting_min: number;
+  /** Minutes of the day (0-1440): the shift, the lunch. */
+  shift_start: number;
+  shift_end: number;
+  lunch_start: number;
+  lunch_end: number;
+  /** The time already taken inside the day (meetings, blocks of Lịch làm, Google events), minutes of the day. */
+  busy: [number, number][];
+  /** Today only: the minute of the day now; nothing is put before it. */
+  now_min?: number;
 }
-/** Overload (design 8.1): planned minutes past the capacity by MORE than the margin. */
-export const overMin = (planned: number, capacity: number, margin: number): number => (planned > capacity + margin ? planned - capacity : 0);
-
+/** A task the person can be offered to move: no Lịch làm, all its minutes on ONE day, not overdue, to do or doing, a task (not a meeting); the caller has checked all of it. */
+export interface MoveCand {
+  taskId: string;
+  date: string;
+  minutes: number;
+  due: string;
+  /** The hour of the deadline (minutes of the day) when it has one: on the deadline day the work ends before it. */
+  due_min: number | null;
+  priority: string | null;
+}
 export interface MoveSuggestion {
   task_id: string;
   from_date: string;
-  /** The earliest day with room, not after the deadline; null when no day before the deadline has room (ask for more time or hand the task over). */
-  to_date: string | null;
+  to_date: string;
   minutes: number;
+  /** The Lịch làm to write, chosen on a real free slot ("+07:00" times). */
+  plan_start: string;
+  plan_end: string;
+}
+export type StuckReason = "meetings" | "partial" | "none";
+/** An over day that cannot be moved all the way: ONE line per day, never one per task. */
+export interface StuckDay {
+  date: string;
+  over_min: number;
+  reason: StuckReason;
+  /** Hours of meetings of the day (for "meetings": the meetings alone pass the capacity). */
+  meeting_min: number;
 }
 
+const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
 /**
- * Suggestions for the overloaded days (design 8.1): from the biggest piece down until the excess is gone, each piece goes to the EARLIEST day of the range that
- * has room and is not after its deadline. Only the "Lịch làm" changes, nothing moves until the person presses. A piece fixed by a block is not moved; a private piece moves only when `movable` says so (the caller sets it when the viewer is the owner: Leader and Manager never move a private task of their staff).
+ * The earliest start (a quarter of an hour) at which `minutes` of work fit in a row inside the shift of the day: lunch is jumped (it is not counted), the busy time is avoided, nothing before now (today)
+ * and, when `endBy` is given, the work ends by then. Returns the start and the end (clock minutes), or null.
  */
-export function suggestMoves(days: DayLoad[], segs: (Segment & { due: string; movable: boolean })[], margin: number): MoveSuggestion[] {
-  const used = new Map(days.map((d) => [d.date, d.planned_min]));
-  const cap = new Map(days.map((d) => [d.date, d.capacity_min]));
-  const out: MoveSuggestion[] = [];
-  for (const day of days) {
-    if (overMin(used.get(day.date)!, cap.get(day.date)!, margin) === 0) continue;
-    const here = segs.filter((s) => s.date === day.date && s.movable && !s.fixed).sort((a, b) => b.minutes - a.minutes || a.taskId.localeCompare(b.taskId));
-    for (const s of here) {
-      if (used.get(day.date)! <= cap.get(day.date)!) break;
-      const target = days.find((e) => e.date !== day.date && e.date <= s.due && (cap.get(e.date) ?? 0) > 0 && (cap.get(e.date)! - used.get(e.date)!) >= s.minutes);
-      out.push({ task_id: s.taskId, from_date: day.date, to_date: target?.date ?? null, minutes: s.minutes });
-      if (target) {
-        used.set(day.date, used.get(day.date)! - s.minutes);
-        used.set(target.date, used.get(target.date)! + s.minutes);
-      }
+export function findSlot(day: MoveDay, busy: [number, number][], minutes: number, endBy: number | null): { start: number; end: number } | null {
+  let t = Math.max(day.shift_start, day.now_min === undefined ? 0 : Math.ceil(day.now_min / SLOT_STEP) * SLOT_STEP);
+  t = Math.ceil(t / SLOT_STEP) * SLOT_STEP;
+  for (; t < day.shift_end; t += SLOT_STEP) {
+    if (t >= day.lunch_start && t < day.lunch_end) continue; // a start inside lunch
+    let left = minutes;
+    let at = t;
+    while (left > 0 && at < day.shift_end + 1) {
+      if (at >= day.lunch_start && at < day.lunch_end) { at = day.lunch_end; continue; }
+      const stop = at < day.lunch_start ? Math.min(day.lunch_start, at + left) : at + left;
+      left -= stop - at;
+      at = stop;
     }
+    const end = at;
+    if (left > 0 || end > day.shift_end) break; // it only gets later
+    if (endBy !== null && end > endBy) break;
+    if (busy.some(([s, e]) => s < end && e > t)) continue;
+    return { start: t, end };
   }
-  return out;
+  return null;
+}
+
+interface MoveState {
+  used: Map<string, number>;
+  busy: Map<string, [number, number][]>;
+}
+const cloneState = (s: MoveState): MoveState => ({ used: new Map(s.used), busy: new Map([...s.busy].map(([k, v]) => [k, v.map((x) => [...x] as [number, number])])) });
+
+/**
+ * Suggestions to move work (Dương 18/12, one source of numbers with the chart). Source: a working day over by 15 minutes or more (`dayFigures`). A task moves WHOLE and only if it has no Lịch
+ * (nobody put it there), all its minutes are on that one day, it is not overdue (the caller filters). Target: the earliest working day (today on, maybe before the source) that is not after the
+ * deadline, has `free` room for it counting the earlier suggestions, and a real free slot in a row (meetings, blocks, earlier suggestions, hours gone today, the hour of the deadline on the deadline
+ * day). Choice: by priority low, none, medium, high; inside a level the SHORTEST single task that covers the excess left, else the longest, and so on; then the superfluous ones are dropped
+ * from the highest level down. What cannot be moved is one `stuck` line per day.
+ */
+export function suggestMoves(days: MoveDay[], cands: MoveCand[]): { moves: MoveSuggestion[]; stuck: StuckDay[] } {
+  const state: MoveState = { used: new Map(days.map((d) => [d.date, d.planned_min + d.meeting_min])), busy: new Map(days.map((d) => [d.date, d.busy.map((x) => [...x] as [number, number])])) };
+  const moves: MoveSuggestion[] = [];
+  const stuck: StuckDay[] = [];
+  const target = (st: MoveState, c: MoveCand): { date: string; start: number; end: number } | null => {
+    for (const e of days) {
+      if (e.date === c.date || !e.working || e.capacity_min <= 0 || e.date > (c.due || NO_DUE)) continue;
+      if (e.capacity_min - st.used.get(e.date)! < c.minutes) continue;
+      const slot = findSlot(e, st.busy.get(e.date)!, c.minutes, e.date === c.due ? c.due_min : null);
+      if (slot) return { date: e.date, ...slot };
+    }
+    return null;
+  };
+  const commit = (st: MoveState, c: MoveCand, t: { date: string; start: number; end: number }) => {
+    st.used.set(c.date, st.used.get(c.date)! - c.minutes);
+    st.used.set(t.date, st.used.get(t.date)! + c.minutes);
+    st.busy.get(t.date)!.push([t.start, t.end]);
+  };
+  const rank = (c: MoveCand): number => MOVE_RANK[c.priority ?? ""] ?? 1;
+  const farther = (x: MoveCand, y: MoveCand): number => (y.due || NO_DUE).localeCompare(x.due || NO_DUE) || x.taskId.localeCompare(y.taskId);
+
+  for (const day of days) {
+    if (!day.working) continue;
+    const over = state.used.get(day.date)! - day.capacity_min;
+    if (over < MOVE_MIN_OVER) continue;
+    if (day.meeting_min > day.capacity_min) { stuck.push({ date: day.date, over_min: over, reason: "meetings", meeting_min: day.meeting_min }); continue; }
+    const here = cands.filter((c) => c.date === day.date);
+    const trial = cloneState(state);
+    const picked: MoveCand[] = [];
+    let need = over;
+    for (const level of [0, 1, 2, 3]) {
+      let pool = here.filter((c) => rank(c) === level && !picked.includes(c));
+      while (need > 0 && pool.length > 0) {
+        pool = pool.filter((c) => target(trial, c));
+        if (pool.length === 0) break;
+        const enough = pool.filter((c) => c.minutes >= need).sort((x, y) => x.minutes - y.minutes || farther(x, y));
+        const pick = enough[0] ?? [...pool].sort((x, y) => y.minutes - x.minutes || farther(x, y))[0]!;
+        commit(trial, pick, target(trial, pick)!);
+        picked.push(pick);
+        pool = pool.filter((c) => c !== pick);
+        need -= pick.minutes;
+      }
+      if (need <= 0) break;
+    }
+    // Drop the superfluous ones, the highest level first: without it the day is still not over by the margin.
+    const keep = [...picked];
+    for (const c of [...picked].sort((x, y) => rank(y) - rank(x) || y.minutes - x.minutes)) {
+      const sum = keep.reduce((n, x) => n + x.minutes, 0);
+      if (sum - c.minutes >= over) keep.splice(keep.indexOf(c), 1);
+    }
+    let left = over;
+    for (const c of picked.filter((x) => keep.includes(x))) {
+      const t = target(state, c)!;
+      commit(state, c, t);
+      left -= c.minutes;
+      moves.push({ task_id: c.taskId, from_date: c.date, to_date: t.date, minutes: c.minutes, plan_start: `${t.date}T${hhmm(t.start)}:00+07:00`, plan_end: `${t.date}T${hhmm(t.end)}:00+07:00` });
+    }
+    if (left > 0) stuck.push({ date: day.date, over_min: left, reason: keep.length > 0 ? "partial" : "none", meeting_min: day.meeting_min });
+  }
+  return { moves, stuck };
 }

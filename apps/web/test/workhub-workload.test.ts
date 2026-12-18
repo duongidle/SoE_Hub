@@ -3,7 +3,7 @@ import { decideResize, vnInstant } from "../src/pages/workhub/list-views/drag-ru
 import { resizedEnd } from "../src/pages/calendar/calendar-model";
 import { checkHours, checkRange, checkShifts, isWorkloadKey, moveItem } from "../src/pages/workhub/workload/settings-model";
 import { checkQuiet } from "../src/pages/notify/quiet-model";
-import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, dayNote, overText, privateText, stripDates, suggestedSlot, suggestionText } from "../src/pages/workhub/workload/workload-model";
+import { dayLabel, dayTone, heatTone, fillText, hoursText, inLunch, dayNote, overText, privateText, stripDates, stuckText, suggestionText } from "../src/pages/workhub/workload/workload-model";
 
 const LUNCH = { start: "12:00", end: "13:30" };
 const SHIFT = { start: "08:30", end: "18:00" };
@@ -36,16 +36,13 @@ describe("workload strip", () => {
 });
 
 describe("suggested moves", () => {
-  it("puts a short task at the start of the shift and a long one after lunch", () => {
-    expect(suggestedSlot("2026-12-14", 60, SHIFT, LUNCH)).toEqual({ day: "2026-12-14", start: 8 * 60 + 30, end: 9 * 60 + 30 });
-    // 4h from 08:30 would run into lunch; after lunch (13:30 to 18:00) it fits
-    expect(suggestedSlot("2026-12-14", 240, SHIFT, LUNCH).start).toBe(13 * 60 + 30);
-    // 6h fits neither before lunch nor after it: stays at the start of the shift
-    expect(suggestedSlot("2026-12-14", 360, SHIFT, LUNCH).start).toBe(8 * 60 + 30);
+  it("one line per move: hours, the days and the hour the server chose", () => {
+    expect(suggestionText({ task_id: "t", name: "A", from_date: "2026-12-18", to_date: "2026-12-21", minutes: 60, plan_start: "2026-12-21T09:00:00+07:00", plan_end: "2026-12-21T10:00:00+07:00" })).toBe("1h · T6 18/12 → T2 21/12, 09:00-10:00");
   });
-  it("says what to do when nothing is free before the deadline", () => {
-    expect(suggestionText({ task_id: "t", name: "A", from_date: "2026-12-12", to_date: "2026-12-14", minutes: 60 })).toBe("Dời 1h từ 12/12 sang 14/12");
-    expect(suggestionText({ task_id: "t", name: "A", from_date: "2026-12-12", to_date: null, minutes: 60 })).toContain("xin dời hạn");
+  it("one line per over day that cannot be moved all the way", () => {
+    expect(stuckText({ date: "2026-12-18", over_min: 90, reason: "none", meeting_min: 0 })).toBe("T6 18/12 vượt 1h30, không có việc nào dời được mà vẫn kịp hạn");
+    expect(stuckText({ date: "2026-12-18", over_min: 30, reason: "partial", meeting_min: 0 })).toBe("T6 18/12: dời xong vẫn vượt 30p");
+    expect(stuckText({ date: "2026-12-18", over_min: 60, reason: "meetings", meeting_min: 540 })).toBe("T6 18/12: riêng họp đã 9h");
   });
 });
 

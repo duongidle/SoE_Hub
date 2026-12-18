@@ -31,8 +31,6 @@ export type HoursRuleT = z.infer<typeof HoursRule>;
 export const WorkloadParams = z.object({
   /** Most hours of one working day that can be planned (design 8.1: 8). */
   capacity_hours: z.number().min(0.5).max(24),
-  /** A day is overloaded when the planned minutes pass the capacity by MORE than this (0,25 hour). */
-  overload_margin_min: z.number().int().min(0).max(240),
   /** A task past its estimate and still open counts this many minutes. */
   overrun_min: z.number().int().min(1).max(240),
   /** The most one task takes from one day when it is spread back from its deadline (about 4 hours). */
@@ -46,9 +44,9 @@ export const WORKLOAD_SETTINGS = {
   params: {
     key: "workload.params",
     label: "Workload: sức chứa và ngưỡng",
-    description: "Sức chứa một ngày (giờ, cũng là vạch của biểu đồ), biên chỉ dùng cho đề xuất dời việc (phút), phút tính cho việc quá giờ dự kiến, tối đa một việc chiếm mỗi ngày, độ giống tên (%).",
+    description: "Sức chứa một ngày (giờ, cũng là vạch của biểu đồ), phút tính cho việc quá giờ dự kiến, tối đa một việc chiếm mỗi ngày, độ giống tên (%).",
     schema: WorkloadParams,
-    default: { capacity_hours: 8, overload_margin_min: 15, overrun_min: 15, per_task_day_min: 240, name_similarity_pct: 60 },
+    default: { capacity_hours: 8, overrun_min: 15, per_task_day_min: 240, name_similarity_pct: 60 },
   } satisfies SettingDef<WorkloadParamsT>,
   shifts: {
     key: "workload.shifts",
