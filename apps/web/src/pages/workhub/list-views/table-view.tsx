@@ -138,7 +138,7 @@ class TaskSession {
         } else if (e.key === "priority") body.priority = v;
         else if (e.key === "section") body.section_id = v;
         else if (e.key === "estimate_min") {
-          if (v !== null && (typeof v !== "number" || v < 0)) throw new EditRefused("Ước lượng là số phút, không âm.");
+          if (v !== null && (typeof v !== "number" || v < 0)) throw new EditRefused("Giờ dự kiến là số phút, không âm.");
           body.estimate_min = v === null ? null : Math.round(v as number);
         } else if (e.key === "due_date") {
           const d = decideDueEdit(t, v as string | null, b.me);

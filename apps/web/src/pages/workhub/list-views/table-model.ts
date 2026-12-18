@@ -23,7 +23,7 @@ export function systemCols(sections: Pick<SectionOut, "id" | "name" | "position"
     { key: "priority", name: "Ưu tiên", type: "single_select", config: { options: opt(PRIORITY_LABEL) } },
     { key: "due_date", name: "Thời hạn", type: "date" },
     { key: "plan", name: "Lịch làm", type: "text", locked: "Đặt Lịch làm ở dạng xem Lịch hoặc Gantt." },
-    { key: "estimate_min", name: "Ước lượng", type: "number", display: { unit: "phút" } },
+    { key: "estimate_min", name: "Giờ dự kiến", type: "number", display: { unit: "phút" } },
     { key: "section", name: "Nhóm", type: "single_select", config: { options: [...sections].sort((a, b) => a.position - b.position).map((s) => ({ id: s.id, name: s.name })) } },
     { key: "due_changes", name: "Số lần dời hạn", type: "number", locked: "Hệ thống đếm." },
     { key: "created", name: "Ngày tạo", type: "date", locked: "Hệ thống ghi." },

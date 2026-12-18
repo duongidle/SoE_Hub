@@ -41,7 +41,7 @@ export const WorkloadTask = z.object({
   minutes: z.number().int(),
   /** Where the hours come from: `estimate` typed, `name` typed in the name, `focus` median Focus, `default` table of default hours, `plan` the block of "Lịch làm". */
   source: TaskSource,
-  /** False for `default`: the label "chưa ước giờ". */
+  /** False for `default`: the label "chưa có giờ dự kiến". */
   estimated: z.boolean(),
   priority: z.string().nullable(),
   due_date: z.string(),
@@ -75,7 +75,7 @@ export const WorkloadOut = z.object({
   days: z.array(WorkloadDay),
   /** Open tasks of the person with no deadline: not planned, counted apart ("chưa xử lý"). */
   unscheduled: z.number().int(),
-  /** Tasks with minutes in the range that are counted by the default hours ("chưa ước giờ"). */
+  /** Tasks with minutes in the range that are counted by the default hours ("chưa có giờ dự kiến"). */
   no_estimate: z.number().int(),
   overdue: z.number().int(),
   overloaded_days: z.number().int(),
@@ -482,7 +482,7 @@ export const workspaceWorkloadOperations = [
   defineQuery({
     name: "workspace.workload.get",
     summary: "Workload của tôi (hoặc của một nhân viên, Leader/Manager): từng ngày trong `days` ngày từ `from` (mặc định hôm nay, 14 ngày): sức chứa còn lại, giờ họp, giờ đã xếp, quá tải, việc theo ưu tiên kèm nguồn giờ, đề xuất dời Lịch làm.",
-    description: "Tính lúc đọc từ cấu hình hệ thống (nhóm `workload.*` ở cài đặt hệ thống). Giờ của việc theo ba tầng: giờ nhập (ô giờ ước lượng hoặc giờ cuối tên), trung vị giờ Focus của việc tên giống đã xong, giờ mặc định theo loại hoặc list (`source`, `estimated`). Chỉ tính phần còn lại sau giờ Focus. Việc riêng tư của nhân viên chỉ có giờ (`private_min`, tên null). Người không phải nhân viên của mình: not_found.",
+    description: "Tính lúc đọc từ cấu hình hệ thống (nhóm `workload.*` ở cài đặt hệ thống). Giờ của việc theo ba tầng: giờ nhập (ô giờ dự kiến hoặc giờ cuối tên), trung vị giờ Focus của việc tên giống đã xong, giờ mặc định theo loại hoặc list (`source`, `estimated`). Chỉ tính phần còn lại sau giờ Focus. Việc riêng tư của nhân viên chỉ có giờ (`private_min`, tên null). Người không phải nhân viên của mình: not_found.",
     permission: READ,
     aiAllowed: true,
     input: WorkloadInput,
@@ -492,7 +492,7 @@ export const workspaceWorkloadOperations = [
   }),
   defineQuery({
     name: "workspace.workload.staff",
-    summary: "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa ước giờ, chưa có hạn, quá hạn. Phân trang 20 người mỗi trang (`page` từ 1; `total` là tổng số người, sắp theo tên).",
+    summary: "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa có giờ dự kiến, chưa có hạn, quá hạn. Phân trang 20 người mỗi trang (`page` từ 1; `total` là tổng số người, sắp theo tên).",
     permission: READ,
     aiAllowed: true,
     input: WorkloadStaffInput,

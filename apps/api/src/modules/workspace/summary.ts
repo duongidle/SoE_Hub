@@ -200,7 +200,7 @@ function summaryText(s: Omit<z.infer<typeof SummaryOut>, "text"> & { text?: stri
     const top = s.focus.by_task.find((t) => t.name && !t.is_private);
     out += ` Focus ${hm(s.focus.total_sec)} trong ${s.focus.sessions} phiên${top ? `, nhiều nhất ở "${top.name}" (${hm(top.sec)})` : ""}.`;
   }
-  if (s.estimate.tasks > 0) out += ` Giờ ước ${minText(s.estimate.estimate_min)} so với giờ thực ${minText(s.estimate.actual_min)} (${s.estimate.tasks} việc có cả hai).`;
+  if (s.estimate.tasks > 0) out += ` Giờ dự kiến ${minText(s.estimate.estimate_min)} so với giờ thực tế ${minText(s.estimate.actual_min)} (${s.estimate.tasks} việc có cả hai).`;
   if (s.due_moves > 0) out += ` Dời hạn ${s.due_moves} lần.`;
   return out;
 }

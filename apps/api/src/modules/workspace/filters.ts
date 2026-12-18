@@ -331,7 +331,7 @@ async function refine(env: Env, c: FilterCondition): Promise<FilterCondition> {
       return out(Array.isArray(c.value) ? vals : vals[0]);
     }
     case "estimate": {
-      const vals = raw.map((x) => minutesOf(x) ?? fail("Giờ ước lượng cần số phút hoặc dạng 30m, 1.5h."));
+      const vals = raw.map((x) => minutesOf(x) ?? fail("Giờ dự kiến cần số phút hoặc dạng 30m, 1.5h."));
       return out(Array.isArray(c.value) ? vals : vals[0]);
     }
     default: {

@@ -55,7 +55,7 @@ export const overText = (d: Pick<WDay, "overloaded" | "over_min">): string => (d
 /** "Th 2", "CN" and "09/12". */
 export const dayLabel = (date: string): { weekday: string; dm: string } => ({ weekday: weekdayName(isoWeekday(date)), dm: `${date.slice(8, 10)}/${date.slice(5, 7)}` });
 
-export const SOURCE_LABEL: Record<WTask["source"], string> = { estimate: "Bạn nhập", name: "Giờ ghi trong tên", focus: "Trung vị giờ Focus", default: "Chưa ước giờ (tính tạm)", plan: "Theo Lịch làm" };
+export const SOURCE_LABEL: Record<WTask["source"], string> = { estimate: "Bạn nhập", name: "Giờ ghi trong tên", focus: "Trung vị giờ Focus", default: "Chưa có giờ dự kiến (tính tạm)", plan: "Theo Lịch làm" };
 
 const toMin = (hhmm: string): number => Number(hhmm.slice(0, 2)) * 60 + Number(hhmm.slice(3, 5));
 

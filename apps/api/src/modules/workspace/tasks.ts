@@ -251,7 +251,7 @@ export const CreateInput = z.object({
   due_time: TimeStr.nullish(),
   plan_start: IsoTime.nullish(),
   plan_end: IsoTime.nullish(),
-  estimate_min: z.number().int().min(5).max(60 * 999).refine((n) => n % 5 === 0, "Giờ ước lượng theo bước 5 phút.").nullish(),
+  estimate_min: z.number().int().min(5).max(60 * 999).refine((n) => n % 5 === 0, "Giờ dự kiến theo bước 5 phút.").nullish(),
   watcher_ids: z.array(Uuid).max(MAX_WATCHERS).default([]),
   meeting: MeetingInfo.nullish(),
   human_only: z.boolean().default(false),
@@ -385,7 +385,7 @@ export const UpdateInput = z.object({
   due_time: TimeStr.nullable().optional(),
   plan_start: IsoTime.nullable().optional(),
   plan_end: IsoTime.nullable().optional(),
-  estimate_min: z.number().int().min(5).max(60 * 999).refine((n) => n % 5 === 0, "Giờ ước lượng theo bước 5 phút.").nullable().optional(),
+  estimate_min: z.number().int().min(5).max(60 * 999).refine((n) => n % 5 === 0, "Giờ dự kiến theo bước 5 phút.").nullable().optional(),
   meeting: MeetingInfo.nullable().optional(),
 });
 export type UpdateInputT = z.infer<typeof UpdateInput>;

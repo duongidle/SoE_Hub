@@ -316,7 +316,7 @@ describe("Summary", () => {
     expect(s.text).toContain("còn 2 việc quá hạn");
     expect(s.text).toContain("Focus 2 giờ 20 phút trong 3 phiên");
     expect(s.text).toContain('"Xong 1"');
-    expect(s.text).toContain("Giờ ước 1 giờ 30 phút so với giờ thực 2 giờ 10 phút");
+    expect(s.text).toContain("Giờ dự kiến 1 giờ 30 phút so với giờ thực tế 2 giờ 10 phút");
     expect(s.text).toContain("Dời hạn 1 lần");
 
     // day, week and month cover the right days; a week is Monday to Sunday

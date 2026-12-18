@@ -99,7 +99,7 @@ export function TaskRow({ task, today, me, listName, showAssignee, missing, onOp
         {!!task.child_total && <span className="inline-flex shrink-0 items-center gap-1 text-xs tabular-nums text-muted-foreground"><ListChecks size={12} aria-hidden />{task.child_done ?? 0}/{task.child_total}</span>}
         {task.recurrence_id && <Repeat size={12} className="shrink-0 text-muted-foreground" aria-label="Việc lặp" />}
         <span className="flex-1" />
-        {!missing && (focus || est) ? <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline" title={focus ? "Giờ Focus của bạn / giờ ước" : "Giờ ước"} data-testid={focus ? "row-focus" : undefined}>{focus ? (est ? `${focus}/${est}` : focus) : est}</span> : null}
+        {!missing && (focus || est) ? <span className="hidden shrink-0 text-xs tabular-nums text-muted-foreground sm:inline" title={focus ? "Giờ Focus của bạn / giờ dự kiến" : "Giờ dự kiến"} data-testid={focus ? "row-focus" : undefined}>{focus ? (est ? `${focus}/${est}` : focus) : est}</span> : null}
         {!missing && task.priority && <span className="sr-only">Ưu tiên {PRIORITY_LABEL[task.priority]}</span>}
         {!missing && listName && <span className="hidden max-w-[9rem] shrink-0 truncate text-xs text-muted-foreground sm:inline">{listName}</span>}
         {!missing && <span className="hidden min-w-[70px] justify-end sm:inline-flex"><DueChip task={task} today={today} /></span>}

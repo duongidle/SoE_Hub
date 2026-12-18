@@ -199,7 +199,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
     <div className="flex flex-wrap items-center gap-1.5" data-testid="quick-preview" aria-label="Phần đã nhận diện">
       {showDue && <Chip icon={CalendarClock} label="hạn" onDrop={() => drop("date", "time")}>{dueText(p.due_date, null, p.today)}{p.due_time ? ` ${p.due_time}` : ""}</Chip>}
       {showRange && <Chip icon={Clock} label="lịch làm" onDrop={() => drop("range")}>{vnTime(p.plan_start!)}{p.plan_end ? `–${vnTime(p.plan_end)}` : ""}</Chip>}
-      {p.estimate_min && !dropped.has("estimate") && <Chip icon={Timer} label="giờ ước lượng" onDrop={() => drop("estimate")}>{estimateText(p.estimate_min)}</Chip>}
+      {p.estimate_min && !dropped.has("estimate") && <Chip icon={Timer} label="giờ dự kiến" onDrop={() => drop("estimate")}>{estimateText(p.estimate_min)}</Chip>}
       {p.priority && !dropped.has("priority") && <Chip icon={Flag} label="ưu tiên" onDrop={() => drop("priority")}>{PRIORITY_LABEL[p.priority]}</Chip>}
       {p.recurrence && !dropped.has("recurrence") && <Chip icon={Repeat} label="lặp" onDrop={() => drop("recurrence")}>{recurrenceText(p.recurrence.rule)}</Chip>}
       {!dropped.has("tag") && p.resolved_tags.filter((t) => !dropped.has(`tag:${t.name.toLowerCase()}`)).map((t) => <Chip key={t.name} icon={Hash} label={t.name} onDrop={() => drop(`tag:${tagName(t.name)}`)}>{t.name}{t.tag_id ? "" : " (tag riêng mới)"}</Chip>)}
@@ -306,9 +306,9 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
           {REPEATS.map((r) => <MenuItem key={r.label} onSelect={() => patchManual({ recurrence: r.rule })}>{r.label}</MenuItem>)}
           <MenuItem onSelect={() => patchManual({ recurrence: null })}>Không lặp</MenuItem>
         </Menu>
-        <Menu align="start" trigger={<Slot icon={Timer} label="Giờ ước" value={estEff ? estimateText(estEff) : null} />}>
+        <Menu align="start" trigger={<Slot icon={Timer} label="Giờ dự kiến" value={estEff ? estimateText(estEff) : null} />}>
           {ESTIMATE_CHOICES.map((m) => <MenuItem key={m} onSelect={() => patchManual({ estimate: m })}>{estimateText(m)}</MenuItem>)}
-          <MenuItem onSelect={() => patchManual({ estimate: null })}>Chưa ước</MenuItem>
+          <MenuItem onSelect={() => patchManual({ estimate: null })}>Chưa có</MenuItem>
         </Menu>
       </div>
       {chips}
@@ -345,7 +345,7 @@ export function QuickAdd({ defaults = {}, autoFocus, onCreated, extended, onCanc
         <summary className="cursor-pointer select-none">Gõ nhanh</summary>
         <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
           <dt>mai, t6, 25/12</dt><dd>hạn</dd><dt>15h, 15h-17h</dt><dd>giờ, lịch làm</dd><dt>!cao !tb !thấp</dt><dd>ưu tiên</dd><dt>@tên</dt><dd>người nhận</dd>
-          <dt>~</dt><dd>chọn list</dd><dt>$</dt><dd>chọn deal</dd><dt>#tag</dt><dd>tag</dd><dt>30p, 1h30</dt><dd>giờ ước</dd><dt>mỗi t2</dt><dd>lặp</dd>
+          <dt>~</dt><dd>chọn list</dd><dt>$</dt><dd>chọn deal</dd><dt>#tag</dt><dd>tag</dd><dt>30p, 1h30</dt><dd>giờ dự kiến</dd><dt>mỗi t2</dt><dd>lặp</dd>
         </dl>
       </details>
       <div className="flex flex-wrap items-center gap-3 border-t border-border-soft bg-sidebar px-5 py-3 -mx-5 -mb-5">

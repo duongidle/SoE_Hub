@@ -171,7 +171,7 @@ export const workspacePersonalOperations = [
 
   defineQuery({
     name: "workspace.summary.get",
-    summary: "Summary của tôi theo ngày, tuần, tháng hoặc khoảng tuỳ chọn: số việc xong, quá hạn, giờ Focus theo việc/list/tag, giờ ước so với giờ thực, số lần dời hạn, kèm đoạn văn để sao chép.",
+    summary: "Summary của tôi theo ngày, tuần, tháng hoặc khoảng tuỳ chọn: số việc xong, quá hạn, giờ Focus theo việc/list/tag, giờ dự kiến so với giờ thực tế, số lần dời hạn, kèm đoạn văn để sao chép.",
     description: "Chỉ tính việc tôi nhận (kể cả việc riêng, đếm riêng). `range`: day, week (thứ Hai-Chủ nhật), month, custom (cần `from`, `to`, tối đa 366 ngày); `date` là một ngày trong kỳ (mặc định hôm nay).",
     permission: READ,
     aiAllowed: true,
@@ -182,7 +182,7 @@ export const workspacePersonalOperations = [
   }),
   defineQuery({
     name: "workspace.summary.staff",
-    summary: "Summary theo từng nhân viên của tôi (Leader, Manager): xong, quá hạn, dời hạn, giờ ước so với tổng giờ Focus của việc. Không có việc riêng tư, không có từng phiên Focus.",
+    summary: "Summary theo từng nhân viên của tôi (Leader, Manager): xong, quá hạn, dời hạn, giờ dự kiến so với tổng giờ Focus của việc. Không có việc riêng tư, không có từng phiên Focus.",
     permission: READ,
     aiAllowed: true,
     input: StaffSummaryInput,

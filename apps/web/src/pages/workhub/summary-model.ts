@@ -27,7 +27,7 @@ export function periodText(from: string, to: string): string {
 /** The share of the biggest number, for a bar (0 to 100). */
 export const barPct = (n: number, max: number): number => (max <= 0 ? 0 : Math.max(2, Math.min(100, Math.round((n / max) * 100))));
 
-/** Estimate against real time, as a short sentence: "ước 2 giờ 00 phút, làm 2 giờ 30 phút (+25%)". Null when nothing to compare. */
+/** Estimate against real time, as a short sentence: "dự kiến 2 giờ, thực tế 2 giờ 30 phút (+25%)". Null when nothing to compare. */
 export function estimateRatio(estimateMin: number, actualMin: number): number | null {
   return estimateMin > 0 ? Math.round(((actualMin - estimateMin) / estimateMin) * 100) : null;
 }

@@ -65,7 +65,7 @@ function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, on
       {open && (
         <div className="flex flex-col gap-3 px-3 pb-3">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground">
-            <span title="Việc tính theo giờ mặc định">{row.no_estimate} chưa ước giờ</span>
+            <span title="Việc tính theo giờ mặc định">{row.no_estimate} chưa có giờ dự kiến</span>
             <span title="Việc mở chưa có thời hạn">{row.unscheduled} chưa có hạn</span>
             <span className="flex-1" />
             <ShiftSelect row={row} shifts={shifts} fallback={fallback} onSet={onSet} />

@@ -142,7 +142,7 @@ test("Bảng: tổng cột số do server cộng theo đúng bộ lọc", async 
   const page = mgrS.page;
   await page.goto(url("table"));
   await page.getByTestId("table-columns").click();
-  await page.getByRole("checkbox", { name: "Ước lượng" }).check();
+  await page.getByRole("checkbox", { name: "Giờ dự kiến" }).check();
   await page.keyboard.press("Escape");
   await expect(page.getByTestId("table-totals")).toContainText("150");
   await page.getByTestId("adv-filter-btn").click(); // V1-R1: the priority filter lives in the popover of the filter icon

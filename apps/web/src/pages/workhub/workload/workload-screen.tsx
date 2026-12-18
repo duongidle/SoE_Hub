@@ -151,18 +151,17 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
 
 function Counts({ data }: { data: WorkloadData }) {
   const items = [
-    { label: "Ngày quá tải", n: data.overloaded_days, tone: "text-bad", sub: "Giờ đã xếp vượt sức chứa" },
-    { label: "Chưa ước giờ", n: data.no_estimate, tone: "text-warn", sub: "việc mở, tính theo giờ mặc định" },
-    { label: "Chưa có hạn", n: data.unscheduled, tone: "", sub: "việc mở, chưa xếp vào ngày nào" },
-    { label: "Quá hạn", n: data.overdue, tone: "text-bad", sub: "việc mở quá thời hạn" },
+    { key: "overloaded", label: "Ngày quá tải", n: data.overloaded_days, tone: "text-bad" },
+    { key: "no-estimate", label: "Việc chưa có giờ dự kiến", n: data.no_estimate, tone: "text-warn" },
+    { key: "unscheduled", label: "Việc chưa có hạn", n: data.unscheduled, tone: "" },
+    { key: "overdue", label: "Việc quá hạn", n: data.overdue, tone: "text-bad" },
   ];
   return (
     <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Tổng hợp Workload" data-testid="workload-counts">
       {items.map((i) => (
-        <div key={i.label} data-testid={`workload-count-${i.label}`} className="rounded-card bg-card p-4 shadow-surface">
+        <div key={i.key} data-testid={`workload-count-${i.key}`} className="rounded-card bg-card p-4 shadow-surface">
           <div className="text-xs text-muted-foreground">{i.label}</div>
           <div className={cn("num text-2xl font-bold tabular-nums", i.n > 0 && i.tone)}>{i.n}</div>
-          <div className="text-xs text-muted-foreground">{i.sub}</div>
         </div>
       ))}
     </div>

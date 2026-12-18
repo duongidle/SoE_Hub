@@ -31,7 +31,7 @@ export const BASE_COLUMNS: AdvColumn[] = [
   { key: "section", label: "Nhóm công việc", kind: "section" },
   { key: "folder", label: "Thư mục", kind: "folder" },
   { key: "list_status", label: "Trạng thái list", kind: "enum", options: [{ value: "active", label: "Đang chạy" }, { value: "paused", label: "Tạm dừng" }, { value: "done", label: "Xong" }, { value: "archived", label: "Lưu trữ" }] },
-  { key: "estimate", label: "Giờ ước lượng (phút)", kind: "number" },
+  { key: "estimate", label: "Giờ dự kiến (phút)", kind: "number" },
   { key: "kind", label: "Loại", kind: "enum", options: [{ value: "task", label: "Việc" }, { value: "meeting", label: "Họp" }] },
   { key: "source", label: "Nguồn", kind: "text" },
   { key: "recurring", label: "Việc lặp", kind: "bool" },

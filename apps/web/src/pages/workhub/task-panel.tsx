@@ -376,10 +376,10 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
               {t.watchers.length === 0 && !open && <span className="text-muted-foreground">Chưa có</span>}
             </Row>
             {t.kind !== "meeting" && (
-              <Row label="Giờ ước lượng">
+              <Row label="Giờ dự kiến">
                 {ownEdit || asgEdit ? (
-                  <PlainPick label="Giờ ước lượng" text={t.estimate_min ? estimateText(t.estimate_min) : "Chưa ước"} options={[{ value: "", label: "Chưa ước" }, ...ESTIMATES.map((m) => ({ value: String(m), label: estimateText(m) }))]} onPick={(v) => void upd({ estimate_min: v ? Number(v) : null })} />
-                ) : <span>{t.estimate_min ? estimateText(t.estimate_min) : "Chưa ước"}</span>}
+                  <PlainPick label="Giờ dự kiến" text={t.estimate_min ? estimateText(t.estimate_min) : "Chưa có"} options={[{ value: "", label: "Chưa có" }, ...ESTIMATES.map((m) => ({ value: String(m), label: estimateText(m) }))]} onPick={(v) => void upd({ estimate_min: v ? Number(v) : null })} />
+                ) : <span>{t.estimate_min ? estimateText(t.estimate_min) : "Chưa có"}</span>}
                 <FocusTotal focus={t.focus} />
               </Row>
             )}

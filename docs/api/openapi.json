@@ -52404,7 +52404,7 @@
     "/api/v1/workspace/tasks/{id}": {
       "patch": {
         "operationId": "workspace.task.update",
-        "summary": "Sửa các trường của một việc. Người giao sửa mọi trường; người nhận chỉ sửa ưu tiên, lịch làm, giờ ước lượng và các trường người giao còn để trống.",
+        "summary": "Sửa các trường của một việc. Người giao sửa mọi trường; người nhận chỉ sửa ưu tiên, lịch làm, giờ dự kiến và các trường người giao còn để trống.",
         "description": "Cần `version` hiện tại. Trạng thái đổi bằng các lệnh `workspace.task.status.*`. Hạn việc con không sau hạn việc cha (lỗi `due_after_parent`).",
         "tags": [
           "workspace"
@@ -72677,7 +72677,7 @@
     "/api/v1/workspace/tasks/bulk-update": {
       "post": {
         "operationId": "workspace.task.bulk_update",
-        "summary": "Sửa cùng một thay đổi cho nhiều việc (tối đa 200): ưu tiên, hạn, Lịch làm, người nhận, nhóm, list, ước lượng, giá trị trường tuỳ chỉnh, gắn/gỡ tag, đổi trạng thái (kể cả huỷ kèm lý do).",
+        "summary": "Sửa cùng một thay đổi cho nhiều việc (tối đa 200): ưu tiên, hạn, Lịch làm, người nhận, nhóm, list, giờ dự kiến, giá trị trường tuỳ chỉnh, gắn/gỡ tag, đổi trạng thái (kể cả huỷ kèm lý do).",
         "description": "Từng việc đi qua đúng luật của `workspace.task.update` và `workspace.task.fields.set` (quyền riêng, kiểm riêng, lịch sử riêng). Việc lỗi không chặn việc khác: kết quả báo ok hoặc lỗi cho từng việc. Cần ít nhất một thay đổi (`changes`, `field_values`, `add_tag_ids`, `remove_tag_ids`, `status`). Trạng thái đổi sau cùng và theo luật của từng việc (ai được đổi, việc con còn mở, chuỗi duyệt): `done` của việc cần duyệt thành Chờ duyệt; `cancelled` cần `reason`.",
         "tags": [
           "workspace"
@@ -73072,7 +73072,7 @@
       "get": {
         "operationId": "workspace.filter.parse",
         "summary": "Đọc biểu thức lọc thành bộ lọc dạng cây (cùng cấu trúc với trình soạn). Sai cú pháp: ok=false kèm vị trí (pos, len).",
-        "description": "Cú pháp: `<cột> <phép> <giá trị>` nối bằng AND / OR (VÀ / HOẶC) và ngoặc (một cấp nhóm). Phép: = != < <= > >= ~ (chứa; với tag/list/người: là hoặc thuộc), !~, in (a, b), between a AND b, trống, không trống; cột có/không (inbox, lặp, có lịch làm) viết một mình. Cột: tên, loại, ưu tiên, trạng thái, hạn, lịch làm, người nhận, người giao, người duyệt, người theo dõi, ước lượng, list, nhóm, deal, nguồn, trạng thái list, thư mục, tag, [Tên trường tuỳ chỉnh]. Ngày: 2026-12-31, 31/12, hôm nay, mai, qua, 7d, -3d, 2w. Người: tên hoặc tôi. Tag cha gồm cả tag con. Tên tìm không phân biệt dấu.",
+        "description": "Cú pháp: `<cột> <phép> <giá trị>` nối bằng AND / OR (VÀ / HOẶC) và ngoặc (một cấp nhóm). Phép: = != < <= > >= ~ (chứa; với tag/list/người: là hoặc thuộc), !~, in (a, b), between a AND b, trống, không trống; cột có/không (inbox, lặp, có lịch làm) viết một mình. Cột: tên, loại, ưu tiên, trạng thái, hạn, lịch làm, người nhận, người giao, người duyệt, người theo dõi, giờ dự kiến (cũng nhận ước lượng), list, nhóm, deal, nguồn, trạng thái list, thư mục, tag, [Tên trường tuỳ chỉnh]. Ngày: 2026-12-31, 31/12, hôm nay, mai, qua, 7d, -3d, 2w. Người: tên hoặc tôi. Tag cha gồm cả tag con. Tên tìm không phân biệt dấu.",
         "tags": [
           "workspace"
         ],
@@ -79249,7 +79249,7 @@
     "/api/v1/workspace/summary": {
       "get": {
         "operationId": "workspace.summary.get",
-        "summary": "Summary của tôi theo ngày, tuần, tháng hoặc khoảng tuỳ chọn: số việc xong, quá hạn, giờ Focus theo việc/list/tag, giờ ước so với giờ thực, số lần dời hạn, kèm đoạn văn để sao chép.",
+        "summary": "Summary của tôi theo ngày, tuần, tháng hoặc khoảng tuỳ chọn: số việc xong, quá hạn, giờ Focus theo việc/list/tag, giờ dự kiến so với giờ thực tế, số lần dời hạn, kèm đoạn văn để sao chép.",
         "description": "Chỉ tính việc tôi nhận (kể cả việc riêng, đếm riêng). `range`: day, week (thứ Hai-Chủ nhật), month, custom (cần `from`, `to`, tối đa 366 ngày); `date` là một ngày trong kỳ (mặc định hôm nay).",
         "tags": [
           "workspace"
@@ -79632,7 +79632,7 @@
     "/api/v1/workspace/summary/staff": {
       "get": {
         "operationId": "workspace.summary.staff",
-        "summary": "Summary theo từng nhân viên của tôi (Leader, Manager): xong, quá hạn, dời hạn, giờ ước so với tổng giờ Focus của việc. Không có việc riêng tư, không có từng phiên Focus.",
+        "summary": "Summary theo từng nhân viên của tôi (Leader, Manager): xong, quá hạn, dời hạn, giờ dự kiến so với tổng giờ Focus của việc. Không có việc riêng tư, không có từng phiên Focus.",
         "tags": [
           "workspace"
         ],
@@ -79879,7 +79879,7 @@
       "get": {
         "operationId": "workspace.workload.get",
         "summary": "Workload của tôi (hoặc của một nhân viên, Leader/Manager): từng ngày trong `days` ngày từ `from` (mặc định hôm nay, 14 ngày): sức chứa còn lại, giờ họp, giờ đã xếp, quá tải, việc theo ưu tiên kèm nguồn giờ, đề xuất dời Lịch làm.",
-        "description": "Tính lúc đọc từ cấu hình hệ thống (nhóm `workload.*` ở cài đặt hệ thống). Giờ của việc theo ba tầng: giờ nhập (ô giờ ước lượng hoặc giờ cuối tên), trung vị giờ Focus của việc tên giống đã xong, giờ mặc định theo loại hoặc list (`source`, `estimated`). Chỉ tính phần còn lại sau giờ Focus. Việc riêng tư của nhân viên chỉ có giờ (`private_min`, tên null). Người không phải nhân viên của mình: not_found.",
+        "description": "Tính lúc đọc từ cấu hình hệ thống (nhóm `workload.*` ở cài đặt hệ thống). Giờ của việc theo ba tầng: giờ nhập (ô giờ dự kiến hoặc giờ cuối tên), trung vị giờ Focus của việc tên giống đã xong, giờ mặc định theo loại hoặc list (`source`, `estimated`). Chỉ tính phần còn lại sau giờ Focus. Việc riêng tư của nhân viên chỉ có giờ (`private_min`, tên null). Người không phải nhân viên của mình: not_found.",
         "tags": [
           "workspace"
         ],
@@ -80306,7 +80306,7 @@
     "/api/v1/workspace/workload/staff": {
       "get": {
         "operationId": "workspace.workload.staff",
-        "summary": "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa ước giờ, chưa có hạn, quá hạn. Phân trang 20 người mỗi trang (`page` từ 1; `total` là tổng số người, sắp theo tên).",
+        "summary": "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa có giờ dự kiến, chưa có hạn, quá hạn. Phân trang 20 người mỗi trang (`page` từ 1; `total` là tổng số người, sắp theo tên).",
         "tags": [
           "workspace"
         ],
@@ -85901,7 +85901,7 @@
     "/api/v1/workspace/quick-parse": {
       "get": {
         "operationId": "workspace.quick.parse",
-        "summary": "Nhận diện một dòng nhập nhanh: ngày giờ, khoảng giờ, ước lượng, lặp, ưu tiên, #tag, @người, ~list, $deal; trả các trường và phần tên còn lại.",
+        "summary": "Nhận diện một dòng nhập nhanh: ngày giờ, khoảng giờ, giờ dự kiến, lặp, ưu tiên, #tag, @người, ~list, $deal; trả các trường và phần tên còn lại.",
         "description": "Một bộ nhận diện cho mọi kênh. Mỗi loại chỉ nhận cụm đầu tiên. `@người` trùng nhiều người trả danh sách ứng viên, không tự chọn; `~` trả danh sách list khớp. Giờ Việt Nam. `keep_date_text`: giữ cụm ngày giờ trong tên.",
         "tags": [
           "workspace"

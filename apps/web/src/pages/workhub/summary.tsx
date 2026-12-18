@@ -111,9 +111,9 @@ function Stat({ label, sub, tone, testid, children }: { label: string; sub?: str
 }
 
 function estimateLine(e: { tasks: number; estimate_min: number; actual_min: number }): string {
-  if (e.tasks === 0) return "Chưa có việc xong nào vừa có giờ ước vừa có Focus.";
+  if (e.tasks === 0) return "Chưa có dữ liệu";
   const r = estimateRatio(e.estimate_min, e.actual_min);
-  return `${e.tasks} việc: ước ${hoursText(e.estimate_min * 60)}, làm ${hoursText(e.actual_min * 60)}${r === null ? "" : ` (${r > 0 ? "+" : ""}${r}%)`}`;
+  return `${e.tasks} việc: dự kiến ${hoursText(e.estimate_min * 60)}, thực tế ${hoursText(e.actual_min * 60)}${r === null ? "" : ` (${r > 0 ? "+" : ""}${r}%)`}`;
 }
 
 /** The Summary page: what I did in a period, counted by the server. Only my own tasks (a Leader sees the people under them in Nhân viên của tôi). */
@@ -132,7 +132,7 @@ export function SummaryScreen() {
             <Stat testid="summary-focus" label="Giờ Focus" sub={`${d.focus.sessions} phiên`}><span data-testid="summary-focus-value">{hoursText(d.focus.total_sec)}</span></Stat>
             <Stat testid="summary-moves" label="Lần dời hạn"><span data-testid="summary-moves-value">{d.due_moves}</span></Stat>
           </div>
-          <section className="rounded-card bg-card p-4 shadow-surface" data-testid="summary-estimate"><h3 className="mb-1.5 text-[15px] font-semibold">Giờ ước so với giờ thực</h3><p className="text-sm text-muted-foreground">{estimateLine(d.estimate)}</p></section>
+          <section className="rounded-card bg-card p-4 shadow-surface" data-testid="summary-estimate"><h3 className="mb-1.5 text-[15px] font-semibold">Giờ dự kiến so với giờ thực tế</h3><p className="text-sm text-muted-foreground">{estimateLine(d.estimate)}</p></section>
           <div className="grid gap-3 lg:grid-cols-2">
             <Bars testid="summary-by-task" title="Focus theo việc" rows={[...d.focus.by_task.map((r) => ({ key: r.task_id, name: r.name ?? (r.is_private ? "Việc riêng" : "Việc không còn xem được"), sec: r.sec })), ...(d.focus.no_task_sec > 0 ? [{ key: "none", name: "Không gắn việc", sec: d.focus.no_task_sec }] : [])]} />
             <Bars testid="summary-by-list" title="Focus theo list" rows={d.focus.by_list.map((r) => ({ key: r.list_id ?? "none", name: r.name ?? "Không thuộc list", sec: r.sec }))} />
@@ -157,7 +157,7 @@ export function StaffSummary() {
         <>
           <div className="overflow-x-auto rounded-card bg-card shadow-surface">
             <table className="w-full min-w-[34rem] text-sm">
-              <thead><tr className="border-b border-border-soft text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Nhân viên</th><th className="px-3 py-2 text-right font-medium">Xong</th><th className="px-3 py-2 text-right font-medium">Quá hạn</th><th className="px-3 py-2 text-right font-medium">Dời hạn</th><th className="px-3 py-2 font-medium">Giờ ước so với giờ thực</th></tr></thead>
+              <thead><tr className="border-b border-border-soft text-left text-xs text-muted-foreground"><th className="px-3 py-2 font-medium">Nhân viên</th><th className="px-3 py-2 text-right font-medium">Xong</th><th className="px-3 py-2 text-right font-medium">Quá hạn</th><th className="px-3 py-2 text-right font-medium">Dời hạn</th><th className="px-3 py-2 font-medium">Giờ dự kiến so với giờ thực tế</th></tr></thead>
               <tbody>
                 {d.people.length === 0 && <tr><td colSpan={5} className="px-3 py-4 text-muted-foreground">Chưa có nhân viên nào.</td></tr>}
                 {d.people.map((p) => (

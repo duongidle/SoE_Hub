@@ -50,7 +50,7 @@ export const workspaceFilterOperations = [
     summary: "Đọc biểu thức lọc thành bộ lọc dạng cây (cùng cấu trúc với trình soạn). Sai cú pháp: ok=false kèm vị trí (pos, len).",
     description:
       "Cú pháp: `<cột> <phép> <giá trị>` nối bằng AND / OR (VÀ / HOẶC) và ngoặc (một cấp nhóm). Phép: = != < <= > >= ~ (chứa; với tag/list/người: là hoặc thuộc), !~, in (a, b), between a AND b, trống, không trống; cột có/không (inbox, lặp, có lịch làm) viết một mình. " +
-      "Cột: tên, loại, ưu tiên, trạng thái, hạn, lịch làm, người nhận, người giao, người duyệt, người theo dõi, ước lượng, list, nhóm, deal, nguồn, trạng thái list, thư mục, tag, [Tên trường tuỳ chỉnh]. Ngày: 2026-12-31, 31/12, hôm nay, mai, qua, 7d, -3d, 2w. Người: tên hoặc tôi. Tag cha gồm cả tag con. Tên tìm không phân biệt dấu.",
+      "Cột: tên, loại, ưu tiên, trạng thái, hạn, lịch làm, người nhận, người giao, người duyệt, người theo dõi, giờ dự kiến (cũng nhận ước lượng), list, nhóm, deal, nguồn, trạng thái list, thư mục, tag, [Tên trường tuỳ chỉnh]. Ngày: 2026-12-31, 31/12, hôm nay, mai, qua, 7d, -3d, 2w. Người: tên hoặc tôi. Tag cha gồm cả tag con. Tên tìm không phân biệt dấu.",
     permission: READ,
     aiAllowed: true,
     input: z.object({ expr: z.string().max(2000) }),

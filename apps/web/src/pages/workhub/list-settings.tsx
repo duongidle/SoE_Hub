@@ -79,7 +79,7 @@ function Info({ list, onGone, onClose }: { list: ListDetail; onGone: () => void;
           <Field label="Mức độ ưu tiên"><Select value={f.priority} onChange={(e) => set("priority", e.target.value)} aria-label="Mức độ ưu tiên của list"><option value="">Chưa đặt</option><option value="high">Cao</option><option value="medium">Trung bình</option><option value="low">Thấp</option></Select></Field>
           <Field label="Dạng xem mặc định"><Select value={VIEW_OPTIONS.some((o) => o.value === f.view) ? f.view : ""} onChange={(e) => set("view", e.target.value)} aria-label="Dạng xem mặc định">{VIEW_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}</Select></Field>
         </div>
-        <Field label="Giờ ước mặc định cho mỗi việc (phút)" hint="Việc chưa ước giờ tính tạm theo số này trong Workload; để trống thì dùng bảng giờ mặc định của hệ thống.">
+        <Field label="Giờ dự kiến mặc định cho mỗi việc (phút)" hint="Việc chưa có giờ dự kiến tính tạm theo số này trong Workload; để trống thì dùng bảng giờ mặc định của hệ thống.">
           <Input type="number" min={1} max={1440} step={5} value={f.estMin} onChange={(e) => set("estMin", e.target.value)} aria-label="Giờ mặc định của list (phút)" data-testid="list-default-est" />
         </Field>
         {list.kind === "team" && (

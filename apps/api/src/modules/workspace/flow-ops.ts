@@ -139,7 +139,7 @@ export function workspaceFlowOperations(cfg: Config, storage: StorageDriver) {
 
     defineQuery({
       name: "workspace.quick.parse",
-      summary: "Nhận diện một dòng nhập nhanh: ngày giờ, khoảng giờ, ước lượng, lặp, ưu tiên, #tag, @người, ~list, $deal; trả các trường và phần tên còn lại.",
+      summary: "Nhận diện một dòng nhập nhanh: ngày giờ, khoảng giờ, giờ dự kiến, lặp, ưu tiên, #tag, @người, ~list, $deal; trả các trường và phần tên còn lại.",
       description:
         "Một bộ nhận diện cho mọi kênh. Mỗi loại chỉ nhận cụm đầu tiên. `@người` trùng nhiều người trả danh sách ứng viên, không tự chọn; `~` trả danh sách list khớp. Giờ Việt Nam. `keep_date_text`: giữ cụm ngày giờ trong tên.",
       permission: READ,

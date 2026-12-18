@@ -43,7 +43,7 @@ export const WORKLOAD_SETTINGS = {
   params: {
     key: "workload.params",
     label: "Workload: sức chứa và ngưỡng",
-    description: "Sức chứa một ngày (giờ), ngưỡng quá tải (phút), phút tính cho việc vượt ước, tối đa một việc chiếm mỗi ngày, độ giống tên (%).",
+    description: "Sức chứa một ngày (giờ), ngưỡng quá tải (phút), phút tính cho việc quá giờ dự kiến, tối đa một việc chiếm mỗi ngày, độ giống tên (%).",
     schema: WorkloadParams,
     default: { capacity_hours: 8, overload_margin_min: 15, overrun_min: 15, per_task_day_min: 240, name_similarity_pct: 60 },
   } satisfies SettingDef<WorkloadParamsT>,
@@ -85,7 +85,7 @@ export const WORKLOAD_SETTINGS = {
   hours: {
     key: "workload.default_hours",
     label: "Workload: giờ mặc định theo loại",
-    description: "Việc chưa ước giờ tính tạm theo bảng này; dòng khớp đầu tiên thắng (từ khoá hoặc tag, rồi giờ mặc định của list, rồi dòng 'Việc khác').",
+    description: "Việc chưa có giờ dự kiến tính tạm theo bảng này; dòng khớp đầu tiên thắng (từ khoá hoặc tag, rồi giờ mặc định của list, rồi dòng 'Việc khác').",
     schema: z.array(HoursRule).min(1).max(30),
     default: [
       { name: "Họp catchup", kind: "meeting", keywords: ["catchup", "catch up"], tags: ["catchup"], minutes: 30 },

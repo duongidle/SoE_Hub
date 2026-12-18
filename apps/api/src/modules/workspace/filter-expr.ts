@@ -32,7 +32,7 @@ const ALIASES: Record<string, string[]> = {
   assigner: ["nguoi giao", "assigner", "giao"],
   approver: ["nguoi duyet", "approver"],
   watcher: ["nguoi theo doi", "theo doi", "watcher"],
-  estimate: ["uoc luong", "gio uoc luong", "estimate"],
+  estimate: ["gio du kien", "uoc luong", "gio uoc luong", "estimate"],
   list: ["list", "danh sach"],
   section: ["nhom", "nhom cong viec", "section"],
   deal: ["deal"],
@@ -289,7 +289,7 @@ export function parseExpr(text: string): { tree: FilterNode; positions: Position
 
 const LABEL: Record<string, string> = {
   name: "tên", kind: "loại", priority: "ưu tiên", status: "trạng thái", due: "hạn", plan: "lịch làm", assignee: "người nhận", assigner: "người giao", approver: "người duyệt",
-  watcher: "người theo dõi", estimate: "ước lượng", list: "list", section: "nhóm", deal: "deal", source: "nguồn", list_status: "trạng thái list", folder: "thư mục", tag: "tag",
+  watcher: "người theo dõi", estimate: "giờ dự kiến", list: "list", section: "nhóm", deal: "deal", source: "nguồn", list_status: "trạng thái list", folder: "thư mục", tag: "tag",
   recurring: "lặp", has_plan: "có lịch làm", inbox: "inbox",
 };
 const VALUE_LABEL: Record<string, Record<string, string>> = {

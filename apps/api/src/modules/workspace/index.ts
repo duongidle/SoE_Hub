@@ -127,7 +127,7 @@ export const workspaceOperations = [
 
   defineCommand({
     name: "workspace.task.update",
-    summary: "Sửa các trường của một việc. Người giao sửa mọi trường; người nhận chỉ sửa ưu tiên, lịch làm, giờ ước lượng và các trường người giao còn để trống.",
+    summary: "Sửa các trường của một việc. Người giao sửa mọi trường; người nhận chỉ sửa ưu tiên, lịch làm, giờ dự kiến và các trường người giao còn để trống.",
     description: "Cần `version` hiện tại. Trạng thái đổi bằng các lệnh `workspace.task.status.*`. Hạn việc con không sau hạn việc cha (lỗi `due_after_parent`).",
     permission: WRITE,
     aiAllowed: true,
