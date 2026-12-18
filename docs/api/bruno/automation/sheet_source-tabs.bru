@@ -1,0 +1,20 @@
+meta {
+  name: automation.sheet_source.tabs
+  type: http
+  seq: 39
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-sheet-sources/{{id}}/tabs
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Các trang tính (tab) của một file nguồn, đọc từ Google bằng tài khoản người chọn file. Chỉ người được dùng nguồn này.
+  Quyền: `automation:automation:use`.
+}

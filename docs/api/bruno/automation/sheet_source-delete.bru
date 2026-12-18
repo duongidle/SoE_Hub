@@ -1,0 +1,25 @@
+meta {
+  name: automation.sheet_source.delete
+  type: http
+  seq: 38
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/automation-sheet-sources/{{id}}
+  body: none
+  auth: none
+}
+
+params:query {
+  version: 1
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Idempotency-Key: {{$guid}}
+}
+
+docs {
+  Bỏ một file Google Sheet khỏi danh sách nguồn. Bước đang dùng nó báo lỗi cho tới khi chọn file khác.
+  Quyền: `automation:automation:use`.
+}

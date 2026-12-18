@@ -86,6 +86,10 @@ const fake: GoogleApi = {
   searchDirectory: async () => [],
   listPeerEvents: async () => null,
   freeBusy: async () => [],
+  sheetMeta: async () => null,
+  sheetRead: async () => [],
+  sheetAppend: async () => ({ updatedRange: "" }),
+  sheetWrite: async () => {},
 };
 
 beforeAll(async () => {

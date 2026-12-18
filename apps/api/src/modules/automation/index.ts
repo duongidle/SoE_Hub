@@ -17,6 +17,8 @@ import { AUTOMATION_OPERATIONS, isOperationOfferedToAutomation, operationApp, op
 import { checkFlow, FlowIssueSchema, parseFlowStructure, type CheckEnv, type FlowIssue } from "./publish-check";
 import { ensureWebhooks } from "./webhooks";
 import { SAMPLE_NAMES } from "./samples";
+import { assertSourcesInScope, sheetIssues } from "./sheet-check";
+import { resetSheetCursor } from "./sheet";
 import { nextScheduleRun, type ScheduleConfig } from "./maintenance";
 import { AUTOMATION_TEMPLATES, TEMPLATE_KEYS } from "./templates";
 import type { Config } from "../../config";
@@ -34,6 +36,8 @@ export { claimRun, executeRun, processQueuedRuns, resumeStaleRuns, startAutomati
 export { ensureTreeSamples, ensureTreeSamplesForAllTrees } from "./samples";
 export { purgeRuns, runScheduleTick, runDateOffsetTick } from "./maintenance";
 export { automationConnectionOperations } from "./connections";
+export { automationSheetOperations } from "./sheet-ops";
+export { bindSheetConfig } from "./sheet";
 export { automationWebhookOperations, registerHookRoutes } from "./webhooks";
 export { closeJsPool, setJsPoolSize } from "./js-pool";
 
@@ -223,8 +227,16 @@ async function detail(db: Executor, a: AutomationRow) {
 }
 
 /** Connections never travel in an export or an import (they belong to a scope); a draft keeps its own. */
+/** An export or an import never carries what belongs to a scope: the key of an HTTP step, the Google Sheet file of a Sheet step (it is chosen again by whoever uses the flow). */
 function stripConnections(flow: Flow): Flow {
-  return { ...flow, nodes: flow.nodes.map((n) => (n.type === "http.request" && n.config.connection_id !== undefined ? { ...n, config: { ...n.config, connection_id: undefined } } : n)) };
+  return {
+    ...flow,
+    nodes: flow.nodes.map((n) => {
+      if (n.type === "http.request" && n.config.connection_id !== undefined) return { ...n, config: { ...n.config, connection_id: undefined } };
+      if ((n.type.startsWith("sheet.") || n.type === "trigger.sheet.row_added") && n.config.source_id !== undefined) return { ...n, config: { ...n.config, source_id: undefined, sheet_id: undefined } };
+      return n;
+    }),
+  };
 }
 function structureOrThrow(raw: unknown): Flow {
   const r = parseFlowStructure(raw);
@@ -240,6 +252,12 @@ const newEtag = (): string => newId();
 
 export const automationOperations = (registry: () => Registry, config: Config) => {
   const env = registryEnv(registry);
+  /** The plain check of the flow and the ones that need the database and Google (the Sheet nodes). */
+  const allIssues = async (db: Executor, row: AutomationRow, e: CheckEnv): Promise<FlowIssue[]> => {
+    const base = checkFlow(row.draft, e, row.kind as "tree" | "personal");
+    const p = parseFlowStructure(row.draft);
+    return p.ok ? [...base, ...(await sheetIssues(db, config, row, p.flow))] : base;
+  };
   return [
     defineQuery({
       name: "automation.automation.list",
@@ -351,6 +369,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
           await assertTreeManager(ctx.db, treeManagerId);
         }
         const flow = i.flow === undefined ? EMPTY_FLOW : structureOrThrow(i.flow);
+        await assertSourcesInScope(ctx.db, { kind: i.kind, ownerUserId: ownerId, treeManagerId }, flow);
         const [row] = await ctx.db
           .insert(automations)
           .values({ kind: i.kind, ownerUserId: ownerId, treeManagerId, name: i.name, description: i.description ?? null, settings: AutomationSettingsSchema.parse(i.settings ?? {}), draft: flow, draftEtag: newEtag(), createdBy: w.userId, updatedBy: w.userId })
@@ -434,6 +453,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
       handler: async (ctx, i) => {
         const { row, who: w } = await load(ctx, i.id);
         const flow = structureOrThrow(i.flow);
+        await assertSourcesInScope(ctx.db, row, flow);
         const etag = newEtag();
         const upd = await ctx.db
           .update(automations)
@@ -458,7 +478,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
       http: { method: "GET", path: "/automations/:id/publish-check" },
       handler: async (ctx, i) => {
         const { row } = await load(ctx, i.id);
-        const issues = checkFlow(row.draft, env, row.kind as "tree" | "personal");
+        const issues = await allIssues(ctx.db, row, env);
         return { ok: issues.length === 0, issues };
       },
     }),
@@ -476,13 +496,14 @@ export const automationOperations = (registry: () => Registry, config: Config) =
       handler: async (ctx, i) => {
         const { row, who: w } = await load(ctx, i.id);
         if (row.draftEtag !== i.etag) throw new AppError("conflict", "Bản nháp đã đổi sau lần kiểm. Tải lại rồi phát hành.", { reason: "draft_etag", current_etag: row.draftEtag });
-        const issues = checkFlow(row.draft, env, row.kind as "tree" | "personal");
+        const issues = await allIssues(ctx.db, row, env);
         if (issues.length) throw new AppError("validation_error", `Chưa phát hành được: ${issues[0]!.message}`, { reason: "publish_check", issues: issues.slice(0, 50) as FlowIssue[], issue_count: issues.length });
         const [last] = (await ctx.db.execute(sql`SELECT coalesce(max(version), 0)::int AS v FROM automation_versions WHERE /*scope:system*/ automation_id = ${row.id}::uuid`)).rows as { v: number }[];
         const number = (last?.v ?? 0) + 1;
         const [ver] = await ctx.db.insert(automationVersions).values({ automationId: row.id, version: number, flow: row.draft, publishedBy: w.userId }).returning();
         const status = row.status === "draft" ? "active" : row.status;
         await ctx.db.update(automations).set({ publishedVersionId: ver!.id, status, pausedReason: status === "active" ? null : row.pausedReason, version: sql`${automations.version} + 1`, updatedAt: sql`now()`, updatedBy: w.userId }).where(and(systemScope(), eq(automations.id, row.id)));
+        await resetSheetCursor(ctx.db, row.id);
         await ctx.emit("automation.automation.published", { aggregateType: "automation", aggregateId: row.id, payload: lifecyclePayload(row, { version_id: ver!.id, status }) });
         ctx.audit({ type: "automation", id: row.id, details: { name: row.name, version: number } });
         await tellTreeOwner(ctx, w, row, `phát hành phiên bản ${number} của`, stableId("publish", row.id, String(number)));
@@ -505,6 +526,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
         const { row, who: w } = await load(ctx, i.id);
         if (i.status === "active" && !row.publishedVersionId) throw new AppError("validation_error", "Phát hành ít nhất một phiên bản rồi mới bật được.", { reason: "not_published" });
         await ctx.db.update(automations).set({ status: i.status, pausedReason: i.status === "paused" ? (i.reason ?? "Tạm dừng thủ công") : null, version: sql`${automations.version} + 1`, updatedAt: sql`now()`, updatedBy: w.userId }).where(and(systemScope(), eq(automations.id, row.id)));
+        await resetSheetCursor(ctx.db, row.id);
         await ctx.emit("automation.automation.status_changed", { aggregateType: "automation", aggregateId: row.id, payload: lifecyclePayload(row, { status: i.status }) });
         ctx.audit({ type: "automation", id: row.id, details: { name: row.name, status: i.status } });
         await tellTreeOwner(ctx, w, row, i.status === "active" ? "bật" : "tạm dừng", stableId("status", row.id, ctx.requestId));

@@ -1,0 +1,24 @@
+meta {
+  name: automation.sheet_source.list
+  type: http
+  seq: 36
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-sheet-sources
+  body: none
+  auth: none
+}
+
+params:query {
+  ~scope: all
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Danh sách file Google Sheet đã chọn cho automation của tôi và của cây tôi (không có token).
+  Quyền: `automation:automation:use`.
+}

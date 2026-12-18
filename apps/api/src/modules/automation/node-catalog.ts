@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { isTriggerType, NODE_TYPES, type EdgeHandle, type NodeType } from "@soe/shared";
+import { isTriggerType, NODE_TYPES, SHEET_CELL_KINDS, type EdgeHandle, type NodeType } from "@soe/shared";
 
 /**
  * The catalog of automation nodes (design module13 5-6): for each type its group, Vietnamese name, the schema of its configuration, the branches
@@ -40,7 +40,7 @@ export interface OutputField {
   label: string;
   type: OutputType;
   children?: OutputField[];
-  dynamic?: { kind: "table_columns"; table_id: string | null } | { kind: "operation_output"; operation: string | null } | { kind: "json_sample"; sample: unknown };
+  dynamic?: { kind: "table_columns"; table_id: string | null } | { kind: "sheet_columns"; source_id: string | null; sheet_id: number | null } | { kind: "operation_output"; operation: string | null } | { kind: "json_sample"; sample: unknown };
 }
 
 export interface NodeTypeDef {
@@ -94,6 +94,18 @@ const Recipient = z.discriminatedUnion("kind", [
 /** The optional condition of a trigger or a reading step. A condition with no rule in it is the same as none (the page may leave one behind), not a problem. */
 const RowCondition = z.preprocess((v) => (v && typeof v === "object" && (v as { mode?: unknown }).mode === "rules" && Array.isArray((v as { rules?: unknown }).rules) && (v as { rules: unknown[] }).rules.length === 0 ? undefined : v), ConditionSchema.optional());
 const ColumnCodes = z.array(Text).optional();
+/** A Google Sheet file (a saved source, never a file id typed in) and one of its tabs by id: renaming a tab does not break the step. */
+const SheetRef = { source_id: Id, sheet_id: z.number({ error: MSG_PICK }).int().min(0, MSG_PICK) };
+/** A cell to write: like a Datahub value, plus the kind to write it as (design 16.3). */
+const SheetValueSpec = z.discriminatedUnion("mode", [
+  z.object({ mode: z.literal("fixed"), value: z.unknown(), as: z.enum(SHEET_CELL_KINDS).optional() }),
+  z.object({ mode: z.literal("formula"), formula: Text, as: z.enum(SHEET_CELL_KINDS).optional() }),
+]);
+const SheetValues = z.record(z.string().min(1), SheetValueSpec).refine((v) => Object.keys(v).length > 0, "Chưa chọn cột nào để ghi.");
+const sheetFields = (c: Record<string, unknown>): OutputField[] => [
+  f("row_number", "Số dòng trong trang tính", "number"),
+  f("row", "Các cột của dòng", "json", { dynamic: { kind: "sheet_columns", source_id: typeof c.source_id === "string" ? c.source_id : null, sheet_id: typeof c.sheet_id === "number" ? c.sheet_id : null } }),
+];
 const MEANINGS = ["open", "won", "lost", "disqualified", "converted", "cancelled"] as const;
 const Time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Giờ không hợp lệ.");
 const JsonSample = z.unknown().optional();
@@ -248,6 +260,14 @@ def("trigger.manual", "trigger", {
   description: "Chạy khi bấm nút, trên một hoặc nhiều dòng.",
   config: z.object({ table_id: Id.optional() }),
   outputSchema: rowFields,
+});
+
+def("trigger.sheet.row_added", "trigger", {
+  app: "google_sheet",
+  label: "Có dòng mới trong Sheet",
+  description: "Chạy khi có dòng được thêm vào cuối trang tính.",
+  config: z.object({ ...SheetRef }),
+  outputSchema: sheetFields,
 });
 
 // logic
@@ -445,6 +465,32 @@ def("code.js", "code", {
   }),
   retryable: true,
   outputSchema: (c) => [f("result", "Kết quả", "json", { dynamic: { kind: "json_sample", sample: c.output_sample ?? null } })],
+});
+
+// Google Sheet steps (design module13 16.3): look a row up, add one, change one. No delete. A write that may or may not have reached Google is never tried again (the runner's NO_RETRY holds the codes).
+def("sheet.row.find_one", "external", {
+  app: "google_sheet",
+  label: "Tìm dòng trong Sheet",
+  description: "Tìm dòng đầu tiên có một cột bằng một giá trị. Không thấy không phải lỗi.",
+  config: z.object({ ...SheetRef, column: Text, value: Text }),
+  retryable: true,
+  outputSchema: (c) => [f("found", "Đã tìm thấy", "boolean"), f("count", "Số dòng khớp", "number"), ...sheetFields(c)],
+});
+def("sheet.row.create", "external", {
+  app: "google_sheet",
+  label: "Thêm dòng vào Sheet",
+  description: "Thêm một dòng vào cuối trang tính, điền theo cột.",
+  config: z.object({ ...SheetRef, values: SheetValues }),
+  retryable: true,
+  outputSchema: sheetFields,
+});
+def("sheet.row.update", "external", {
+  app: "google_sheet",
+  label: "Sửa dòng trong Sheet",
+  description: "Tìm dòng theo một cột rồi sửa các cột đã chọn. Không thấy hoặc thấy nhiều hơn một dòng thì báo lỗi.",
+  config: z.object({ ...SheetRef, column: Text, value: Text, values: SheetValues }),
+  retryable: true,
+  outputSchema: sheetFields,
 });
 
 for (const t of NODE_TYPES) if (!defs.has(t)) throw new Error(`Danh mục node thiếu ${t}.`);

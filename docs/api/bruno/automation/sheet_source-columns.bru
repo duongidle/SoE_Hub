@@ -1,0 +1,24 @@
+meta {
+  name: automation.sheet_source.columns
+  type: http
+  seq: 40
+}
+
+get {
+  url: {{baseUrl}}/api/v1/automation-sheet-sources/{{id}}/columns
+  body: none
+  auth: none
+}
+
+params:query {
+  sheet_id: 0
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Tên các cột (dòng 1) của một trang tính của file nguồn; cột trùng tên được báo riêng. Chỉ người được dùng nguồn này.
+  Quyền: `automation:automation:use`.
+}

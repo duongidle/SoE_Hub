@@ -30,6 +30,7 @@ export const TRIGGER_TYPES = [
   "trigger.schedule",
   "trigger.webhook",
   "trigger.manual",
+  "trigger.sheet.row_added",
 ] as const;
 
 export const STEP_TYPES = [
@@ -57,7 +58,14 @@ export const STEP_TYPES = [
   "http.request",
   "webhook.respond",
   "code.js",
+  "sheet.row.find_one",
+  "sheet.row.create",
+  "sheet.row.update",
 ] as const;
+
+/** The kinds a cell of a Google Sheet can be written as (design module13 16.3): none given = a number or a boolean stays, anything else is text. */
+export const SHEET_CELL_KINDS = ["text", "number", "boolean", "date", "datetime"] as const;
+export type SheetCellKind = (typeof SHEET_CELL_KINDS)[number];
 
 export const NODE_TYPES = [...TRIGGER_TYPES, ...STEP_TYPES] as const;
 export type NodeType = (typeof NODE_TYPES)[number];

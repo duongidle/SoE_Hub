@@ -149,6 +149,61 @@ export const automationConnections = pgTable(
   (t) => [index("automation_connections_owner_idx").on(t.ownerUserId), index("automation_connections_tree_idx").on(t.treeManagerId)],
 );
 
+/**
+ * A Google Sheet file an automation may use (design module13 16.2). Scope as for connections (`personal` of the owner, `tree` of a Manager). `pickedBy` is the person who picked the file
+ * (from the session, never from the client): every read and write runs with THEIR Google account. No token is kept here.
+ */
+export const automationSheetSources = pgTable(
+  "automation_sheet_sources",
+  {
+    ...standardColumns(),
+    kind: text("kind").notNull(),
+    ownerUserId: uuid("owner_user_id").references(() => users.id),
+    treeManagerId: uuid("tree_manager_id").references(() => users.id),
+    pickedBy: uuid("picked_by")
+      .notNull()
+      .references(() => users.id),
+    fileId: text("file_id").notNull(),
+    name: text("name").notNull(),
+  },
+  (t) => [index("automation_sheet_sources_owner_idx").on(t.ownerUserId), index("automation_sheet_sources_tree_idx").on(t.treeManagerId)],
+);
+
+/**
+ * Where the trigger "Có dòng mới" of one automation stands in its sheet (design module13 16.4). One row per automation; `epoch` changes whenever the mark is taken again (published, switched on
+ * again, file or tab changed, rows removed above it), so a run key `sheet:<epoch>:<row>` never repeats for a row that was not run.
+ */
+export const automationSheetCursors = pgTable(
+  "automation_sheet_cursors",
+  {
+    automationId: uuid("automation_id")
+      .primaryKey()
+      .references(() => automations.id),
+    versionId: uuid("version_id").notNull(),
+    nodeId: text("node_id").notNull(),
+    sourceId: uuid("source_id").notNull(),
+    sheetId: integer("sheet_id").notNull(),
+    epoch: uuid("epoch").notNull(),
+    /** The last row (1-based) already handled; 1 = only the header row. */
+    cursor: integer("cursor").notNull(),
+    /** Fingerprint of the cells of the row at `cursor`: tells that rows above were removed. */
+    fingerprint: text("fingerprint").notNull(),
+    headerHash: text("header_hash").notNull(),
+    /** Rows seen at the last look and not run yet: [{ row, fp }]. A row runs when it is the same at the next look. */
+    pending: jsonb("pending")
+      .notNull()
+      .default(sql`'[]'::jsonb`),
+    /** `ok` | `error` (the trigger stops until the cause is fixed; looked at again every half hour). */
+    status: text("status").notNull().default("ok"),
+    errorCode: text("error_code"),
+    errorMessage: text("error_message"),
+    errorSince: timestamp("error_since", { withTimezone: true, mode: "date" }),
+    nextPollAt: timestamp("next_poll_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("automation_sheet_cursors_poll_idx").on(t.nextPollAt)],
+);
+
 /** The incoming URL `/hooks/<path_code>` of a webhook trigger node. */
 export const automationWebhooks = pgTable(
   "automation_webhooks",
@@ -168,3 +223,5 @@ export const automationWebhooks = pgTable(
 export type AutomationRow = typeof automations.$inferSelect;
 export type AutomationVersionRow = typeof automationVersions.$inferSelect;
 export type AutomationRunRow = typeof automationRuns.$inferSelect;
+export type AutomationSheetSourceRow = typeof automationSheetSources.$inferSelect;
+export type AutomationSheetCursorRow = typeof automationSheetCursors.$inferSelect;

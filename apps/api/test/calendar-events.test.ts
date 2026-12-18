@@ -104,6 +104,10 @@ const fake: GoogleApi = {
   searchDirectory: async () => [],
   listPeerEvents: async () => null,
   freeBusy: async () => [],
+  sheetMeta: async () => null,
+  sheetRead: async () => [],
+  sheetAppend: async () => ({ updatedRange: "" }),
+  sheetWrite: async () => {},
 };
 function structuredCloneOf<T>(v: T): T {
   return JSON.parse(JSON.stringify(v)) as T;

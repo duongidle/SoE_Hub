@@ -21,7 +21,7 @@ import { knowledgeOperations } from "./knowledge/ops";
 import { aihubOperations } from "./aihub/ops";
 import { setOperations } from "./aihub/sets";
 import { feedbackOperations } from "./feedback";
-import { automationConnectionOperations, automationEvents, automationOperations, automationRunOperations, automationWebhookOperations } from "./automation";
+import { automationConnectionOperations, automationSheetOperations, automationEvents, automationOperations, automationRunOperations, automationWebhookOperations } from "./automation";
 import { workspaceCommentOperations, workspaceDueOperations, workspaceEvents, workspaceFieldOperations, inboxPrefsOperations, workspaceFlowOperations, workspaceListOperations, workspaceOperations, workspaceTemplateOperations, workspaceVersionOperations, workspaceViewOperations, workspaceFilterOperations, workspacePersonalOperations, workspaceWorkloadOperations, workspaceHealthOperations, workspaceDepartedOperations, workspaceMetricSourceOperations, workspaceDocOperations, workspaceGoogleOperations, registerWorkspaceTrash } from "./workspace";
 import { publishOperations } from "./publish/ops";
 import { guestEvents, guestOperations } from "./guest";
@@ -64,6 +64,7 @@ export function buildRegistry(deps: ModuleDeps): { registry: Registry; events: E
     ...feedbackOperations(deps.config, deps.storage),
     ...automationOperations(() => registry, deps.config),
     ...automationConnectionOperations(deps.config),
+    ...automationSheetOperations(deps.config),
     ...automationWebhookOperations(deps.config),
     ...automationRunOperations(() => registry),
     ...workspaceOperations,

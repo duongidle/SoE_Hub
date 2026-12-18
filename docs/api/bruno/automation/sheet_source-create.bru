@@ -1,0 +1,30 @@
+meta {
+  name: automation.sheet_source.create
+  type: http
+  seq: 37
+}
+
+post {
+  url: {{baseUrl}}/api/v1/automation-sheet-sources
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "kind": "tree",
+    "file_id": "file_id",
+    "tree_manager_id": "{{tree_manager_id}}"
+  }
+}
+
+docs {
+  Lưu một file Google Sheet đã chọn bằng hộp chọn file Google làm nguồn cho automation. Mọi lần đọc và ghi sau này chạy bằng tài khoản Google của người chọn.
+  Quyền: `automation:automation:use`.
+}

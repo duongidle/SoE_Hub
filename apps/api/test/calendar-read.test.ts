@@ -61,6 +61,10 @@ const fake: GoogleApi = {
   },
   listPeerEvents: async (_t, email) => peers.get(email) ?? null,
   freeBusy: async (_t, emails) => emails.map((e) => busy.get(e) ?? { email: e, ok: false, busy: [] }),
+  sheetMeta: async () => null,
+  sheetRead: async () => [],
+  sheetAppend: async () => ({ updatedRange: "" }),
+  sheetWrite: async () => {},
 };
 
 const link = async (who: Call, userId: string) => {
