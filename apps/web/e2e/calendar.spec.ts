@@ -589,3 +589,33 @@ test("xếp chồng như Google, chữ canh từ trên xuống, hai khối trên
   const vw = page.viewportSize()!.width;
   expect(vw - (main.x + main.width)).toBeGreaterThanOrEqual(8);
 });
+
+test("lưới mở ở 7:30: mở lần đầu, tải lại, đi từ trang khác sang; đổi tuần thì giữ chỗ; tên khoảng ngày nằm giữa hai mũi tên (10U-H)", async () => {
+  const page = leadS.page;
+  await fakeCalendar(page);
+  const top = () => page.getByTestId("cal-scroll").evaluate((el) => el.scrollTop - (parseFloat(getComputedStyle(el).paddingTop) + (450 / 60) * 56));
+  await page.goto("/lich");
+  await expect(page.getByTestId("cal-scroll")).toBeVisible();
+  await expect.poll(async () => Math.abs(await top())).toBeLessThanOrEqual(2);
+  await leadS.shot("lich-730");
+  await page.reload();
+  await expect(page.getByTestId("cal-scroll")).toBeVisible();
+  await expect.poll(async () => Math.abs(await top())).toBeLessThanOrEqual(2);
+  await page.goto("/workhub");
+  await page.getByRole("link", { name: "Lịch" }).first().click();
+  await expect(page.getByTestId("cal-scroll")).toBeVisible();
+  await expect.poll(async () => Math.abs(await top())).toBeLessThanOrEqual(2);
+  // The user's own scroll stays when the week changes.
+  await page.getByTestId("cal-scroll").evaluate((el) => { el.scrollTop = 300; });
+  await page.getByRole("button", { name: "Kỳ sau" }).click();
+  await page.waitForTimeout(500);
+  expect(await page.getByTestId("cal-scroll").evaluate((el) => el.scrollTop)).toBe(300);
+  // The title sits between the two arrows and the arrows do not move from week to week.
+  const x = async (name: string) => (await page.getByRole("button", { name }).boundingBox())!.x;
+  const t = (await page.getByTestId("cal-title").boundingBox())!;
+  expect(await x("Kỳ trước")).toBeLessThan(t.x);
+  expect(await x("Kỳ sau")).toBeGreaterThan(t.x + t.width - 1);
+  const before = await x("Kỳ sau");
+  await page.getByRole("button", { name: "Kỳ sau" }).click();
+  expect(Math.abs((await x("Kỳ sau")) - before)).toBeLessThanOrEqual(1);
+});

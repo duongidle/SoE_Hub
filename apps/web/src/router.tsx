@@ -101,7 +101,11 @@ const scrollBoxes = {
     if (samePage) return;
     for (const el of document.querySelectorAll("#noi-dung *")) {
       const { overflowY, overflowX } = getComputedStyle(el);
-      if (overflowY !== "visible" || overflowX !== "visible") yield () => el;
+      if (overflowY === "visible" && overflowX === "visible") continue;
+      // A box that opens at a place of its own (the grid of the Lịch, at 7:30) is put there, not at the top.
+      const open = (el as HTMLElement).dataset.openScroll;
+      if (open !== undefined) yield () => ({ scrollTo: () => { (el as HTMLElement).scrollTop = Number(open); } }) as unknown as Element;
+      else yield () => el;
     }
   },
 };

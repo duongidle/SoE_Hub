@@ -11,6 +11,10 @@ import { shiftMinutes, type Range } from "../workhub/workload/workload-model";
 /** The grid of the Lịch (design module10 8.3, 9.2): Ngày, N ngày, Tuần, Tháng; the hour lines, the lunch break, the line of now, the strip of whole-day items. The items themselves come from the host (Workhub tasks, Google events) as render functions. */
 
 export const HOUR_PX = 56;
+/** The grid opens with this minute of the day at the top edge of the scroll area (7:30), in every mode that has hours. */
+export const OPEN_AT_MIN = 7 * 60 + 30;
+/** Its place in the scroll area: the hours before it plus the padding above the first hour line (`pt-3`). */
+export const OPEN_SCROLL_PX = (OPEN_AT_MIN / 60) * HOUR_PX + 12;
 export const SLOT = 30;
 export const SLOT_PX = (HOUR_PX * SLOT) / 60;
 export const SLOTS = (24 * 60) / SLOT;
@@ -54,8 +58,9 @@ export function CalendarToolbar({ nav, before, after, className }: { nav: Calend
       {before}
       <button type="button" onClick={() => setAnchor(today)} className="mr-1 h-8 rounded-full border border-border bg-card px-4 text-[13px] font-medium hover:bg-border/60">Hôm nay</button>
       <button type="button" aria-label="Kỳ trước" onClick={() => step(-1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-border/60 hover:text-foreground"><ChevronLeft size={18} aria-hidden /></button>
+      {/* Between the two arrows; a fixed width for each mode (centred) so the arrows do not move when the title changes. */}
+      <h2 className={cn("max-w-full text-center text-base font-medium tabular-nums", mode === "month" ? "min-w-[7.5rem]" : mode === "day" ? "min-w-[11rem]" : "min-w-[9.5rem]")} data-testid="cal-title">{title}</h2>
       <button type="button" aria-label="Kỳ sau" onClick={() => step(1)} className="grid size-8 place-items-center rounded-full text-muted-foreground hover:bg-border/60 hover:text-foreground"><ChevronRight size={18} aria-hidden /></button>
-      <h2 className="ml-1.5 text-lg font-medium tabular-nums" data-testid="cal-title">{title}</h2>
       <span className="flex-1" />
       {after}
       {mode === "days" && <Select value={String(n)} onChange={(e) => setN(Number(e.target.value))} aria-label="Số ngày hiển thị" className="!w-auto">{Array.from({ length: 14 }, (_, i) => <option key={i} value={i + 1}>{i + 1} ngày</option>)}</Select>}
@@ -118,8 +123,10 @@ export function DayStripBox({ day, children }: { day: string; children?: React.R
 /** Ngày, N ngày, Tuần: the heads of the days, the strip of whole-day items and the hours. `column(day)` and `strip(day)` are the host's items. */
 export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCreate, onDayHead }: { days: string[]; today: string; nowMin: number; lunch?: Range; mode: CalMode; column: (day: string) => React.ReactNode; strip: (day: string) => React.ReactNode; onCreate?: (day: string, start: number, end: number) => void; /** A click on the head of a day opens that day (Ngày), like Google. */ onDayHead?: (day: string) => void }) {
   const scroller = useRef<HTMLDivElement>(null);
-  // Open an hour before now (when today is in view), else at 8:00.
-  useEffect(() => { if (scroller.current) scroller.current.scrollTop = ((days.includes(today) ? Math.max(0, nowMin - 60) : 8 * 60) / 60) * HOUR_PX; }, [mode]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The grid opens with 7:30 at the top edge of the scroll area, when the screen opens and when the mode changes; a sync, a change of week or data arriving never moves it. A page opened from another one
+  // is also "scrolled to the top" by the router after it renders (`scrollBoxes` in router.tsx): it asked this box to go to 0 and undid the line below, which is why the grid showed 0:00. The box says where
+  // it opens in `data-open-scroll` and the router puts it there instead of at 0.
+  useEffect(() => { if (scroller.current) scroller.current.scrollTop = OPEN_SCROLL_PX; }, [mode]);
   // A little room at the right edge inside the card; the head and the all-day strip keep the same gutter as the scroll area, so the column lines match from top to bottom even when the browser always shows its scrollbar.
   return (
     <div className="flex min-h-0 flex-1 flex-col pr-2 sm:pr-4" data-testid="cal-time-grid">
@@ -137,7 +144,7 @@ export function TimeGrid({ days, today, nowMin, lunch, mode, column, strip, onCr
         <div className="flex w-12 shrink-0 items-start justify-end px-1 pt-1.5 whitespace-nowrap text-[10px] text-muted-foreground">Cả ngày</div>
         {days.map((d) => <DayStripBox key={d} day={d}>{strip(d)}</DayStripBox>)}
       </div>
-      <div ref={scroller} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto pt-3 [scrollbar-gutter:stable]" data-testid="cal-scroll">
+      <div ref={scroller} data-open-scroll={OPEN_SCROLL_PX} className="contain-scroll-y min-h-[22rem] flex-1 overflow-y-auto pt-3 [scrollbar-gutter:stable]" data-testid="cal-scroll">
         <div className="flex" style={{ height: 24 * HOUR_PX }}>
           <div className="relative w-12 shrink-0">{Array.from({ length: 24 }, (_, h) => <span key={h} className="absolute right-2 -translate-y-1/2 text-[10px] leading-none tabular-nums text-muted-foreground" style={{ top: h * HOUR_PX }}>{h === 0 ? "" : `${h}:00`}</span>)}</div>
           {days.map((d) => <TimeColumn key={d} day={d} today={today} nowMin={nowMin} lunch={lunch} onCreate={onCreate}>{column(d)}</TimeColumn>)}
