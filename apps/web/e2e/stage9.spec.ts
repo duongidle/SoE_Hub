@@ -82,9 +82,9 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   await expect(lp.getByTestId("onb-editor")).toBeVisible();
   const item = lp.locator('[data-testid="ed-item"]').filter({ has: lp.locator('input[value="Gửi câu hỏi Q&A trong tuần"]') }).first();
   await expect(item).toBeVisible();
-  await chooseOption(item.locator('label:has(> span:text-is("Thứ")) [role="combobox"]'), String(dayOfWeek()));
+  await chooseOption(item.locator('label:has(> span > span:text-is("Thứ")) [role="combobox"]'), String(dayOfWeek()));
   await lp.getByTestId("plan-save").click();
-  await expect(lp.getByText("Đã lưu lộ trình.")).toBeVisible();
+  await expect(lp.getByText("Đã lưu lộ trình.").last()).toBeVisible();
 
   // A checkpoint that counts the done Workhub tasks of the person (design module10 5.5): the source select hides the form and the person column, and it is saved as `source: "workhub"`.
   await lp.getByRole("tab", { name: /^Checkpoint/ }).click();
@@ -92,14 +92,14 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   await lp.getByTestId("ed-add-cp").click();
   const cp = lp.getByTestId("ed-cp").nth(before);
   await cp.getByTestId("ed-cp-name").fill("Việc xong trên Workhub");
-  await chooseOption(cp.locator('label:has(> span:text-is("Thuộc")) [role="combobox"]'), "final");
+  await chooseOption(cp.locator('label:has(> span > span:text-is("Thuộc")) [role="combobox"]'), "final");
   await chooseOption(cp.getByTestId("cond-source"), { label: "Việc (Workhub)" });
   await expect(cp.getByTestId("cond-workhub-note")).toBeVisible();
   await expect(cp.getByTestId("form-pick")).toHaveCount(0);
-  await chooseOption(cp.locator('label:has(> span:text-is("Khoảng thời gian")) [role="combobox"]'), "plan"); // a final checkpoint has no week
+  await chooseOption(cp.locator('label:has(> span > span:text-is("Khoảng thời gian")) [role="combobox"]'), "plan"); // a final checkpoint has no week
   await cp.getByTestId("cond-threshold").fill("3");
   await lp.getByTestId("plan-save").click();
-  await expect(lp.getByText("Đã lưu lộ trình.")).toBeVisible();
+  await expect(lp.getByText("Đã lưu lộ trình.").last()).toBeVisible();
   await expect.poll(async () => {
     const plan = await leadApi.call<{ checkpoints: { name: string; conditions: { source?: string }[] }[] }>("GET", `/onboarding/plans/${planId}`);
     const k = plan.checkpoints.find((c) => c.name === "Việc xong trên Workhub");
@@ -153,6 +153,10 @@ test("Leader mở Theo dõi, vào trang nhân sự, xác nhận tay checkpoint; 
   await expect(lp.getByTestId("onb-plan-view")).toBeVisible();
   expect(lp.url()).toContain(toShort(planId));
   await lp.getByRole("tab", { name: "Kết quả" }).click();
+  // The results are folded by stage (4eadbb9c): open the folded ones, the checkpoint can be in any of them.
+  const folded = lp.locator('[data-testid="onb-stage-toggle"][aria-expanded="false"]');
+  await expect(lp.getByTestId("onb-stage-toggle").first()).toBeVisible();
+  while ((await folded.count()) > 0) await folded.first().click();
   const cp = lp.getByTestId("onb-cp").filter({ hasText: "Mockup done" });
   await cp.getByTestId("cp-confirm").click();
   await expect(cp.getByTestId("cp-confirm")).toHaveText("Bỏ xác nhận");
