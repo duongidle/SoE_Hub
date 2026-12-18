@@ -9,13 +9,14 @@ import { notify } from "@/components/ui/toast";
 import { timeNotes } from "@/lib/dashboard/time-note";
 import { createChart, dashKeys, deleteChart, getChartCsv, getDashboard, resetMyFilters, saveLayout, saveMyFilters, updateDashboard, viewDashboard } from "@/lib/dashboard/api";
 import { crossFiltersOf } from "@/lib/dashboard/chart-data";
-import { TYPE_LABELS, chartTitle } from "@/lib/dashboard/config";
+import { chartTitle } from "@/lib/dashboard/config";
 import { bottom, defaultSizeOf, minSizeOf, type Item } from "@/lib/dashboard/layout";
-import { CHART_TYPES, type ChartRecord, type ChartType, type DashFilters, type DashboardFull, type PickInfo, type ViewFilters } from "@/lib/dashboard/types";
+import { type ChartRecord, type ChartType, type DashFilters, type DashboardFull, type PickInfo, type ViewFilters } from "@/lib/dashboard/types";
 import type { DatahubBrief } from "@/lib/datahub/types";
 import { liveBus, type LiveSignal } from "@/lib/session";
 import { cn } from "@/lib/utils";
 import { ChartBody, useChartData } from "./chart-body";
+import { AddChartItems } from "./chart-preview";
 import { ChartConfigPanel } from "./chart-config";
 import { EmptyDashboard } from "./empty-dashboard";
 import { FilterBar } from "./filter-bar";
@@ -343,9 +344,7 @@ export function DashboardView({ dh, dashboardId, mode = "owner", period, mature,
     <>
       {owner && (
         <Menu trigger={<Button variant="secondary" data-testid="add-chart" className="!px-2.5 !text-xs sm:!min-h-8 sm:!py-0"><Plus size={14} aria-hidden /> Thêm biểu đồ</Button>}>
-          {CHART_TYPES.map((t) => (
-            <MenuItem key={t} onSelect={() => setEditing({ record: null, type: t as ChartType, key: Date.now() })}>{TYPE_LABELS[t]}</MenuItem>
-          ))}
+          <AddChartItems onPick={(t) => setEditing({ record: null, type: t, key: Date.now() })} />
         </Menu>
       )}
     </>
