@@ -71,14 +71,22 @@
 .gp-mine svg.line { fill: none; stroke-width: 3.2; }
 
 .gp-form { display: flex; flex-direction: column; gap: 12px; }
+.gp-entry .gp-label { margin-bottom: -6px; }
+.gp-entry .gp-btn { margin-top: 14px; }
+.gp-bar-back { justify-content: flex-start; }
+.gp-back { width: 44px; height: 44px; margin-left: -10px; border: 0; border-radius: 999px; background: transparent; color: #fff; display: inline-flex; align-items: center; justify-content: center; }
+.gp-back:active { background: rgba(255, 255, 255, 0.18); }
+.gp-back svg { width: 24px; height: 24px; }
 .gp-entry { flex: 1; justify-content: center; }
 .gp-label { font-size: 15px; font-weight: 900; color: rgba(255, 255, 255, 0.92); }
 .gp-input { width: 100%; min-height: 52px; border: 0; border-radius: 10px; padding: 0 14px; font: inherit; font-size: 20px; font-weight: 800; color: #1e1b3a; background: #fff; box-shadow: 0 4px 0 rgba(20, 8, 60, 0.35); }
 .gp-input.pin { font-size: 28px; letter-spacing: 0.25em; text-align: center; }
 .gp-btn { min-height: 52px; border: 0; border-radius: 10px; padding: 0 18px; font-size: 16px; font-weight: 900; color: #fff; background: rgba(255, 255, 255, 0.18); display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
-.gp-btn.p { background: #fff; color: var(--gt-ink2, #4c1d95); box-shadow: 0 5px 0 rgba(20, 8, 60, 0.4); }
+/* The accent is amber on every theme (all backgrounds are dark), so it never looks like the white inputs; ink on it is about 10:1. */
+.gp-btn.p { background: #fcd34d; color: #2a1060; box-shadow: 0 5px 0 rgba(20, 8, 60, 0.45); }
 .gp-btn.p:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 2px 0 rgba(20, 8, 60, 0.4); }
 .gp-btn:disabled { opacity: 0.55; cursor: not-allowed; }
+.gp-btn.p:disabled { opacity: 1; background: rgba(255, 255, 255, 0.16); color: rgba(255, 255, 255, 0.6); box-shadow: none; }
 .gp-btn svg { width: 20px; height: 20px; }
 .gp-err { background: rgba(190, 18, 60, 0.95); border-radius: 10px; padding: 8px 12px; font-weight: 800; }
 .gp-offline { position: absolute; left: 0; right: 0; bottom: 12px; margin: 0 16px; background: #fbbf24; color: #1e1b3a; border-radius: 12px; padding: 8px 12px; font-size: 13px; font-weight: 800; text-align: center; }

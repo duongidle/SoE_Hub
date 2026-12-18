@@ -12,7 +12,7 @@ import { ThemeDecor } from "./decor";
 import { themeVars } from "./theme";
 import { cleanNickname, cleanPin, isPin, type JoinOut, joinErrorText, NICKNAME_MAX, readMemory, resultOf, roomMemoryKey, storedAnswer } from "./play-model";
 import { Bar, BoardScreen, FinalScreen, IntroScreen, KickedIcon, LobbyScreen, NoticeScreen, PBtn, QuestionScreen, ResultScreen, WaitingScreen } from "./play-screens";
-import { Ban } from "lucide-react";
+import { ArrowLeft, Ban } from "lucide-react";
 
 /** `game.room.join`; the result is data, so the caller sets the state when the answer comes. */
 async function callJoin(pin: string, nickname: string): Promise<{ joined: Joined } | { error: string }> {
@@ -91,14 +91,15 @@ export function PlayPage() {
     const name = cleanNickname(nick);
     body = (
       <>
-        <Bar left={`PIN ${pin.slice(0, 3)} ${pin.slice(3)}`} right="" />
+        <div className="gp-bar gp-bar-back">
+          <button type="button" className="gp-back" onClick={leave} aria-label="Quay lại" data-testid="play-change-pin"><ArrowLeft aria-hidden /></button>
+          <span className="gp-chip">{`PIN ${pin.slice(0, 3)} ${pin.slice(3)}`}</span>
+        </div>
         <form className="gp-form gp-entry" onSubmit={(e) => { e.preventDefault(); if (name && !busy) join(pin, name); }}>
           <label className="gp-label" htmlFor="play-nick">Biệt danh</label>
           <input id="play-nick" className="gp-input" value={nick} maxLength={NICKNAME_MAX} placeholder="Biệt danh" autoComplete="off" autoFocus onChange={(e) => setNick(e.target.value)} data-testid="play-nickname" />
           {error && <p className="gp-err" role="alert" data-testid="play-error">{error}</p>}
-          <PBtn primary type="submit" disabled={!name || busy} data-testid="play-join">Vào phòng</PBtn>
-          <PBtn type="button" onClick={leave} data-testid="play-change-pin">Đổi mã PIN</PBtn>
-        </form>
+          <PBtn primary type="submit" disabled={!name || busy} data-testid="play-join">Vào phòng</PBtn>        </form>
       </>
     );
   }
