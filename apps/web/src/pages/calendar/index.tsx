@@ -209,7 +209,7 @@ export function CalendarPage() {
           <MiniMonth anchor={anchor} today={today} inView={range} onPick={(d) => { setAnchor(d); }} />
           <PeopleSearch o={overlay} />
         </div>
-        <div className="scroll-room contain-scroll-y min-h-16 flex-1 overflow-y-auto" data-testid="cal-side-groups">
+        <div className="scroll-room contain-scroll-y flex min-h-16 flex-1 flex-col gap-5 overflow-y-auto" data-testid="cal-side-groups">
           <CalendarListBox calendars={calendars} onToggle={toggle} tasksOn={tasksOn} onTasks={setTasksOn} busy={select.isPending} mine={mine} o={overlay} />
         </div>
         <TaskTray tasks={tray} onOpen={openTask} />
@@ -234,7 +234,7 @@ export function CalendarPage() {
               <TimeGrid days={days} today={today} nowMin={nowMin} lunch={lunch} mode={mode} column={column} strip={strip} onCreate={canCreate ? createAt : undefined} onDayHead={toDay} />
             )}
           </div>
-          <DragOverlay>{moves.dragging ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={chipStyle(colors.get(moves.dragging.calendar_id), true)}>{moves.dragging.title}</div> : activeTask ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={solid(mine)}>{activeTask.name}</div> : null}</DragOverlay>
+          <DragOverlay dropAnimation={null}>{moves.dragging ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={chipStyle(colors.get(moves.dragging.calendar_id), true)}>{moves.dragging.title}</div> : activeTask ? <div className="w-44 truncate rounded-md px-2 py-1 text-xs shadow-lg" style={solid(mine)}>{activeTask.name}</div> : null}</DragOverlay>
       </div>
       </DndContext>
       {draft && (
