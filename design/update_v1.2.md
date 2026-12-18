@@ -49,7 +49,7 @@
 | Link "Lưu và làm tiếp sau" cho form công khai | mục 4 | Khi form công khai dài |
 | Thời gian làm bài, xáo trộn câu/lựa chọn, "Chấm lại theo đáp án mới" | mục 6.3, 6.4 | Khi Onboarding cần (xem lại ở Stage 9) |
 | Thống kê tóm tắt câu Liên kết dòng (V1.2-F đã làm biểu đồ cho mọi kiểu câu khác, tính ở `grade.ts`); điểm từng người trong danh sách tab Cá nhân (`form.response.list` chưa trả điểm) | mục 7 | Câu Liên kết dòng phải đọc tên bản ghi ở bảng khác; điểm cần thêm trường ở server. Khi người dùng cần |
-| Hàng nhiều cột (tối đa 3), video nhúng YouTube | mục 1.2, 2.1 | Khi cần |
+| Video nhúng YouTube | mục 1.2, 2.1 | Khi cần |
 | Báo chủ form một lần khi form công khai vượt ngưỡng chống spam (hiện chỉ ghi nhật ký) | mục 5.3 | Khi bị spam thật |
 | Đổi kiểu câu đã tạo (hiện xoá và tạo lại); chọn từng Guest trong "Chọn người" (hiện chỉ có mẫu Sale/Data); tải ảnh bìa/logo lên (hiện chỉ nhận URL); "Đặt tên cột theo câu hỏi" | 7B1 | Khi người dùng cần |
 | Ô tải file cho form nội bộ (hiện chỉ form công khai có tải file); câu Người dùng / Dòng liên kết trên trang điền (hiện ô khoá) | 7B2 | Khi cần |

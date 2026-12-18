@@ -1,0 +1,151 @@
+// Drag and drop of the blocks of the form sheet (design module7 7S-1). dnd-kit gives the sensors, the overlay, the automatic scrolling and Esc;
+// WHERE the block lands is worked out here from what is on screen: every list of blocks is an element `[data-list]` and every block an element
+// `[data-item]`. The mark says where the block will go (a line between blocks, a line at the edge of a block for a new column, a frame for an empty group);
+// `placeBlock` of the model decides what is allowed, so the mark never shows a drop that would do nothing or break a rule.
+import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, type DragMoveEvent, type DragStartEvent } from "@dnd-kit/core";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
+import { type Block, columnable, type DropTarget, flat, type FormConfig, placeBlock } from "./model";
+import { questionTitle } from "./names";
+import { BLOCK_NAME } from "./kinds";
+
+interface Mark { key: string; shape: "line" | "frame"; left: number; top: number; width: number; height: number }
+interface Hit { target: DropTarget; mark: Mark }
+
+const EDGE = 12; // px of a row, above and below its columns, that mean "before / after the row"
+const itemsOf = (list: Element) => [...list.querySelectorAll<HTMLElement>(":scope > [data-item]")];
+const inside = (r: DOMRect, x: number, y: number) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
+const item = (id: string) => document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`);
+
+function markOf(t: DropTarget): Mark | null {
+  const el = t.kind === "into" ? document.querySelector<HTMLElement>(`[data-list="${CSS.escape(t.id)}"]`) : item(t.id);
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  const key = `${t.kind}:${t.id}`;
+  switch (t.kind) {
+    case "before": return { key, shape: "line", left: r.left, top: r.top - 2, width: r.width, height: 3 };
+    case "after": return { key, shape: "line", left: r.left, top: r.bottom - 1, width: r.width, height: 3 };
+    case "left": return { key, shape: "line", left: r.left - 2, top: r.top, width: 3, height: r.height };
+    case "right": return { key, shape: "line", left: r.right - 1, top: r.top, width: 3, height: r.height };
+    default: return { key, shape: "frame", left: r.left, top: r.top, width: r.width, height: Math.max(r.height, 36) };
+  }
+}
+
+/** Where the pointer is, as a drop (or null): the deepest list under it, then the block under it, its edge or its upper or lower half. */
+function hitTest(cfg: FormConfig, activeId: string, x: number, y: number): Hit | null {
+  const ok = (t: DropTarget) => placeBlock(cfg, activeId, t) !== null;
+  const lists = [...document.querySelectorAll<HTMLElement>("[data-list]")].filter((l) => !l.closest(`[data-item="${CSS.escape(activeId)}"]`));
+  let best: HTMLElement | null = null;
+  let area = Infinity;
+  for (const l of lists) {
+    const r = l.getBoundingClientRect();
+    if (inside(r, x, y) && r.width * r.height < area) { best = l; area = r.width * r.height; }
+  }
+  const list = best ?? lists.find((l) => l.dataset.list === "root") ?? null;
+  if (!list) return null;
+  const items = itemsOf(list).filter((i) => i.dataset.item !== activeId);
+  const pick = (cands: DropTarget[]): Hit | null => {
+    for (const t of cands) if (ok(t)) { const mark = markOf(t); if (mark) return { target: t, mark }; }
+    return null;
+  };
+  if (items.length === 0) return list.dataset.group ? pick([{ kind: "into", id: list.dataset.group }]) : null;
+  const vertical = (i: HTMLElement): DropTarget[] => {
+    const r = i.getBoundingClientRect();
+    return y < r.top + r.height / 2 ? [{ kind: "before", id: i.dataset.item! }, { kind: "after", id: i.dataset.item! }] : [{ kind: "after", id: i.dataset.item! }, { kind: "before", id: i.dataset.item! }];
+  };
+  const over = items.find((i) => inside(i.getBoundingClientRect(), x, y));
+  if (!over) {
+    const next = items.find((i) => { const r = i.getBoundingClientRect(); return r.top + r.height / 2 > y; });
+    return pick(next ? [{ kind: "before", id: next.dataset.item! }] : [{ kind: "after", id: items.at(-1)!.dataset.item! }]);
+  }
+  const r = over.getBoundingClientRect();
+  if (over.dataset.kind === "row") {
+    // not inside any column (those lists would have been chosen): above or below the columns, or in the space between two columns
+    if (y < r.top + EDGE) return pick([{ kind: "before", id: over.dataset.item! }]);
+    if (y > r.bottom - EDGE) return pick([{ kind: "after", id: over.dataset.item! }]);
+    const cols = [...over.querySelectorAll<HTMLElement>("[data-list]")].filter((c) => c.closest("[data-item]") === over);
+    const near = cols.map((c) => ({ c, d: Math.min(Math.abs(c.getBoundingClientRect().left - x), Math.abs(c.getBoundingClientRect().right - x)) })).sort((p, q) => p.d - q.d)[0]?.c;
+    if (!near) return null;
+    const nr = near.getBoundingClientRect();
+    const blocks = itemsOf(near).filter((i) => i.dataset.item !== activeId);
+    const nearest = blocks.map((i) => ({ i, d: Math.abs(i.getBoundingClientRect().top + i.getBoundingClientRect().height / 2 - y) })).sort((p, q) => p.d - q.d)[0]?.i;
+    return nearest ? pick([{ kind: x < nr.left + nr.width / 2 ? "left" : "right", id: nearest.dataset.item! }]) : null;
+  }
+  const id = over.dataset.item!;
+  const zone = Math.min(56, Math.max(24, r.width * 0.25));
+  const side: DropTarget[] = columnable({ type: over.dataset.kind } as Block) ? (x < r.left + zone ? [{ kind: "left", id }] : x > r.right - zone ? [{ kind: "right", id }] : []) : [];
+  return pick([...side, ...vertical(over)]);
+}
+
+const xy = (e: Event | null): { x: number; y: number } | null => {
+  if (!e) return null;
+  const t = (e as TouchEvent).touches?.[0] ?? (e as TouchEvent).changedTouches?.[0];
+  if (t) return { x: t.clientX, y: t.clientY };
+  const m = e as MouseEvent;
+  return typeof m.clientX === "number" ? { x: m.clientX, y: m.clientY } : null;
+};
+
+/** Wraps the sheet: drag a block by its handle; `onMove` gets the id and the place when the pointer is let go on a place that is allowed. */
+export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (id: string, target: DropTarget) => void; children: React.ReactNode }) {
+  const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 8 } }));
+  const [active, setActive] = useState<Block | null>(null);
+  const [mark, setMark] = useState<Mark | null>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const last = useRef<{ x: number; y: number } | null>(null);
+  const target = useRef<DropTarget | null>(null);
+  const activeId = useRef<string | null>(null);
+  const cfgRef = useRef(cfg);
+  useEffect(() => { cfgRef.current = cfg; });
+
+  const refresh = useCallback(() => {
+    const id = activeId.current;
+    if (!id || !last.current) return;
+    const hit = hitTest(cfgRef.current, id, last.current.x, last.current.y);
+    target.current = hit?.target ?? null;
+    setMark((p) => {
+      const n = hit?.mark ?? null;
+      return p && n && p.key === n.key && p.left === n.left && p.top === n.top && p.width === n.width && p.height === n.height ? p : n;
+    });
+  }, []);
+  const stop = useCallback(() => { activeId.current = null; target.current = null; start.current = null; last.current = null; setActive(null); setMark(null); }, []);
+
+  // the page scrolls by itself near its edge (dnd-kit): the pointer stays, the blocks move under it, so the place is worked out again
+  useEffect(() => {
+    if (!active) return;
+    const on = () => refresh();
+    document.addEventListener("scroll", on, true);
+    return () => document.removeEventListener("scroll", on, true);
+  }, [active, refresh]);
+
+  const dragStart = (e: DragStartEvent) => {
+    const id = String(e.active.id);
+    activeId.current = id;
+    start.current = xy(e.activatorEvent);
+    last.current = start.current;
+    setActive(flat(cfgRef.current.blocks).find((f) => f.block.id === id)?.block ?? null);
+    refresh();
+  };
+  const dragMove = (e: DragMoveEvent) => {
+    if (!start.current) return;
+    last.current = { x: start.current.x + e.delta.x, y: start.current.y + e.delta.y };
+    refresh();
+  };
+  const dragEnd = () => {
+    const id = activeId.current;
+    const t = target.current;
+    stop();
+    if (id && t) onMove(id, t);
+  };
+  const title = active ? (active.type === "question" ? questionTitle(active as unknown as { label?: string }) : String(active.title ?? active.text ?? "") || BLOCK_NAME[active.type] || "Khối") : "";
+
+  return (
+    <DndContext sensors={sensors} onDragStart={dragStart} onDragMove={dragMove} onDragEnd={dragEnd} onDragCancel={stop}>
+      {children}
+      <DragOverlay dropAnimation={null}>{active ? <div className="w-max max-w-64 truncate rounded-lg border border-primary-border bg-card px-3 py-1.5 text-sm font-medium shadow-lg" data-testid="drag-ghost">{title}</div> : null}</DragOverlay>
+      {mark && createPortal(
+        <div aria-hidden data-testid="drop-mark" data-mark={mark.key} className={mark.shape === "line" ? "pointer-events-none fixed z-[70] rounded-full bg-primary" : "pointer-events-none fixed z-[70] rounded-xl border-2 border-dashed border-primary bg-primary/5"} style={{ left: mark.left, top: mark.top, width: mark.width, height: mark.height }} />,
+        document.body,
+      )}
+    </DndContext>
+  );
+}

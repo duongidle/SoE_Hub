@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { pickerNames } from "../src/pages/form/names";
 import { type Block, type FormConfig, cloneBlock, flat, insertAt, joinAboveTarget, leaveRowTarget, normalizeRows, placeBlock, removeBlock, rowColumns, rowTemplate, setRatio, shiftColumnTarget, visibleIds } from "../src/pages/form/model";
 
 const q = (id: string, extra: Record<string, unknown> = {}) => ({ id, type: "question", input: "text", label: id, ...extra }) as unknown as Block;
@@ -42,6 +43,16 @@ describe("rows: reading order, conditions", () => {
     const c = cfg([q("k", { input: "single_select", options: opt }), row("r", [[q("a", { show_if: { field: "k", op: "eq", value: "o1" } })], [q("b")]])]);
     expect([...visibleIds(c, { k: "o2" })].sort()).toEqual(["b", "k", "r"]);
     expect(visibleIds(c, { k: "o1" }).has("a")).toBe(true);
+  });
+});
+
+describe("rows: names", () => {
+  it("names the questions of the columns for the Logic pickers, a question without a title gets the one name", () => {
+    const c = cfg([row("r", [[q("a", { label: "Tên" }), q("b", { label: "" })], [q("c", { label: "Tên" })]])]);
+    const n = pickerNames(c);
+    expect(n.get("b")).toBe("(chưa có tiêu đề)");
+    expect(n.get("a")).toBe("Tên · Văn bản ngắn");
+    expect(n.has("r")).toBe(false);
   });
 });
 

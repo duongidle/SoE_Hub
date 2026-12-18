@@ -15,6 +15,7 @@ import { lookupPeople } from "@/lib/datahub/api";
 import { cn } from "@/lib/utils";
 import { useRowTasks } from "@/pages/workhub/api";
 import { STATUS_LABEL } from "@/pages/workhub/model";
+import { questionTitle } from "./names";
 import { fmtNum, GradeLink, iconBtn, isNoAccess, nameOf, showValue } from "./responses-parts";
 
 interface Row { row_id: string; created_at: string; created_by: string | null }
@@ -97,7 +98,7 @@ export function PersonTab({ formId, total, tableId, hasTasks }: { formId: string
   const shown = useMemo(() => {
     if (!d) return [];
     const t = fold(itemTerm.trim());
-    return d.items.filter((i) => (only === "all" || i.correct === false) && (!t || fold(i.label).includes(t) || fold(showValue(i.value, i.input)).includes(t)));
+    return d.items.filter((i) => (only === "all" || i.correct === false) && (!t || fold(questionTitle(i)).includes(t) || fold(showValue(i.value, i.input)).includes(t)));
   }, [d, only, itemTerm]);
   /** Runs of consecutive answers of one part, each under its part's title. */
   const runs = useMemo(() => {
@@ -193,7 +194,7 @@ export function PersonTab({ formId, total, tableId, hasTasks }: { formId: string
                   <article key={i.question_id} data-testid="person-item"
                     className={cn("px-4 py-3.5 sm:px-5", state && "border-l-2", state === "ok" && "border-l-ok-dot", state === "bad" && "border-l-bad-dot", state === "warn" && "border-l-warn-dot")}>
                     <div className="flex items-start gap-2">
-                      <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{i.label}</p>
+                      <p className="min-w-0 flex-1 text-sm font-medium [overflow-wrap:anywhere]">{questionTitle(i)}</p>
                       {state && <Badge tone={state}>{state === "ok" ? "Đúng" : state === "bad" ? "Sai" : "Chờ chấm"}</Badge>}
                     </div>
                     <div className={cn("mt-2 text-sm [overflow-wrap:anywhere]", !(SELECTS.has(i.input) && showValue(i.value, i.input)) && "rounded-lg bg-muted/50 px-3 py-2")}><Value i={i} /></div>

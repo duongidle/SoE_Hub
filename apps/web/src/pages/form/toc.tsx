@@ -4,6 +4,7 @@ import { EyeOff, GitBranch } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { BLOCK_NAME, metaOf } from "./kinds";
 import { type Block, type FormConfig, flat, type Question } from "./model";
+import { NO_TITLE } from "./names";
 
 /** Questions that still need a column: no `column_id`, the form has a table, and the server does not skip them (same rule as `checkPublish`). */
 export function unlinkedIds(cfg: FormConfig, tableId: string | null, disabled: string[]): Set<string> {
@@ -16,14 +17,14 @@ const hasLogic = (b: Block) => !!b.show_if || Object.keys((b as Question).reveal
 export const Dot = ({ className, title }: { className?: string; title?: string }) => <span title={title} aria-hidden={!title} className={cn("inline-block size-1.5 shrink-0 rounded-full bg-warn-dot", className)} />;
 
 function blockText(b: Block): string {
-  if (b.type === "question") return (b as Question).label || "(chưa có tiêu đề)";
+  if (b.type === "question") return (b as Question).label || NO_TITLE;
   if (b.type === "group") return String(b.title ?? "") || BLOCK_NAME.group!;
   if (b.type === "heading" || b.type === "text") return String(b.text ?? "") || BLOCK_NAME[b.type]!;
   return BLOCK_NAME[b.type] ?? b.type;
 }
 
 export function FormToc({ cfg, count, selected, unlinked, onJump }: { cfg: FormConfig; count: number; selected: string | null; unlinked: Set<string>; onJump: (id: string) => void }) {
-  const all = flat(cfg.blocks);
+  const all = flat(cfg.blocks).filter((f) => f.block.type !== "row");
   return (
     <nav aria-label="Mục lục câu hỏi" data-testid="block-bar">
       <div className="flex items-center gap-2 px-5 pb-2 pt-3.5 text-xs text-muted-foreground" data-testid="toc-summary">
@@ -48,7 +49,7 @@ export function FormToc({ cfg, count, selected, unlinked, onJump }: { cfg: FormC
           return (
             <li key={b.id}>
               <button type="button" onClick={() => onJump(b.id)} aria-current={selected === b.id ? "true" : undefined} data-testid="toc-item"
-                className={cn("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[9px] py-1.5 pr-2 text-left text-sm sm:min-h-9", f.parent ? "pl-7" : "pl-2", selected === b.id ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted", b.type === "group" && "font-semibold")}>
+                className={cn("flex min-h-11 w-full cursor-pointer items-center gap-2 rounded-[9px] py-1.5 pr-2 text-left text-sm sm:min-h-9", f.group ? "pl-7" : "pl-2", selected === b.id ? "bg-primary-soft font-medium text-primary" : "text-foreground hover:bg-muted", b.type === "group" && "font-semibold")}>
                 <span className={cn("flex shrink-0", selected === b.id ? "text-primary" : "text-muted-foreground")}><meta.icon size={14} aria-hidden /></span>
                 <span className="min-w-0 flex-1 truncate">{blockText(b)}</span>
                 {marks}

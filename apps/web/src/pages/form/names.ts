@@ -1,7 +1,7 @@
 // How a question is called in the editor: by its title (the position changes with groups, hidden and conditional questions, so no "Câu 3").
 // Where two questions share a title, the picker adds where each one sits (its group, else its page, else its kind).
 import { BLOCK_NAME } from "./kinds";
-import { type Block, type FormConfig, kindLabel, type Question } from "./model";
+import { type Block, childLists, type FormConfig, kindLabel, type Question } from "./model";
 
 export const NO_TITLE = "(chưa có tiêu đề)";
 export const questionTitle = (q: { label?: string | null }): string => (q.label ?? "").trim() || NO_TITLE;
@@ -18,7 +18,9 @@ export function pickerNames(cfg: FormConfig): Map<string, string> {
       if (b.type === "group") {
         const title = String(b.title ?? "").trim() || BLOCK_NAME.group!;
         entries.push({ b, base: `Nhóm: ${title}`, where: pageCount > 1 ? `Trang ${page}` : "", kind: "" });
-        walk(((b as unknown as { blocks?: Block[] }).blocks) ?? [], title);
+        walk(childLists(b)[0]!, title);
+      } else if (b.type === "row") {
+        childLists(b).forEach((l) => walk(l, group));
       } else if (b.type === "question") {
         const q = b as Question;
         entries.push({ b, base: questionTitle(q), where: group ? `Nhóm ${group}` : pageCount > 1 ? `Trang ${page}` : "", kind: kindLabel(q.input) });

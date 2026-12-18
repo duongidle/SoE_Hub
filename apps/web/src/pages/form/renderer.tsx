@@ -6,7 +6,8 @@ import { Drawer } from "@/components/ui/drawer";
 import { Button, Input, Select, Textarea } from "@/components/ui/form";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ACCENTS, type Block, type FormConfig, isEmptyAnswer, isSelect, type Question, visibleIds } from "./model";
+import { ACCENTS, type Block, childLists, type FormConfig, isEmptyAnswer, isSelect, type Question, ratioOf, rowColumns, rowTemplate, visibleIds } from "./model";
+import { NO_TITLE } from "./names";
 
 export interface RendererProps {
   config: FormConfig;
@@ -24,6 +25,8 @@ export interface RendererProps {
   banner?: React.ReactNode;
   /** The form's name when the config has no title. */
   fallbackTitle?: string;
+  /** Rows of columns stay one column whatever the width of the window (the editor's phone preview: the frame is narrow, the window is not). */
+  stack?: boolean;
   /** "fill" is the real page (aside with the question map and the submit button, pinned to the bottom on a phone); "preview" is the editor's frame. */
   mode?: "fill" | "preview";
   /** "Đã lưu nháp lúc …" (fill): shown beside the submit row (a plain form) or in the navigator (a quiz). */
@@ -168,6 +171,20 @@ interface Ctx extends RendererProps {
   setActive: (id: string) => void;
   groups: Map<string, number>;
   groupTotal: number;
+  /** The block sits in a column of a row: a tighter card. */
+  inRow?: boolean;
+}
+
+/** Whether a block puts something on the page now: a hidden field, a block its condition hides and an image without an address show nothing. A row shows when a column does. */
+function shows(b: Block, visible: Set<string>): boolean {
+  if (!visible.has(b.id)) return false;
+  switch (b.type) {
+    case "question": return !(b as Question).hidden;
+    case "image": return !!b.url;
+    case "heading": case "text": case "divider": case "group": return true;
+    case "row": return childLists(b).some((l) => l.some((x) => shows(x, visible)));
+    default: return false;
+  }
 }
 
 const mix = (pct: number, to = "var(--card)") => `color-mix(in srgb, var(--form-accent) ${pct}%, ${to})`;
@@ -181,6 +198,21 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
     case "text": return <p className="whitespace-pre-line px-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{String(b.text ?? "")}</p>;
     case "image": return b.url ? <img src={String(b.url)} alt={String(b.alt ?? "")} className="max-h-72 w-full rounded-card object-contain" /> : null;
     case "divider": return <hr className="border-border" />;
+    case "row": {
+      // A column with nothing to show goes, the others fill its place: two columns keep their ratio, a lone column is a plain stack.
+      const all = rowColumns(b);
+      const cols = all.filter((c) => c.blocks.some((x) => shows(x, visible)));
+      if (cols.length === 0) return null;
+      const inner: Ctx = { ...p, inRow: true };
+      const stream = (list: Block[]) => list.map((c) => <Render key={c.id} b={c} p={inner} visible={visible} />);
+      if (cols.length === 1 || p.stack) return <div className="flex flex-col gap-4" data-row={b.id}>{cols.flatMap((c) => stream(c.blocks))}</div>;
+      const template = rowTemplate(cols.length, cols.length === 2 && all.length === 2 ? ratioOf(b) : "1-1");
+      return (
+        <div className="grid grid-cols-1 items-start gap-4 md:[grid-template-columns:var(--row-cols)]" style={{ ["--row-cols" as string]: template }} data-row={b.id}>
+          {cols.map((c) => <div key={c.id} className="flex min-w-0 flex-col gap-4" data-column={c.id}>{stream(c.blocks)}</div>)}
+        </div>
+      );
+    }
     case "group": {
       const kids = (b.blocks as Block[]) ?? [];
       const idx = p.groups.get(b.id);
@@ -207,23 +239,23 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
       const focus = p.active === q.id && !err;
       return (
         <article
-          className={cn(CARD, "relative flex scroll-mb-28 scroll-mt-24 flex-col p-5 transition-[border-color,box-shadow] sm:p-6", err && "border-bad-border")}
+          className={cn(CARD, "relative flex min-w-0 scroll-mb-28 scroll-mt-24 flex-col transition-[border-color,box-shadow]", p.inRow ? "p-4" : "p-5 sm:p-6", err && "border-bad-border")}
           style={focus ? { borderColor: mix(45, "transparent"), boxShadow: `0 10px 28px -6px ${mix(12, "transparent")}, 0 0 0 3px ${mix(8, "transparent")}` } : undefined}
           data-question={q.id}
           onFocusCapture={() => p.setActive(q.id)}
           onClick={() => p.setActive(q.id)}
         >
-          {p.quiz && (
-            <div className="mb-2 flex items-center justify-end gap-2">
-              <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            <label htmlFor={"q-" + q.id} className="min-w-0 flex-1 basis-24 text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{q.label.trim() || NO_TITLE}{!p.quiz && q.required && <span className="ml-0.5 text-bad" aria-label="bắt buộc">*</span>}</label>
+            {p.quiz && (
+              <div className="-mt-1 flex shrink-0 items-center gap-2">
                 {p.onFlag && (
                   <button type="button" aria-pressed={flagged} data-testid={`flag-${q.id}`} onClick={() => p.onFlag?.(q.id)} className={cn("inline-flex min-h-8 cursor-pointer items-center gap-1 rounded-md px-2 text-[11.5px] font-medium transition-colors", flagged ? "bg-warn-bg text-warn" : "text-muted-foreground hover:bg-muted")}><Flag size={12} aria-hidden />Xem lại</button>
                 )}
                 {q.required ? <span className="text-[11px] font-semibold text-bad">Bắt buộc *</span> : <span className="text-[11px] font-medium text-muted-foreground">Tùy chọn</span>}
               </div>
-            </div>
-          )}
-          <label htmlFor={"q-" + q.id} className="text-[15px] font-bold leading-snug [overflow-wrap:anywhere]">{q.label || "(chưa có nhãn)"}{!p.quiz && q.required && <span className="ml-0.5 text-bad" aria-label="bắt buộc">*</span>}</label>
+            )}
+          </div>
           {q.description && <span className="mt-1 text-xs text-muted-foreground [overflow-wrap:anywhere]">{q.description}</span>}
           <div className="mt-3.5 flex flex-col gap-2">
             <QuestionInput q={q} value={p.answers[q.id]} set={(v) => p.onChange({ ...p.answers, [q.id]: v })} renderAttachment={p.renderAttachment} />
@@ -245,7 +277,7 @@ function pagesOf(blocks: Block[]): Block[][] {
   }
   return pages;
 }
-const questionsIn = (list: Block[]): Question[] => list.flatMap((b) => (b.type === "question" ? [b as Question] : b.type === "group" ? questionsIn((b.blocks as Block[]) ?? []) : []));
+const questionsIn = (list: Block[]): Question[] => list.flatMap((b) => (b.type === "question" ? [b as Question] : childLists(b).flatMap(questionsIn)));
 
 /** Container widths of the real page (the main column plus the aside); the editor preview keeps the narrow frame. */
 const FILL_WIDTHS = { narrow: "lg:max-w-[880px]", medium: "lg:max-w-[960px]", wide: "lg:max-w-[1080px]" } as const;
@@ -260,7 +292,7 @@ function QuestionMap({ qs, answers, active, flags, onGo }: { qs: Question[]; ans
         {qs.map((q) => {
           const answered = !isEmptyAnswer(answers[q.id]);
           const cur = active === q.id;
-          const title = q.label.trim() || "(chưa có tiêu đề)";
+          const title = q.label.trim() || NO_TITLE;
           return (
             <li key={q.id}>
               <Tip label={title} side="left">
@@ -359,7 +391,7 @@ export function FormRenderer(p: RendererProps) {
       const i = LETTERS.indexOf(e.key.toUpperCase());
       const q = qs.find((x) => x.id === (activeId ?? qs[0]?.id));
       const o = i >= 0 && q ? (q.options ?? [])[i] : undefined;
-      if (!q || !o || !pages[cur]!.some((b) => b.id === q.id || (b.type === "group" && questionsIn((b.blocks as Block[]) ?? []).some((x) => x.id === q.id)))) return;
+      if (!q || !o || !questionsIn(pages[cur]!).some((x) => x.id === q.id)) return;
       const key = o.id ?? o.label;
       const now = curAnswers;
       if (q.input === "single_select" && (q.options ?? []).length <= LETTERED_MAX) setAnswers({ ...now, [q.id]: key });

@@ -1,11 +1,14 @@
 // The form sheet of the editor (design module12 2, module7 2): each block drawn as the person filling will see it (not filled in),
-// the "+" insert bar between blocks and the type picker it opens. No drag and drop: order changes with the arrows of the chosen block.
-import { ArrowDown, ArrowUp, Copy, Paperclip, Plus, Star, Trash2 } from "lucide-react";
+// the "+" insert bar between blocks and the type picker it opens. A block moves by its handle (drag), the arrows of the chosen block, or its "•••" menu (7S-1).
+import { useDraggable } from "@dnd-kit/core";
+import { ArrowDown, ArrowUp, Copy, GripHorizontal, MoreHorizontal, Paperclip, Plus, Star, Trash2 } from "lucide-react";
 import { useState } from "react";
+import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
 import { BLOCK_NAME, DOT_CLS, metaOf, PICKER_GROUPS, TONE_CLS } from "./kinds";
-import { type Block, kindLabel, type Question } from "./model";
+import { type Block, type DropTarget, kindLabel, type Question } from "./model";
+import { NO_TITLE } from "./names";
 
 const FAKE = "rounded-[9px] border border-border bg-card px-3 py-2 text-sm text-faint";
 const TILE_CLS = "inline-flex size-8 shrink-0 items-center justify-center rounded-lg";
@@ -67,7 +70,7 @@ function Face({ b }: { b: Block }) {
           {q.hidden && <span className="rounded border border-warn-border bg-warn-bg px-1.5 text-xs font-medium text-warn">Trường ẩn</span>}
           {!q.column_id && <span className="rounded bg-warn-bg px-1.5 text-xs font-medium text-warn">Chưa nối cột</span>}
         </div>
-        <p className="pr-24 text-base font-semibold leading-snug [overflow-wrap:anywhere]"><span data-testid="block-title" className={q.label ? undefined : "text-faint"}>{q.label || "(chưa có nhãn)"}</span>{q.required && <span className="ml-1 font-medium text-bad" aria-label="bắt buộc">*</span>}</p>
+        <p className="pr-24 text-base font-semibold leading-snug [overflow-wrap:anywhere]"><span data-testid="block-title" className={q.label ? undefined : "text-faint"}>{q.label || NO_TITLE}</span>{q.required && <span className="ml-1 font-medium text-bad" aria-label="bắt buộc">*</span>}</p>
         {q.description && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{q.description}</p>}
         <div className="mt-1.5"><FakeInput q={q} /></div>
       </div>
@@ -83,18 +86,34 @@ function Face({ b }: { b: Block }) {
 
 const ICON_BTN = "inline-flex size-6 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-primary-soft hover:text-primary disabled:cursor-not-allowed disabled:opacity-40 [@media(pointer:coarse)]:size-11";
 
-/** One block on the sheet. The chosen one shows its tools (move, copy, delete). A group holds its children below its own title. */
-export function BlockCard({ b, selected, issue, canUp, canDown, onSelect, onMove, onClone, onDelete, children }: {
-  b: Block; selected: boolean; issue: boolean; canUp: boolean; canDown: boolean;
+/** A line of the "•••" menu of a block: moves that put the block beside another or into another column (design module7 7S-1). */
+export interface BlockMenuItem { key: string; label: string; icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }>; target: DropTarget }
+
+/**
+ * One block on the sheet. The chosen one shows its tools (copy, move, "•••", delete); the handle at the top left (shown on hover, when chosen and always on a touch screen)
+ * drags it. A group holds its children below its own title. `compact` is a block inside a column of a row: a narrower card, the tools float over its border.
+ */
+export function BlockCard({ b, selected, issue, canUp, canDown, compact, menu, onMenu, onSelect, onMove, onClone, onDelete, children }: {
+  b: Block; selected: boolean; issue: boolean; canUp: boolean; canDown: boolean; compact?: boolean; menu?: BlockMenuItem[]; onMenu?: (t: DropTarget) => void;
   onSelect: () => void; onMove: (d: -1 | 1) => void; onClone: () => void; onDelete: () => void; children?: React.ReactNode;
 }) {
+  const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: b.id });
   return (
-    <div data-block={b.id} data-testid="canvas-block" className={cn("relative rounded-[14px] border px-5 py-4 transition-colors", selected ? "border-primary bg-primary-soft/40 shadow-sm" : issue ? "border-bad" : "border-transparent hover:border-primary-border hover:bg-primary-soft/30")}>
+    <div data-block={b.id} data-item={b.id} data-kind={b.type} data-testid="canvas-block" className={cn("group/card relative rounded-[14px] border transition-colors", compact ? "px-3 py-3" : "px-5 py-4", isDragging && "opacity-40", selected ? "border-primary bg-primary-soft/40 shadow-sm" : issue ? "border-bad" : "border-transparent hover:border-primary-border hover:bg-primary-soft/30")}>
+      <button type="button" ref={setNodeRef} {...attributes} {...listeners} aria-label="Kéo để đổi chỗ khối" data-testid="block-drag"
+        className={cn("absolute -top-2.5 left-3 z-10 inline-flex h-5 w-8 cursor-grab touch-none items-center justify-center rounded-md border border-border bg-card text-muted-foreground shadow-xs transition-opacity hover:text-primary focus-visible:opacity-100 active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100", selected ? "opacity-100" : "opacity-0 group-hover/card:opacity-100")}>
+        <GripHorizontal size={14} aria-hidden />
+      </button>
       {selected && (
-        <div className="absolute right-3 top-2.5 z-10 flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5 shadow-xs" role="toolbar" aria-label="Thao tác với khối đang chọn">
+        <div className={cn("absolute z-10 flex items-center gap-1 rounded-lg border border-border bg-card px-1.5 py-0.5 shadow-xs", compact ? "-top-3.5 right-2" : "right-3 top-2.5")} role="toolbar" aria-label="Thao tác với khối đang chọn">
           <button type="button" className={ICON_BTN} aria-label="Nhân bản" onClick={onClone} data-testid="block-clone"><Copy size={13} aria-hidden /></button>
           <button type="button" className={ICON_BTN} aria-label="Lên" disabled={!canUp} onClick={() => onMove(-1)} data-testid="block-up"><ArrowUp size={13} aria-hidden /></button>
           <button type="button" className={ICON_BTN} aria-label="Xuống" disabled={!canDown} onClick={() => onMove(1)} data-testid="block-down"><ArrowDown size={13} aria-hidden /></button>
+          {menu && menu.length > 0 && (
+            <Menu trigger={<button type="button" className={ICON_BTN} aria-label="Thêm thao tác" data-testid="block-more"><MoreHorizontal size={13} aria-hidden /></button>}>
+              {menu.map((m) => <MenuItem key={m.key} data-testid={`block-menu-${m.key}`} onSelect={() => onMenu?.(m.target)}><m.icon size={14} aria-hidden />{m.label}</MenuItem>)}
+            </Menu>
+          )}
           <span aria-hidden className="mx-0.5 h-3.5 w-px bg-border" />
           <button type="button" className={cn(ICON_BTN, "hover:!bg-bad-bg hover:!text-bad")} aria-label="Xoá khối" onClick={onDelete} data-testid="block-delete"><Trash2 size={13} aria-hidden /></button>
         </div>
@@ -107,7 +126,7 @@ export function BlockCard({ b, selected, issue, canUp, canDown, onSelect, onMove
 
 /** Three columns of groups (Văn bản + Ngày, Số + Lựa chọn, Dữ liệu + Bố cục), one low row per type: about 380px high, so it fits a 800px screen without scrolling. */
 const PICKER_COLUMNS = [["Văn bản", "Ngày"], ["Số", "Lựa chọn"], ["Dữ liệu", "Bố cục"]];
-/** The type picker: groups by color, an icon per type. `inGroup` hides the blocks that cannot live inside a group. */
+/** The type picker: groups by color, an icon per type. `inGroup` hides the blocks that cannot live inside a group or a column of a row. */
 export function TypePicker({ trigger, onPick, inGroup }: { trigger: React.ReactNode; onPick: (type: string) => void; inGroup?: boolean }) {
   const [open, setOpen] = useState(false);
   const pick = (t: string) => { setOpen(false); onPick(t); };
@@ -152,13 +171,13 @@ export function TypePicker({ trigger, onPick, inGroup }: { trigger: React.ReactN
  * Inside a group it says "Chèn câu vào nhóm": on a touch screen the last line of a group and the line after the group show one under the other,
  * and the two labels tell apart "into the group" from "after the group".
  */
-export function InsertBar({ onPick, inGroup, testid, className }: { onPick: (type: string) => void; inGroup?: boolean; testid: string; className?: string }) {
+export function InsertBar({ onPick, inGroup, inColumn, testid, className }: { onPick: (type: string) => void; inGroup?: boolean; /** Inside a column of a row: a shorter label, the type picker hides the group and the page break. */ inColumn?: boolean; testid: string; className?: string }) {
   return (
     <div className={cn("group/ins relative -my-1 flex h-[18px] items-center justify-center [@media(hover:none)]:my-0 [@media(hover:none)]:h-9", className)}>
       <span aria-hidden className="absolute inset-x-5 top-1/2 h-px bg-primary-border opacity-0 transition-opacity group-hover/ins:opacity-100 group-focus-within/ins:opacity-100 [@media(hover:none)]:opacity-100" />
-      <TypePicker inGroup={inGroup} onPick={onPick} trigger={
-        <button type="button" aria-label={inGroup ? "Chèn câu hỏi vào nhóm, tại đây" : "Chèn câu hỏi vào đây"} data-testid={testid} className="relative z-10 inline-flex h-5 cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity hover:bg-primary-hover focus-visible:opacity-100 group-hover/ins:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-8 [@media(hover:none)]:opacity-100">
-          <Plus size={12} aria-hidden />{inGroup ? "Chèn câu vào nhóm" : "Chèn câu hỏi tại đây"}
+      <TypePicker inGroup={inGroup || inColumn} onPick={onPick} trigger={
+        <button type="button" aria-label={inColumn ? "Chèn câu hỏi vào cột, tại đây" : inGroup ? "Chèn câu hỏi vào nhóm, tại đây" : "Chèn câu hỏi vào đây"} data-testid={testid} className="relative z-10 inline-flex h-5 cursor-pointer items-center gap-1 rounded-full bg-primary px-2.5 text-xs font-medium text-primary-foreground opacity-0 shadow-sm transition-opacity hover:bg-primary-hover focus-visible:opacity-100 group-hover/ins:opacity-100 data-[state=open]:opacity-100 [@media(hover:none)]:h-8 [@media(hover:none)]:opacity-100">
+          <Plus size={12} aria-hidden />{inColumn ? "Chèn vào cột" : inGroup ? "Chèn câu vào nhóm" : "Chèn câu hỏi tại đây"}
         </button>
       } />
     </div>

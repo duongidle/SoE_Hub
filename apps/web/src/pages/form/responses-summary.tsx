@@ -36,7 +36,7 @@ function Tile({ q, quiz, showSection, wide, onOpen }: { q: QSum; quiz: boolean; 
     <article className={cn("flex min-w-0 flex-col rounded-card bg-card p-5 shadow-surface transition-shadow hover:ring-1 hover:ring-primary-border sm:h-[304px]", wide && "sm:col-span-2 lg:col-span-3")} data-testid="question-summary">
       <header className="flex flex-col gap-1">
         <div className="flex items-start gap-2">
-          <h4 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]" title={q.label}>{questionTitle(q)}</h4>
+          <h4 className="line-clamp-2 min-w-0 flex-1 text-sm font-semibold [overflow-wrap:anywhere]" title={questionTitle(q)}>{questionTitle(q)}</h4>
           {quiz && <Rate q={q} />}
         </div>
         <div className="flex flex-wrap items-center text-xs text-muted-foreground">

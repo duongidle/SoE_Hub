@@ -1,11 +1,12 @@
 // The form editor (design module7 2, module12 2): three columns (outline, the form sheet, properties), four steps on the bar
-// (Thiết kế, Thiết lập, Chia sẻ, Phản hồi), autosave, preview and publish. No drag and drop: the "+" between blocks inserts, the arrows of the chosen block move.
+// (Thiết kế, Thiết lập, Chia sẻ, Phản hồi), autosave, preview and publish. The "+" between blocks inserts; a block moves by its handle (drag, `drag.tsx`),
+// the arrows of the chosen block, or its "•••" menu; blocks can sit side by side in a row of columns (7S-1, `row-view.tsx`).
 import { TopAction } from "@/components/ui/top-action";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReportSave } from "@/lib/save-status";
 import { useParams, useSearch } from "@tanstack/react-router";
-import { Check, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { ArrowLeftToLine, ArrowRightToLine, Check, Columns2, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, Unlink } from "lucide-react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { FilterCard } from "@/components/ui/filter-bar";
 import { Stepper } from "@/components/ui/stepper";
@@ -14,7 +15,9 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { type Block, cloneBlock, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, moveBlock, type PublishIssue, type Question, removeBlock, rid, WIDTHS, ACCENTS } from "./model";
+import { type Block, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, WIDTHS, ACCENTS } from "./model";
+import { FormDnd } from "./drag";
+import { EditorRow } from "./row-view";
 import { editorKeys, type EditorList } from "./co-editors";
 import { FormRenderer } from "./renderer";
 import { type FormRole, FormRoleContext } from "./role";
@@ -22,13 +25,11 @@ import { ResponsesTab } from "./responses";
 import { SettingsTab } from "./settings-sections";
 import { ShareTab } from "./share";
 import { StatusMenu } from "./status-menu";
-import { BlockCard, InsertBar, TypePicker } from "./sheet";
+import { type BlockMenuItem, BlockCard, InsertBar, TypePicker } from "./sheet";
 import { FormSidebar, type SideTab } from "./sidebar";
 
 type Step = "design" | "settings" | "share" | "responses";
 type Save = "idle" | "saving" | "saved" | "error";
-const kids = (b: Block) => ((b as unknown as { blocks?: Block[] }).blocks ?? []);
-
 function newBlock(type: string): Block {
   if (type.startsWith("q:")) return newQuestion(type.slice(2));
   if (type === "group") return { id: rid("g"), type: "group", title: "Nhóm câu", blocks: [] } as unknown as Block;
@@ -146,24 +147,47 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   const published = d.published_version > 0;
   const accent = ACCENTS[cfg.appearance?.accent ?? "blue"]?.hex ?? ACCENTS.blue!.hex;
 
-  /** A list of blocks with the "+" line before each one and after the last. On a touch screen the last line of the form is left out: the "Thêm câu hỏi" button right under it does the same. */
-  const list = (blocks: Block[], parentId: string | null): React.ReactNode => (
+  /** Where a block goes (a drop, or a line of its "•••" menu); the block stays chosen. A move that is not allowed does nothing. */
+  const moveTo = (id: string, target: DropTarget) => {
+    const next = placeBlock(cfg, id, target);
+    if (!next) return;
+    change(next);
+    setSelected(id);
+    setSide("props");
+  };
+  /** The lines of the "•••" menu of the chosen block: only the moves that can be done now. */
+  const menuOf = (b: Block): BlockMenuItem[] => {
+    const lines: [string, string, BlockMenuItem["icon"], DropTarget | null][] = [
+      ["join", "Đưa vào cạnh khối trên", Columns2, joinAboveTarget(cfg, b.id)],
+      ["leave", "Tách khỏi hàng", Unlink, leaveRowTarget(cfg, b.id)],
+      ["left", "Sang cột trái", ArrowLeftToLine, shiftColumnTarget(cfg, b.id, -1)],
+      ["right", "Sang cột phải", ArrowRightToLine, shiftColumnTarget(cfg, b.id, 1)],
+    ];
+    return lines.flatMap(([key, label, icon, target]) => (target && placeBlock(cfg, b.id, target) ? [{ key, label, icon, target }] : []));
+  };
+
+  /** A list of blocks with the "+" line before each one and after the last (the root, a group, or a column of a row). On a touch screen the last line of the form is left out: the "Thêm câu hỏi" button right under it does the same. */
+  const list = (blocks: Block[], parentId: string | null, inColumn = false): React.ReactNode => (
     <>
       {blocks.map((b, i) => (
-        <div key={b.id} className="contents">
-          <InsertBar inGroup={!!parentId} testid={`insert-${parentId ?? "root"}-${i}`} onPick={(t) => addAt(t, parentId, i)} />
-          <BlockCard b={b} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1}
-            onSelect={() => { setSelected(b.id); setSide("props"); }} onMove={(dir) => change(moveBlock(cfg, b.id, dir))} onClone={() => clone(b)} onDelete={() => { change(removeBlock(cfg, b.id)); if (selected === b.id) setSelected(null); }}>
-            {b.type === "group" && (
-              <div className="mt-3 flex flex-col border-t border-dashed border-border pt-1">
-                {list(kids(b), b.id)}
-                {kids(b).length === 0 && <p className="pb-1 text-center text-xs text-muted-foreground">Nhóm trống. Bấm dấu + để thêm câu vào nhóm.</p>}
-              </div>
-            )}
-          </BlockCard>
-        </div>
+        <Fragment key={b.id}>
+          <InsertBar inGroup={!!parentId && !inColumn} inColumn={inColumn} testid={`insert-${parentId ?? "root"}-${i}`} onPick={(t) => addAt(t, parentId, i)} />
+          {b.type === "row" ? (
+            <EditorRow row={b} list={(bl, colId) => list(bl, colId, true)} onRatio={(id, r) => change(setRatio(cfg, id, r))} />
+          ) : (
+            <BlockCard b={b} selected={selected === b.id} issue={issueIds.has(b.id)} canUp={i > 0} canDown={i < blocks.length - 1} compact={inColumn} menu={selected === b.id ? menuOf(b) : undefined} onMenu={(t) => moveTo(b.id, t)}
+              onSelect={() => { setSelected(b.id); setSide("props"); }} onMove={(dir) => change(moveBlock(cfg, b.id, dir))} onClone={() => clone(b)} onDelete={() => { change(removeBlock(cfg, b.id)); if (selected === b.id) setSelected(null); }}>
+              {b.type === "group" && (
+                <div className="mt-3 flex flex-col border-t border-dashed border-border pt-1" data-list={b.id} data-group={b.id}>
+                  {list(childLists(b)[0]!, b.id)}
+                  {childLists(b)[0]!.length === 0 && <p className="pb-1 text-center text-xs text-muted-foreground">Nhóm trống. Bấm dấu + để thêm câu vào nhóm.</p>}
+                </div>
+              )}
+            </BlockCard>
+          )}
+        </Fragment>
       ))}
-      <InsertBar inGroup={!!parentId} className={parentId ? undefined : "[@media(hover:none)]:hidden"} testid={`insert-${parentId ?? "root"}-${blocks.length}`} onPick={(t) => addAt(t, parentId, blocks.length)} />
+      <InsertBar inGroup={!!parentId && !inColumn} inColumn={inColumn} className={parentId ? undefined : "[@media(hover:none)]:hidden"} testid={`insert-${parentId ?? "root"}-${blocks.length}`} onPick={(t) => addAt(t, parentId, blocks.length)} />
     </>
   );
 
@@ -203,6 +227,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
       )}
       <ErrorText error={makeColumns.error ?? dropDraft.error} />
       {step === "design" && (
+        <FormDnd cfg={cfg} onMove={moveTo}>
         <div className="flex min-h-0 flex-col lg:flex-1 lg:flex-row">
           <section ref={sheetRef} className={cn(scroller, "min-w-0 flex-1 bg-workspace px-4 py-5 lg:px-8")} aria-label="Form" data-testid="canvas">
               <div className={cn("mx-auto w-full pb-24", WIDTHS[cfg.appearance?.width ?? "medium"])}>
@@ -217,7 +242,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
                     <textarea rows={2} value={cfg.description} placeholder="Thêm mô tả hướng dẫn điền biểu mẫu..." aria-label="Mô tả form" onChange={(e) => change({ ...cfg, description: e.target.value })} className="-ml-2 mt-1 w-full resize-none rounded-[9px] border border-transparent bg-transparent px-2 py-1.5 text-sm leading-relaxed text-muted-foreground outline-none hover:border-border focus:border-primary" />
                   </div>
                   <div className="flex flex-col p-4 sm:p-5">
-                    {list(cfg.blocks, null)}
+                    <div data-list="root" className="flex flex-col">{list(cfg.blocks, null)}</div>
                     {cfg.blocks.length === 0 && <p className="mb-3 rounded-xl border border-dashed border-border p-6 text-center text-sm text-muted-foreground">Form chưa có câu hỏi. Bấm "Thêm câu hỏi" bên dưới.</p>}
                     <div className="px-2 pt-3">
                       <TypePicker onPick={(t) => addAt(t, null, cfg.blocks.length)} trigger={
@@ -230,6 +255,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
           </section>
           <FormSidebar d={d} cfg={cfg} change={change} side={side} setSide={setSide} selected={selected} count={questionCount} onJump={jump} flush={flush} reload={reload} />
         </div>
+        </FormDnd>
       )}
       {step !== "design" && (
         <div className="min-h-0 bg-workspace px-4 py-4 pb-6 sm:px-6 lg:flex-1 lg:overflow-y-auto">
@@ -249,7 +275,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
             ]} />
         </div>
         <div className="max-h-[70dvh] overflow-y-auto rounded-xl bg-workspace px-4 py-6">
-          <div className={view === "phone" ? "mx-auto w-[375px] max-w-full" : ""} data-testid="preview-frame"><FormRenderer config={cfg} answers={preview} onChange={setPreview} fallbackTitle={d.name} /></div>
+          <div className={view === "phone" ? "mx-auto w-[375px] max-w-full" : ""} data-testid="preview-frame"><FormRenderer config={cfg} answers={preview} onChange={setPreview} fallbackTitle={d.name} stack={view === "phone"} /></div>
         </div>
       </Modal>
       {discard && <ConfirmDialog title="Bỏ thay đổi" message="Bản nháp quay về bản đang chạy. Thay đổi chưa xuất bản sẽ mất." confirmLabel="Bỏ thay đổi" busy={dropDraft.isPending} onConfirm={() => dropDraft.mutate()} onClose={() => setDiscard(false)} />}
