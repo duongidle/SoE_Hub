@@ -319,14 +319,17 @@ async function drag(page: Page, from: ReturnType<Page["locator"]>, to: ReturnTyp
 test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp + Việc; chữ trong khối không đè vạch; số khớp công thức", async () => {
   const page = userS.page;
   await page.setViewportSize({ width: 1440, height: 900 });
-  let nx = 1; // the next working day (Saturday and Sunday are not in the chart)
+  // "today" of the chart: the first working day from today (Saturday and Sunday are not in the chart, so on a weekend the figures are put on Monday; the server cannot be given another date).
+  let d0 = 0;
+  while ([0, 6].includes(new Date(`${vnDay(d0)}T12:00:00+07:00`).getDay())) d0++;
+  let nx = d0 + 1; // the next working day after it
   while ([0, 6].includes(new Date(`${vnDay(nx)}T12:00:00+07:00`).getDay())) nx++;
   const after = (from: number) => { let n = from + 1; while ([0, 6].includes(new Date(`${vnDay(n)}T12:00:00+07:00`).getDay())) n++; return n; };
   const nx2 = after(10), nx3 = after(nx2); // far days: no other task of this spec lands on them
   await lead.call("POST", "/workspace/tasks", { name: T("Ảnh việc còn"), assignee_id: userId, list_id: listId, due_date: vnDay(nx2), estimate_min: 180, priority: "medium" });
   for (const n of ["a", "b"]) await lead.call("POST", "/workspace/tasks", { name: T(`Ảnh việc đủ ${n}`), assignee_id: userId, list_id: listId, due_date: vnDay(nx3), estimate_min: 240, priority: "medium" });
-  for (const n of ["1", "2"]) await lead.call("POST", "/workspace/tasks", { name: T(`Ảnh việc ${n}`), assignee_id: userId, list_id: listId, due_date: vnDay(0), estimate_min: 240, priority: "high" });
-  await lead.call("POST", "/workspace/tasks", { name: T("Ảnh họp nay"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${vnDay(0)}T16:00:00+07:00`, plan_end: `${vnDay(0)}T17:00:00+07:00` });
+  for (const n of ["1", "2"]) await lead.call("POST", "/workspace/tasks", { name: T(`Ảnh việc ${n}`), assignee_id: userId, list_id: listId, due_date: vnDay(d0), estimate_min: 240, priority: "high" });
+  await lead.call("POST", "/workspace/tasks", { name: T("Ảnh họp nay"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${vnDay(d0)}T16:00:00+07:00`, plan_end: `${vnDay(d0)}T17:00:00+07:00` });
   await lead.call("POST", "/workspace/tasks", { name: T("Ảnh họp mai"), kind: "meeting", assignee_id: userId, list_id: listId, plan_start: `${vnDay(nx)}T10:00:00+07:00`, plan_end: `${vnDay(nx)}T12:00:00+07:00` });
   await lead.call("POST", "/workspace/tasks", { name: T("Ảnh việc mai"), assignee_id: userId, list_id: listId, due_date: vnDay(nx), estimate_min: 180, priority: "medium" });
   await page.goto("/workhub?v=workload");
@@ -335,7 +338,7 @@ test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp 
   const wl = await user.call<{ days: { date: string; capacity_min: number; meeting_min: number; planned_min: number; over_min: number; free_min: number; overloaded: boolean; working: boolean }[] }>("GET", "/workspace/workload?days=14");
   // the words in the blocks, and never a word under the line of its column
   await expect(page.getByTestId("workload-label-task").first()).toHaveText(/^Việc \d/);
-  await expect(page.getByTestId("workload-day-" + vnDay(0))).toHaveAttribute("aria-label", /: việc .*, họp .*, vượt /);
+  await expect(page.getByTestId("workload-day-" + vnDay(d0))).toHaveAttribute("aria-label", /: việc .*, họp .*, vượt /);
   for (const day of await page.locator('[data-testid^="workload-day-"]').all()) {
     const line = (await day.getByTestId("workload-capacity-line").boundingBox())!;
     for (const lb of await day.locator('[data-testid^="workload-label-"]').all()) {
@@ -351,10 +354,10 @@ test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp 
     expect(d.overloaded).toBe(diff > 0);
   }
   // the small line under every column is always there: "Vượt …" (today), "Còn 3h" and "Đủ 8h"
-  await expect(page.getByTestId("workload-day-" + vnDay(0)).getByTestId("workload-over")).toHaveText(/^Vượt /);
+  await expect(page.getByTestId("workload-day-" + vnDay(d0)).getByTestId("workload-over")).toHaveText(/^Vượt /);
   await expect(page.getByTestId("workload-day-" + vnDay(nx2)).getByTestId("workload-over")).toHaveText("Còn 5h");
   await expect(page.getByTestId("workload-day-" + vnDay(nx3)).getByTestId("workload-over")).toHaveText("Đủ 8h");
-  await page.getByTestId("workload-day-" + vnDay(0)).click();
+  await page.getByTestId("workload-day-" + vnDay(d0)).click();
   await expect(page.getByTestId("workload-summary")).toHaveText(/^Việc 8h · Họp 1h · Vượt /);
   await page.setViewportSize({ width: 1280, height: 720 });
   await userS.shot("h-workload-cot-1280");
@@ -366,7 +369,7 @@ test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp 
   await expect(page.locator("html")).toHaveAttribute("data-theme", "dark");
   await page.goto("/workhub?v=workload");
   await expect(page.getByTestId("workload-chart")).toBeVisible();
-  await page.getByTestId("workload-day-" + vnDay(0)).click();
+  await page.getByTestId("workload-day-" + vnDay(d0)).click();
   await userS.shot("h-workload-toi");
   await page.goto("/tai-khoan/giao-dien");
   await Promise.all([page.waitForResponse((r) => r.url().includes("/me/prefs/theme")), page.getByTestId("mode-light").click()]);

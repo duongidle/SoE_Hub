@@ -83,8 +83,19 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   const item = lp.locator('[data-testid="ed-item"]').filter({ has: lp.locator('input[value="Gửi câu hỏi Q&A trong tuần"]') }).first();
   await expect(item).toBeVisible();
   await chooseOption(item.locator('label:has(> span > span:text-is("Thứ")) [role="combobox"]'), String(dayOfWeek()));
-  await lp.getByTestId("plan-save").click();
-  await expect(lp.getByText("Đã lưu lộ trình.").last()).toBeVisible();
+  // One save is one request and one notice: the notice of the first save goes away (4 s) before the second save, so a second notice would show as two.
+  let puts = 0;
+  lp.on("request", (r) => { if (r.method() === "PUT" && /\/onboarding\/plans\/[^/]+$/.test(r.url())) puts++; });
+  const saveOnce = async () => {
+    const was = puts;
+    await expect(lp.getByText("Đã lưu lộ trình.")).toHaveCount(0);
+    await lp.getByTestId("plan-save").click();
+    await expect(lp.getByText("Đã lưu lộ trình.")).toHaveCount(1);
+    await lp.waitForTimeout(500);
+    await expect(lp.getByText("Đã lưu lộ trình.")).toHaveCount(1);
+    expect(puts - was).toBe(1);
+  };
+  await saveOnce();
 
   // A checkpoint that counts the done Workhub tasks of the person (design module10 5.5): the source select hides the form and the person column, and it is saved as `source: "workhub"`.
   await lp.getByRole("tab", { name: /^Checkpoint/ }).click();
@@ -98,8 +109,7 @@ test("Leader gắn lộ trình mẫu cho nhân sự, sửa trong trình sửa; n
   await expect(cp.getByTestId("form-pick")).toHaveCount(0);
   await chooseOption(cp.locator('label:has(> span > span:text-is("Khoảng thời gian")) [role="combobox"]'), "plan"); // a final checkpoint has no week
   await cp.getByTestId("cond-threshold").fill("3");
-  await lp.getByTestId("plan-save").click();
-  await expect(lp.getByText("Đã lưu lộ trình.").last()).toBeVisible();
+  await saveOnce();
   await expect.poll(async () => {
     const plan = await leadApi.call<{ checkpoints: { name: string; conditions: { source?: string }[] }[] }>("GET", `/onboarding/plans/${planId}`);
     const k = plan.checkpoints.find((c) => c.name === "Việc xong trên Workhub");
