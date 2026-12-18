@@ -467,3 +467,11 @@ Rà theo `kinh-nghiem-quyet-dinh.md`; ước 45–50M (đủ thiết kế 80–1
 **Chia bước:** 7A1 form + bảng + xuất bản + gửi bài + chống spam + nháp; 7A2 bài kiểm tra + chấm + JSON + MCP + nhân bản; 7B1 trình soạn, danh sách form, Phản hồi, Chấm bài; 7B2 trang điền công khai, e2e, kiểm thử cuối stage. Mỗi agent tối đa khoảng 80 lượt.
 
 **Bổ sung 22/11/2026 (Module 9 mục 2):** câu ẩn **"Người điền"** kiểu Người dùng, tự điền người đang đăng nhập (chỉ form nội bộ), ghi vào cột Người dùng; Onboarding dùng làm cột khoá phân chia khi chia sẻ bảng cho nhân sự.
+
+## Thông báo có phản hồi mới (Dương duyệt 18/12/2026, v1.2; thay dòng "chủ form, mặc định bật" ở mục 7 và nút mờ ở mục 14)
+
+- Công tắc "Nhận thông báo khi có phản hồi mới" là của TỪNG NGƯỜI trên từng form, mặc định tắt. Ai xem được phản hồi của form thì bật được cho mình. Không bật hộ người khác.
+- Mỗi người mỗi form tối đa một thông báo trong 60 phút. Phản hồi đầu tiên sau quãng yên lặng báo ngay; các phản hồi tiếp theo gom lại, hết 60 phút báo một lần với số lượng: "Form Đăng ký demo có 5 phản hồi mới". Bấm mở tab Phản hồi.
+- Không báo phản hồi của chính mình, bản nháp, lượt chơi thử, phiếu bị chặn spam. Không đưa nội dung trả lời vào thông báo.
+- Lúc gửi kiểm lại quyền: mất quyền xem phản hồi, form đã xoá thì không gửi. Theo giờ yên lặng và cài đặt thông báo của Module 6 như mọi loại khác.
+- Form loại game (Module 14) không có công tắc này.

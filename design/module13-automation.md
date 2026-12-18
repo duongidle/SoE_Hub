@@ -229,3 +229,41 @@ Mỗi bước con hai agent Sonnet (A/B). Test tối giản (`CLAUDE.md`). Làm 
 | 13C | Web: menu, danh sách, builder canvas, panel cấu hình từ danh mục node, chèn biến, chạy thử, phát hành, phiên bản, cài đặt | 45–55M |
 | 13D | Web: lượt chạy, chi tiết lượt, Cần xử lý, Kết nối, webhook, mẫu; tài liệu Apps Script | 25–35M |
 | 13E | Kiểm thử: e2e automation, load test hàng đợi, Bruno | 20–30M |
+
+## 16. Trigger theo ứng dụng và Google Sheet (Dương duyệt 18/12/2026, v1.2; thay dòng "Node Google Sheet" ở mục 12, 13)
+
+### 16.1 Chọn trigger theo ứng dụng
+
+- Màn chọn trigger (hộp Tạo automation và đổi trigger trong builder) đi theo **ứng dụng → sự kiện**, cùng kiểu với màn chọn hành động. Ứng dụng: Datahub (dòng mới, thay đổi, mới hoặc thay đổi, bị xoá, trước hoặc sau ngày đã chọn), Google Sheet (có dòng mới), Quản lý Deal, Workhub, Form. Nhóm riêng "Khác": Lịch định kỳ, Webhook vào, Chạy tay.
+- Không gộp thành một trigger "Có dòng mới" đổi được nguồn: Game, Workhub không có "dòng", và cấu hình mỗi nguồn khác nhau (Dương đồng ý 18/12).
+- Server khai `app` ngay ở danh mục node (`node-catalog.ts`); web chỉ đọc, không tự suy từ tên kiểu. Thêm ứng dụng sau này (Game) = khai thêm node. Kiểu node đang có giữ nguyên tên, automation đang chạy không đổi.
+
+### 16.2 File Google Sheet và quyền
+
+- Chọn file bằng Google Picker (quyền `drive.file` sẵn có, không xin thêm). Mỗi file đã chọn là một bản ghi "nguồn Sheet" theo mẫu khoá API (`connections.ts`): người chọn, mã file, tên, phạm vi (automation cá nhân của người đó, hoặc cây Quản lý Deal). Node chỉ giữ mã bản ghi; token Google không bao giờ ra web hay vào JSON.
+- Chạy bằng tài khoản Google của NGƯỜI CHỌN FILE. Server tự ghi người chọn từ phiên đăng nhập, không nhận từ client; nhập JSON, nhân bản, chuyển người khác không mượn được file của người khác: phải chọn lại.
+- Người đó ngắt Google, bị khoá tài khoản, hoặc mất quyền file: lượt lỗi có câu rõ, trigger dừng, báo qua "Cần xử lý" một lần.
+- Trang tính nhớ theo mã (`sheetId`), đổi tên vẫn chạy. Dòng 1 là tên cột; cột tham chiếu theo tên; tên trống thì bỏ qua, trùng tên thì báo khi phát hành.
+- Lệnh chọn file cấm AI như các lệnh nối Google.
+
+### 16.3 Ba hành động
+
+- **Tìm dòng:** một cột bằng một giá trị, trả dòng đầu tiên khớp, `found`, số dòng khớp và các cột. Không thấy không phải lỗi.
+- **Thêm dòng:** thêm vào cuối, điền theo cột.
+- **Sửa dòng:** tìm theo cột khoá rồi sửa các cột đã chọn, cột khác giữ nguyên. Không thấy: lỗi. Nhiều hơn một dòng khớp: lỗi, không sửa dòng nào. Không sửa theo số dòng vì dòng dễ bị xê dịch.
+- Không có Xoá dòng (Dương 18/12).
+- Ghi giá trị: chữ luôn ghi thành chữ (số điện thoại giữ số 0 đầu, chữ bắt đầu bằng "=" không thành công thức); số, ngày, đúng/sai ghi đúng kiểu.
+- Thêm dòng không tự thử lại khi không rõ Google đã ghi chưa (tránh thêm hai lần); Google từ chối rõ ràng (quá nhịp, 503) thì thử lại theo luật chung.
+- Giới hạn đọc: 20.000 dòng, 100 cột mỗi trang tính; quá thì báo lỗi rõ.
+
+### 16.4 Trigger "Có dòng mới"
+
+- Hỏi 5 phút một lần, rải đều giữa các automation, gộp khi nhiều automation cùng một file và người chọn. Chỉ dòng thêm ở CUỐI; không bắt sửa dòng cũ hay chèn giữa.
+- Lúc phát hành hoặc bật lại: lấy mốc ở cuối sheet hiện tại, không chạy cho dòng có sẵn.
+- Dòng đang gõ dở: thấy dòng mới thì đọc lại sau khoảng 1 phút, dòng không đổi mới chạy; còn đổi thì để lần hỏi sau.
+- Xoá bớt dòng ở trên làm sheet ngắn lại: hạ mốc theo, không chạy lại dòng cũ. Mỗi lần hỏi tối đa 100 dòng mỗi automation, còn lại để lần sau. Một dòng không chạy hai lần khi hai worker cùng hỏi.
+- Đầu ra: các cột của dòng, số dòng. Có ô "Điều kiện" như trigger Datahub nếu dùng lại được bộ lọc, không thì dùng bước Điều kiện.
+
+### 16.5 Bước con
+
+- **13K-S1 (server):** danh mục theo ứng dụng, nguồn Sheet, ba hành động, trigger, test bằng Google giả. **13K-S2 (web):** màn chọn theo ứng dụng, chọn file và trang tính, chọn cột, e2e.

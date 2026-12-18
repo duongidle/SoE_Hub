@@ -159,3 +159,12 @@ Guest Data không đọc Knowledge trừ khi được cấp (Module 1 mục 5).
 |---|---|---|
 | Module 5 dự kiến tool `knowledge_search`, `knowledge_get`, `knowledge_submit`, `skill_search`, `skill_get`, `skill_submit` | Thêm `review_queue`, `review_get`, `review_decide` (AI của người duyệt duyệt được, mức Toàn quyền, từng bài) | Module 5 mục 4.8; tổng tool chọn lọc vẫn dưới 30 |
 | Module 6 mục 3.3: Knowledge, AI Hub có loại thông báo chờ duyệt / được duyệt / bị trả lại | Giữ nguyên | — |
+
+## Màn quản lý lộ trình đọc và bộ skill (Dương duyệt 18/12/2026, v1.2)
+
+- Hai màn cùng kiểu: danh sách, bấm một dòng để sửa. **Lộ trình đọc** ở menu Knowledge, **Bộ skill** ở menu AI Hub. Chỉ Admin và người duyệt của menu đó thấy (luật `requireManage` sẵn có); người khác mở link thẳng thì báo không có quyền.
+- Danh sách: tên, người đọc hoặc số skill, số bài, bật/tắt, kéo để đổi thứ tự (`position`), nút Tạo, menu Xoá có hỏi lại.
+- Sửa lộ trình: tên, mô tả, người đọc (Mọi người / Vai trò / Team), các chặng (thêm, đổi tên, xoá, kéo sắp thứ tự), bài trong chặng (tìm và thêm, gỡ, kéo, chuyển chặng). Sửa bộ skill: tên, mô tả, màu, icon (tối đa 3), skill (tìm và thêm, gỡ, kéo; tối đa 12).
+- Bài hoặc skill đã gỡ xuất bản, hoặc người đọc không có quyền: vẫn nằm trong danh sách, có nhãn "Chưa xuất bản"; người đọc không thấy.
+- Lưu bằng nút Lưu; rời màn khi chưa lưu thì hỏi. Hai người cùng sửa: lệnh lưu nhận `version`, lệch thì báo, không ghi đè.
+- Lộ trình đọc không nối với lộ trình Onboarding (Dương 18/12).
