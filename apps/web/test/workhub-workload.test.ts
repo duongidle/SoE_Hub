@@ -18,7 +18,7 @@ describe("workload strip", () => {
     expect(dayTone({ working: true, overloaded: true, fill_pct: 100 })).toBe("over");
     expect(dayTone({ working: true, overloaded: false, fill_pct: 92 })).toBe("busy");
     expect(dayTone({ working: true, overloaded: false, fill_pct: 40 })).toBe("ok");
-    expect(overText({ overloaded: true, over_min: 90 })).toBe("+1h30");
+    expect(overText({ overloaded: true, over_min: 90 })).toBe("Vượt 1h30");
     expect(overText({ overloaded: false, over_min: 0 })).toBe("");
     expect(privateText(120)).toBe("Việc riêng: 2h");
     expect(privateText(0)).toBe("");

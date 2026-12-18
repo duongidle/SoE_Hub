@@ -5,7 +5,7 @@ import { addDays, estimateText, isoWeekday, weekdayName } from "../model";
 export interface WTask { id: string; name: string | null; minutes: number; source: "estimate" | "name" | "focus" | "default" | "plan"; estimated: boolean; priority: string | null; due_date: string; private: boolean }
 export interface WMeeting { id: string | null; name: string | null; start: string; end: string; source?: "task" | "google" }
 export interface WDay {
-  date: string; working: boolean; capacity_min: number; /** Today only: the part of the capacity already gone. */ elapsed_min: number; /** The hours the day has for work before the meetings (min of the shift still to come and the capacity hours). */ available_min: number; meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number;
+  date: string; working: boolean; capacity_min: number; /** All the meetings inside the shift, the ones already over today too (a declined one is not counted). */ meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number;
   tasks: WTask[]; meetings: WMeeting[];
 }
 export interface WSuggestion { task_id: string; name: string | null; from_date: string; to_date: string | null; minutes: number }
@@ -30,8 +30,8 @@ export interface StaffWorkload { from: string; to: string; total: number; page: 
 /** "1h30", "45p", "0" (a day with nothing planned). */
 export const hoursText = (min: number): string => (min > 0 ? estimateText(min) : "0");
 
-/** "6h/8h": planned over capacity. */
-export const fillText = (d: Pick<WDay, "planned_min" | "capacity_min">): string => `${hoursText(d.planned_min)}/${hoursText(d.capacity_min)}`;
+/** "6h/8h": tasks + meetings over the capacity. */
+export const fillText = (d: Pick<WDay, "planned_min" | "capacity_min"> & { meeting_min?: number }): string => `${hoursText(d.planned_min + (d.meeting_min ?? 0))}/${hoursText(d.capacity_min)}`;
 
 export type DayTone = "off" | "over" | "busy" | "ok";
 /** The colour class of a day: not a working day, overloaded, nearly full (90% and up), or with room. */
@@ -50,7 +50,7 @@ export function heatTone(d: Pick<StaffDay, "planned_minutes" | "capacity_minutes
 }
 
 /** "+1h30" over the capacity (nothing when the day is not overloaded). */
-export const overText = (d: Pick<WDay, "overloaded" | "over_min">): string => (d.overloaded ? `+${hoursText(d.over_min)}` : "");
+export const overText = (d: Pick<WDay, "overloaded" | "over_min">): string => (d.overloaded ? `Vượt ${hoursText(d.over_min)}` : "");
 
 /** "Th 2", "CN" and "09/12". */
 export const dayLabel = (date: string): { weekday: string; dm: string } => ({ weekday: weekdayName(isoWeekday(date)), dm: `${date.slice(8, 10)}/${date.slice(5, 7)}` });

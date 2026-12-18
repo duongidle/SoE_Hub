@@ -81,23 +81,23 @@ test("Workload của tôi: dải 14 ngày, ngày quá tải, chi tiết ngày k�
   const over = page.getByTestId(`workload-day-${target}`);
   await expect(over).toHaveAttribute("data-tone", "over");
   // V1-C/R2: the chart column shows used/capacity in red (12h05 of 8h): the hours over the capacity are the difference, no "+4h05" text any more.
-  await expect(over.getByTestId("workload-over")).toHaveText("Thiếu 4h30");
+  await expect(over.getByTestId("workload-over")).toHaveText("Vượt 4h30");
   await expect(page.getByTestId("workload-count-no-estimate").locator(".num")).toHaveText("1");
   await over.click();
   const detail = page.getByTestId("workload-detail");
-  await expect(detail.getByTestId("workload-summary")).toContainText("thiếu 4h30");
+  await expect(detail.getByTestId("workload-summary")).toContainText("Vượt 4h30");
   await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc lớn A") }).getByTestId("workload-source")).toHaveAttribute("title", "Bạn nhập");
   await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc chưa ước giờ") }).getByTestId("workload-source")).toContainText("tạm tính");
   await userS.shot("workload-me");
 });
 
-test("biểu đồ: xếp từ đáy lên (việc, họp, không xếp được nữa); phần nhô qua vạch sức chứa đúng bằng số giờ thiếu", async () => {
+test("biểu đồ: cột cao 10h, vạch 8h cùng chỗ mọi ngày; xếp từ đáy lên (việc, họp); phần nhô qua vạch đúng bằng số giờ vượt", async () => {
   const page = userS.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.goto("/workhub?v=workload");
   const day = page.getByTestId(`workload-day-${target}`);
   await expect(day).toBeVisible();
-  const wl = await user.call<{ days: { date: string; over_min: number; planned_min: number; elapsed_min: number }[] }>("GET", "/workspace/workload?days=14");
+  const wl = await user.call<{ days: { date: string; over_min: number; planned_min: number; elapsed_min?: number }[] }>("GET", "/workspace/workload?days=14");
   const d = wl.days.find((x) => x.date === target)!;
   const col = (await day.locator("span.relative").boundingBox())!;
   const task = (await day.getByTestId("workload-bar-task").boundingBox())!;
@@ -107,17 +107,19 @@ test("biểu đồ: xếp từ đáy lên (việc, họp, không xếp được 
   const mt = await day.getByTestId("workload-bar-meeting").boundingBox();
   const topY = mt && mt.height > 0 ? Math.min(task.y, mt.y) : task.y; // the top of the stack of work
   const over = line.y + line.height - topY; // px above the capacity line
-  const scale = task.height / d.planned_min;
-  expect(Math.abs(over / scale - d.over_min)).toBeLessThanOrEqual(d.over_min * 0.06 + 3);
-  // today, when part of the shift has gone: its line is LOWER than the line of a normal day (it has fewer hours), and no block is drawn for the hours gone
-  const today = wl.days.find((x) => x.elapsed_min > 0);
-  if (today) {
-    const t = page.getByTestId(`workload-day-${today.date}`);
-    const tl = (await t.getByTestId("workload-capacity-line").boundingBox())!;
-    expect(tl.y).toBeGreaterThan(line.y + 1);
-    await expect(t.getByTestId("workload-elapsed")).toHaveCount(0);
-    await expect(t.getByTestId("workload-head")).toContainText("Hôm nay");
+  if (d.planned_min + (mt && mt.height > 0 ? Math.round(mt.height / (task.height / d.planned_min)) : 0) <= 600) {
+    const scale = task.height / d.planned_min;
+    expect(Math.abs(over / scale - d.over_min)).toBeLessThanOrEqual(d.over_min * 0.06 + 3);
+  } else {
+    expect(task.height).toBeGreaterThanOrEqual(col.height - 1.5); // more than 10h: the column is full
   }
+  // every column is the same height and its dashed line is at the SAME place in every column, today too (the hours already gone change nothing)
+  const lines = await page.locator('[data-testid^="workload-day-"] [data-testid="workload-capacity-line"]').evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().bottom * 10) / 10 - Math.round(e.closest('[data-testid="workload-col"]')!.getBoundingClientRect().top * 10) / 10));
+  expect(new Set(lines.map((x) => Math.round(x))).size).toBe(1);
+  const heights = await page.getByTestId("workload-col").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+  expect(new Set(heights).size).toBe(1);
+  await expect(page.getByTestId("workload-capacity-label")).toHaveText("8h");
+  await expect(day.getByTestId("workload-over")).toHaveText(/^Vượt /);
 });
 
 test("đề xuất dời: bấm Chấp nhận đổi Lịch làm của việc (chưa bấm thì không đổi gì)", async () => {
@@ -161,7 +163,7 @@ test("Nhân viên của tôi, tab Workload: dòng từng người, mở chi ti�
   await page.getByRole("tab", { name: "Workload" }).click();
   const row = page.getByTestId("staff-workload-person").filter({ hasText: `Linh WK ${RUN}` });
   await expect(row).toBeVisible();
-  await expect(row.getByTestId("staff-workload-counts")).toContainText("ngày thiếu giờ");
+  await expect(row.getByTestId("staff-workload-counts")).toContainText("ngày vượt");
   // V1-C: "chưa có giờ dự kiến / chưa có hạn" và chọn ca nằm trong khối mở ra của người; nút mở là nút có aria-expanded (các ô nhiệt cũng là nút mang tên người).
   const toggle = row.locator("button[aria-expanded]").first();
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();
@@ -289,7 +291,7 @@ async function drag(page: Page, from: ReturnType<Page["locator"]>, to: ReturnTyp
   await page.mouse.up();
 }
 
-test("ảnh biểu đồ: hôm nay vạch thấp và thiếu giờ, ngày làm việc kế có Họp + Việc; chữ trong khối không đè vạch", async () => {
+test("ảnh biểu đồ: hôm nay vượt 8h, ngày làm việc kế có Họp + Việc; chữ trong khối không đè vạch; số khớp công thức", async () => {
   const page = userS.page;
   await page.setViewportSize({ width: 1440, height: 900 });
   let nx = 1; // the next working day (Saturday and Sunday are not in the chart)
@@ -301,10 +303,10 @@ test("ảnh biểu đồ: hôm nay vạch thấp và thiếu giờ, ngày làm v
   await page.goto("/workhub?v=workload");
   await expect(page.getByTestId("workload-chart")).toBeVisible();
   await userS.shot("h-workload-cot");
-  const wl = await user.call<{ days: { date: string; available_min: number; meeting_min: number; planned_min: number; over_min: number; free_min: number; overloaded: boolean; working: boolean }[] }>("GET", "/workspace/workload?days=14");
+  const wl = await user.call<{ days: { date: string; capacity_min: number; meeting_min: number; planned_min: number; over_min: number; free_min: number; overloaded: boolean; working: boolean }[] }>("GET", "/workspace/workload?days=14");
   // the words in the blocks, and never a word under the line of its column
   await expect(page.getByTestId("workload-label-task").first()).toHaveText(/^Việc \d/);
-  await expect(page.getByTestId("workload-day-" + vnDay(0))).toHaveAttribute("aria-label", /^Hôm nay \d+\/\d+: còn .*, việc .*, họp .*, thiếu /);
+  await expect(page.getByTestId("workload-day-" + vnDay(0))).toHaveAttribute("aria-label", /: việc .*, họp .*, vượt /);
   for (const day of await page.locator('[data-testid^="workload-day-"]').all()) {
     const line = (await day.getByTestId("workload-capacity-line").boundingBox())!;
     for (const lb of await day.locator('[data-testid^="workload-label-"]').all()) {
@@ -312,15 +314,15 @@ test("ảnh biểu đồ: hôm nay vạch thấp và thiếu giờ, ngày làm v
       expect(bb.y + bb.height <= line.y || bb.y >= line.y + line.height).toBe(true);
     }
   }
-  // the equality: work + meetings over the hours of the day = "thiếu" (or "trống" under it); the 15-minute margin keeps "thiếu" at 0
+  // the formula, exactly (no margin): over = tasks + meetings - capacity, free = the other way round; the capacity is the same at any hour of today
   for (const d of wl.days.filter((x) => x.working)) {
-    const diff = d.planned_min + d.meeting_min - d.available_min;
-    if (d.overloaded) expect(diff).toBe(d.over_min);
-    else if (diff > 0) expect(diff).toBeLessThanOrEqual(15);
-    else expect(-diff).toBe(d.free_min);
+    const diff = d.planned_min + d.meeting_min - d.capacity_min;
+    expect(d.over_min).toBe(Math.max(0, diff));
+    expect(d.free_min).toBe(Math.max(0, -diff));
+    expect(d.overloaded).toBe(diff > 0);
   }
   await page.getByTestId("workload-day-" + vnDay(0)).click();
-  await expect(page.getByTestId("workload-summary")).toHaveText(/^Còn .*, họp 1h, 2 việc cần 8h → thiếu /);
+  await expect(page.getByTestId("workload-summary")).toHaveText(/^Việc 8h · Họp 1h · Vượt /);
   await page.setViewportSize({ width: 1280, height: 720 });
   await userS.shot("h-workload-cot-1280");
   await page.setViewportSize({ width: 1440, height: 900 });

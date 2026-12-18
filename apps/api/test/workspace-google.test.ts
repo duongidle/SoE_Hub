@@ -198,7 +198,7 @@ describe("calendar cache and Workload", () => {
     const w = await workload(userA1);
     expect(w.calendar_linked).toBe(true);
     // 09:00-10:30 once: 90 minutes, off the 8 hours
-    expect(mondayOf(w)).toMatchObject({ meeting_min: 90, capacity_min: 480 - 90 });
+    expect(mondayOf(w)).toMatchObject({ meeting_min: 90, capacity_min: 480, free_min: 480 - 90 });
     expect(mondayOf(w).meetings.map((m) => [m.name, m.source])).toEqual([["Họp m1", "google"], ["Họp m2", "google"], ["Họp free", "google"]].slice(0, 2));
     // a meeting of Workhub at the same time adds nothing
     await userA1("workspace.task.create", { name: "Họp nội bộ", kind: "meeting", assignee_id: org.userA1.id, plan_start: at(monday, "09:15"), plan_end: at(monday, "10:00") });
@@ -214,7 +214,7 @@ describe("calendar cache and Workload", () => {
     state.events = [ev("m1"), { id: "off", status: "confirmed", summary: "Nghỉ phép", start: tue, end: addDays(tue, 1), allDay: true, busy: true }];
     await userA1("workspace.google.sync");
     const w = await workload(userA1);
-    expect(mondayOf(w, tue)).toMatchObject({ capacity_min: 0, meeting_min: 480 });
+    expect(mondayOf(w, tue)).toMatchObject({ capacity_min: 480, meeting_min: 480, free_min: 0 });
   });
 
   it("the person sees titles; a Leader or Manager sees only the hours; an unlinked person is told so", async () => {

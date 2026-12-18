@@ -31,13 +31,13 @@ export async function runWorkloadWarnings(db: Db, now = new Date()): Promise<num
     const w = await computeWorkload(db, { userId: p.id, member: true, isManager: false, isLeader: false, tree: [], team: [] }, p.id, { from: today, days: WARN_DAYS, now, cfg, detail: false });
     const over = w.days.filter((d) => d.overloaded);
     if (over.length === 0) continue;
-    const list = over.slice(0, 5).map((d) => `${vnShow(d.date)} (+${hoursText(d.over_min)})`).join(", ");
+    const list = over.slice(0, 5).map((d) => `${vnShow(d.date)} (vượt ${hoursText(d.over_min)})`).join(", ");
     n += await notify.send(db, {
       type: NOTIFICATION_TYPES.workspaceWorkloadWarn,
       recipients: [p.id],
       sourceEventId: stableId("workspace.workload.warn", p.id, today),
       render: () => ({
-        title: over.length === 1 ? "Có một ngày sắp quá tải" : `Có ${over.length} ngày sắp quá tải`,
+        title: over.length === 1 ? `Có một ngày vượt ${hoursText(Math.round(cfg.params.capacity_hours * 60))}` : `Có ${over.length} ngày vượt ${hoursText(Math.round(cfg.params.capacity_hours * 60))}`,
         body: `Trong ${WARN_DAYS} ngày tới: ${list}${over.length > 5 ? ` và ${over.length - 5} ngày khác` : ""}. Mở Workload để dời lịch hoặc xin dời hạn.`,
         link: "/workhub?v=workload",
         data: { days: over.map((d) => ({ date: d.date, over_min: d.over_min })) },

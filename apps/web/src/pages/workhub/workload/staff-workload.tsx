@@ -34,7 +34,7 @@ const HEAT: Record<HeatTone, string> = {
   busy: "border-warn-border bg-warn-bg text-warn",
   over: "border-bad-border bg-bad-bg text-bad",
 };
-const HEAT_NAME: Record<HeatTone, string> = { off: "Không có việc cần xếp", ok: "Dưới 80% sức chứa", busy: "Từ 80% đến 100% sức chứa", over: "Thiếu giờ" };
+const HEAT_NAME: Record<HeatTone, string> = { off: "Không có việc cần xếp", ok: "Dưới 80% sức chứa", busy: "Từ 80% đến 100% sức chứa", over: "Vượt giờ làm" };
 
 function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, onSet, onOpen }: { row: StaffWorkloadRow; shifts: Range[]; fallback: Range; open: boolean; openDate: string | null; onPick: (date: string) => void; onToggle: () => void; onSet: (userId: string, shift: Range | null) => void; onOpen: (id: string) => void }) {
   const over = row.overloaded_days > 0;
@@ -46,7 +46,7 @@ function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, on
           <Avatar name={row.full_name} />
           <span className="min-w-0">
             <span className="block truncate text-sm font-medium">{row.full_name}</span>
-            <span className="block truncate text-xs tabular-nums text-muted-foreground" data-testid="staff-workload-fill" title="Giờ đã xếp so với sức chứa trong 14 ngày">{hoursText(row.planned_min)} / {hoursText(row.capacity_min)}{row.private_min > 0 && ` · ${privateText(row.private_min)}`}</span>
+            <span className="block truncate text-xs tabular-nums text-muted-foreground" data-testid="staff-workload-fill" title="Giờ việc và họp so với sức chứa trong 14 ngày">{hoursText(row.planned_min)} / {hoursText(row.capacity_min)}{row.private_min > 0 && ` · ${privateText(row.private_min)}`}</span>
           </span>
         </button>
         {row.days.map((d) => {
@@ -59,7 +59,7 @@ function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, on
             </button>
           );
         })}
-        <span className={cn("text-right text-sm tabular-nums", over ? "font-semibold text-bad" : "text-muted-foreground")} title="Số ngày thiếu giờ trong 14 ngày" data-testid="staff-workload-counts">{row.overloaded_days}<span className="sr-only"> ngày thiếu giờ</span></span>
+        <span className={cn("text-right text-sm tabular-nums", over ? "font-semibold text-bad" : "text-muted-foreground")} title="Số ngày vượt giờ làm trong 14 ngày" data-testid="staff-workload-counts">{row.overloaded_days}<span className="sr-only"> ngày vượt</span></span>
         <span className={cn("text-right text-sm tabular-nums", row.overdue > 0 ? "font-semibold text-bad" : "text-muted-foreground")} title="Việc mở quá hạn">{row.overdue}<span className="sr-only"> quá hạn</span></span>
       </div>
       {open && (
@@ -82,7 +82,7 @@ function HeatHeader({ days }: { days: string[] }) {
     <div className="grid items-end gap-1 px-3 pb-1 pt-2 text-[11px] text-muted-foreground" style={GRID(days.length)}>
       <span>Người</span>
       {days.map((d) => <span key={d} className="text-center leading-tight"><span className="block">{dayLabel(d).weekday}</span><span className="block tabular-nums">{dayLabel(d).dm}</span></span>)}
-      <span className="text-right" title="Số ngày thiếu giờ">Thiếu giờ</span>
+      <span className="text-right" title="Số ngày vượt giờ làm">Vượt</span>
       <span className="text-right">Quá hạn</span>
     </div>
   );

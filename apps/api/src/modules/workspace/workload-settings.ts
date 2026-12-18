@@ -46,7 +46,7 @@ export const WORKLOAD_SETTINGS = {
   params: {
     key: "workload.params",
     label: "Workload: sức chứa và ngưỡng",
-    description: "Sức chứa một ngày (giờ), ngưỡng quá tải (phút), phút tính cho việc quá giờ dự kiến, tối đa một việc chiếm mỗi ngày, độ giống tên (%).",
+    description: "Sức chứa một ngày (giờ, cũng là vạch của biểu đồ), biên chỉ dùng cho đề xuất dời việc (phút), phút tính cho việc quá giờ dự kiến, tối đa một việc chiếm mỗi ngày, độ giống tên (%).",
     schema: WorkloadParams,
     default: { capacity_hours: 8, overload_margin_min: 15, overrun_min: 15, per_task_day_min: 240, name_similarity_pct: 60 },
   } satisfies SettingDef<WorkloadParamsT>,

@@ -9,7 +9,7 @@ import { useGoogle } from "@/lib/google";
 import { useRequestCalendarSync } from "../../calendar/api";
 import { cn } from "@/lib/utils";
 import { patch, taskPath, useAct } from "../api";
-import { PRIORITY_LABEL, vnToday, vnTime } from "../model";
+import { PRIORITY_LABEL, vnTime } from "../model";
 import { vnInstant } from "../list-views/drag-rules";
 import { useWorkload, useWorkloadConfig } from "./use-workload";
 import { dayLabel, dayTone, fillText, hoursText, overText, privateText, SOURCE_LABEL, suggestedSlot, suggestionText, type DayTone, type WDay, type WorkloadData, type WSuggestion } from "./workload-model";
@@ -22,18 +22,13 @@ const TONE_CELL: Record<DayTone, string> = {
 };
 const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad-dot/90", busy: "bg-warn-dot", ok: "bg-calc" };
 
-/** The line over a day, from the server's numbers: the hours the day has ("Còn 2h25" today, "Có 8h" another day), the meetings, what the tasks need, and the difference ("Còn 2h25, họp 1h, 2 việc cần 8h → thiếu 6h35"). */
+/** The line over a day, from the server's numbers: "Việc 8h · Họp 1h" and, past the capacity, "Vượt 1h" in red. */
 function DaySummary({ day }: { day: WDay }) {
-  const today = day.date === vnToday();
-  const n = day.private_min > 0 ? null : day.tasks.length;
-  const left = today && day.available_min === 0 ? "Hết giờ" : `${today ? "Còn" : "Có"} ${hoursText(day.available_min)}`;
-  const meet = day.meeting_min > 0 ? `, họp ${hoursText(day.meeting_min)}` : "";
   const cls = "text-xs font-normal tabular-nums text-muted-foreground";
-  if (day.planned_min === 0) return <span className={cls} data-testid="workload-summary">{left}{meet}, chưa có việc</span>;
-  const need = `${n ? `${n} việc ` : "việc "}cần ${hoursText(day.planned_min)}`;
+  if (day.planned_min === 0 && day.meeting_min === 0) return <span className={cls} data-testid="workload-summary">Chưa có việc</span>;
   return (
     <span className={cls} data-testid="workload-summary">
-      {left}{meet}, {need} → {day.overloaded ? <span className="font-semibold text-bad">thiếu {hoursText(day.over_min)}</span> : day.free_min > 0 ? `trống ${hoursText(day.free_min)}` : "vừa đủ"}
+      Việc {hoursText(day.planned_min)} · Họp {hoursText(day.meeting_min)}{day.overloaded && <> · <span className="font-semibold text-bad">Vượt {hoursText(day.over_min)}</span></>}
     </span>
   );
 }
@@ -48,7 +43,7 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
         const l = dayLabel(d.date);
         return (
           <li key={d.date}>
-            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, thiếu ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
+            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, vượt ${hoursText(d.over_min)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
               className={cn("flex w-full min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1.5 text-left transition-colors hover:border-primary-border", TONE_CELL[tone], selected === d.date && "ring-1 ring-primary/40")}>
               <span className="flex min-w-0 flex-col overflow-hidden text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60"><span className={cn("block h-full rounded-full", TONE_BAR[tone])} style={{ width: `${d.working ? d.fill_pct : 0}%` }} /></span>
@@ -62,83 +57,71 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
   );
 }
 
-const HEAD = 36; // the height of the head of a column (px): the day, and under it the hours the day has
+const HEAD = 20; // the height of the line with the weekday over a column (px): the label of the capacity line is placed from it
 /** Meetings: a medium indigo, tasks: the accent itself. Both from the accent colour, so they follow the one the user picked and read on a light and a dark background. */
 const FILL = { meeting: "color-mix(in srgb, var(--primary) 42%, var(--card))", task: "var(--primary)" } as const;
 const DASH = "repeating-linear-gradient(90deg, #1e1b3a 0 5px, transparent 5px 9px)"; // dark dashes with a white halo: seen on the pale column, on the pale and the dark blocks, in both themes
 
-/** Where the text of a block goes: the middle of the part of the block that is at least 18px tall and not cut by the line of the day (the upper part first); none when there is no such part. */
+/** Where the text of a block goes: the middle of the part of the block that is at least 18px tall and not cut by the capacity line (the upper part first); none when there is no such part. */
 function labelSpot(lo: number, hi: number, line: number): { bottom: number; height: number } | null {
   const parts = line > lo + 1 && line < hi - 1 ? [[line + 2, hi], [lo, line - 2]] : [[lo, hi]];
   for (const [a, b] of parts) if (b! - a! >= 18) return { bottom: a!, height: b! - a! };
   return null;
 }
 
-/** The text under a column, from what the server said (free, over, overloaded): "Trống 7h", "Vừa đủ" or "Thiếu 1h30"; today after the shift with nothing planned: "Hết giờ". */
-function columnNote(d: WDay): { text: string; bad: boolean } {
-  if (d.overloaded) return { text: `Thiếu ${hoursText(d.over_min)}`, bad: true };
-  if (d.available_min === 0 && d.planned_min === 0 && d.meeting_min === 0) return { text: "Hết giờ", bad: false };
-  return { text: d.free_min > 0 ? `Trống ${hoursText(d.free_min)}` : "Vừa đủ", bad: false };
-}
-
 /**
- * The hours of each working day as a column filled from the bottom: the tasks (dark), the meetings (pale) on them, with the words in the blocks ("Việc 8h", "Họp 1h"). The dashed line of a column is the hours
- * THAT day has (`available_min`: 8h on a normal day, less and less today); the column is taller than the line, so what rises above it is what does not fit. The head of a column says the day and the hours it has,
- * the note under it ("Thiếu 6h35", "Trống 7h", "Vừa đủ", "Hết giờ") and its title say the same from the server's numbers. Saturday and Sunday are left out.
+ * The hours of each working day (Dương 18/12): every column is as tall as the capacity + 2 hours (10h), the dashed line is the capacity (8h) and sits at the same place in every column, today too. Filled from
+ * the bottom: the tasks (dark) then the meetings (pale), with the words in the blocks ("Việc 4h", "Họp 2h46"). A day past the line says "Vượt 1h30" in red under the column; otherwise nothing.
+ * All numbers are the server's (`planned_min`, `meeting_min`, `capacity_min`, `over_min`); Saturday and Sunday are left out.
  */
 function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?: string; onSelect: (date: string) => void }) {
   const cfg = useWorkloadConfig();
   const work = days.filter((d) => d.working);
-  const cap = Math.round((cfg.data?.params.capacity_hours ?? 0) * 60) || Math.max(1, ...work.map((d) => d.available_min));
-  const top = Math.max(cap * 1.25, ...work.map((d) => d.meeting_min + d.planned_min));
+  const cap = Math.round((cfg.data?.params.capacity_hours ?? 0) * 60) || Math.max(1, ...work.map((d) => d.capacity_min));
+  const top = cap + 120;
   const H = 160;
   const y = (min: number) => (min / top) * H;
-  const today = vnToday();
+  const line = y(cap);
   return (
     <div className="flex flex-col gap-1" data-testid="workload-chart">
       <ul className="flex justify-end gap-3 text-xs text-muted-foreground" aria-label="Chú thích màu">
         <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: FILL.task }} />Việc</li>
         <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: FILL.meeting }} />Họp</li>
       </ul>
-      <ul className="flex gap-2" data-testid="workload-strip">
-        {work.map((d) => {
-          const tone = dayTone(d);
-          const l = dayLabel(d.date);
-          const isToday = d.date === today;
-          const note = columnNote(d);
-          const name = isToday ? "Hôm nay" : `${l.weekday} ${l.dm}`;
-          const sub = isToday ? (d.available_min > 0 ? `còn ${hoursText(d.available_min)}` : note.text === "Hết giờ" ? "" : "hết giờ") : hoursText(d.available_min);
-          const title = `${isToday ? `Hôm nay ${l.dm}` : `${l.weekday} ${l.dm}`}: ${isToday ? "còn" : "có"} ${hoursText(d.available_min)}, việc ${hoursText(d.planned_min)}, họp ${hoursText(d.meeting_min)}, ${d.overloaded ? `thiếu ${hoursText(d.over_min)}` : d.free_min > 0 ? `trống ${hoursText(d.free_min)}` : note.text === "Hết giờ" ? "hết giờ" : "vừa đủ"}`;
-          const line = y(d.available_min);
-          return (
-            <li key={d.date} className="min-w-0 flex-1">
-              <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={title} title={title} data-testid={`workload-day-${d.date}`} data-tone={tone}
-                className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
-                <span className="flex flex-col items-center justify-center leading-tight" style={{ height: HEAD }} data-testid="workload-head">
-                  <span className={cn("text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")}>{name}</span>
-                  <span className="min-h-[14px] text-[11px] tabular-nums text-faint" data-testid="workload-head-hours">{sub}</span>
-                </span>
-                <span className="@container relative flex flex-col-reverse justify-start overflow-hidden rounded-xl bg-muted/60" style={{ height: H }} data-testid="workload-col">
-                  <span className="block w-full" style={{ height: y(d.planned_min), background: FILL.task }} data-testid="workload-bar-task" />
-                  <span className="block w-full" style={{ height: y(d.meeting_min), background: FILL.meeting }} data-testid="workload-bar-meeting" />
-                  {([["task", "Việc", d.planned_min, 0, "text-primary-foreground"], ["meeting", "Họp", d.meeting_min, d.planned_min, "text-foreground"]] as const).map(([k, word, min, before, tone2]) => {
-                    const spot = min > 0 ? labelSpot(y(before), Math.min(H, y(before + min)), line) : null;
-                    if (!spot) return null;
-                    return (
-                      <span key={k} aria-hidden className="pointer-events-none absolute inset-x-0 z-[1] flex items-center justify-center overflow-hidden px-0.5" style={{ bottom: spot.bottom, height: spot.height }}>
-                        <span className={cn("whitespace-nowrap text-[11px] font-semibold leading-none tabular-nums", tone2)} data-testid={`workload-label-${k}`}><span className="@max-[88px]:hidden">{word} </span>{hoursText(min)}</span>
-                      </span>
-                    );
-                  })}
-                  <span aria-hidden className="pointer-events-none absolute inset-x-0 z-[1] h-0.5 [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#fff)]" style={{ bottom: line - 1, background: DASH }} data-testid="workload-capacity-line" />
-                  {selected === d.date && <span aria-hidden className="absolute inset-0 z-[2] rounded-xl ring-2 ring-inset ring-primary" />}
-                </span>
-                <span className={cn("text-xs font-semibold tabular-nums", note.bad && "text-bad")} data-testid="workload-over">{note.text}</span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <div className="relative pl-9">
+        <span className="absolute left-0 text-xs tabular-nums text-muted-foreground" style={{ top: HEAD + 8 + H - line, transform: "translateY(-50%)" }} data-testid="workload-capacity-label">{hoursText(cap)}</span>
+        <ul className="flex gap-2" data-testid="workload-strip">
+          {work.map((d) => {
+            const tone = dayTone(d);
+            const l = dayLabel(d.date);
+            const title = `${l.weekday} ${l.dm}: việc ${hoursText(d.planned_min)}, họp ${hoursText(d.meeting_min)}${d.overloaded ? `, vượt ${hoursText(d.over_min)}` : ""}`;
+            return (
+              <li key={d.date} className="min-w-0 flex-1">
+                <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={title} title={title} data-testid={`workload-day-${d.date}`} data-tone={tone}
+                  className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
+                  <span className={cn("flex items-center justify-center text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")} style={{ height: HEAD }} data-testid="workload-head">{l.weekday} {l.dm}</span>
+                  <span className="@container relative flex flex-col-reverse justify-start overflow-hidden rounded-xl bg-muted/60" style={{ height: H }} data-testid="workload-col">
+                    <span className="block w-full" style={{ height: y(d.planned_min), background: FILL.task }} data-testid="workload-bar-task" />
+                    <span className="block w-full" style={{ height: y(d.meeting_min), background: FILL.meeting }} data-testid="workload-bar-meeting" />
+                    {([["task", "Việc", d.planned_min, 0, "text-white"], ["meeting", "Họp", d.meeting_min, d.planned_min, "text-foreground"]] as const).map(([k, word, min, before, tone2]) => {
+                      const spot = min > 0 ? labelSpot(y(before), Math.min(H, y(before + min)), line) : null;
+                      if (!spot) return null;
+                      return (
+                        <span key={k} aria-hidden className="pointer-events-none absolute inset-x-0 z-[1] flex items-center justify-center overflow-hidden px-0.5" style={{ bottom: spot.bottom, height: spot.height }}>
+                          <span className={cn("whitespace-nowrap text-[11px] font-semibold leading-none tabular-nums", tone2)} data-testid={`workload-label-${k}`}><span className="@max-[88px]:hidden">{word} </span>{hoursText(min)}</span>
+                        </span>
+                      );
+                    })}
+                    <span aria-hidden className="pointer-events-none absolute inset-x-0 z-[1] h-0.5 [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#fff)]" style={{ bottom: line - 1, background: DASH }} data-testid="workload-capacity-line" />
+                    {selected === d.date && <span aria-hidden className="absolute inset-0 z-[2] rounded-xl ring-2 ring-inset ring-primary" />}
+                  </span>
+                  <span className="h-4 text-xs font-semibold tabular-nums text-bad" data-testid="workload-over">{d.overloaded ? `Vượt ${hoursText(d.over_min)}` : ""}</span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
     </div>
   );
 }
@@ -237,8 +220,9 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
 }
 
 function Counts({ data }: { data: WorkloadData }) {
+  const cfg = useWorkloadConfig();
   const items = [
-    { key: "overloaded", label: "Ngày thiếu giờ", n: data.overloaded_days, tone: "text-bad" },
+    { key: "overloaded", label: `Ngày vượt ${hoursText(Math.round((cfg.data?.params.capacity_hours ?? 8) * 60))}`, n: data.overloaded_days, tone: "text-bad" },
     { key: "no-estimate", label: "Việc chưa có giờ dự kiến", n: data.no_estimate, tone: "text-warn" },
     { key: "unscheduled", label: "Việc chưa có hạn", n: data.unscheduled, tone: "" },
     { key: "overdue", label: "Việc quá hạn", n: data.overdue, tone: "text-bad" },

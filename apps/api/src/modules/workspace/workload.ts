@@ -6,7 +6,7 @@ import { defineCommand, defineQuery } from "../../core/registry";
 import { DateStr, type Ctx } from "./tasks";
 import { staffOf } from "./staff";
 import { taskVisibleSql, uuidArray, viewerOf, type Viewer } from "./visibility";
-import { addDays, alikeValues, blockMinutesOnDay, dayCapacity, defaultMinutes, median, nameEstimateMin, overMin, placeTasks, remainingMin, stripEstimate, suggestMoves, vnDate, type Block, type PlaceTask } from "./workload-calc";
+import { addDays, alikeValues, dayCapacity, dayFigures, defaultMinutes, meetingMinutesOnDay, median, nameEstimateMin, placeTasks, remainingMin, stripEstimate, suggestMoves, vnDate, type Block, type PlaceTask } from "./workload-calc";
 import { loadWorkloadConfig, type Shift, type WorkloadConfig } from "./workload-settings";
 
 /**
@@ -28,7 +28,6 @@ export const MAX_DAYS = 31;
 export const DEFAULT_DAYS = 14;
 /** Tasks due after the range still reach into it when they are big: look this many days past its end. */
 const REACH_DAYS = 60;
-const NO_LUNCH: Shift = { start: "00:00", end: "00:00" };
 const PRIORITY_RANK: Record<string, number> = { high: 0, medium: 1, low: 2 };
 
 export const TaskSource = z.enum(["estimate", "name", "focus", "default", "plan"]);
@@ -50,20 +49,18 @@ export const WorkloadTask = z.object({
 export const WorkloadDay = z.object({
   date: z.string(),
   working: z.boolean(),
-  /** What can be planned this day: the shift without lunch and without the hours already gone, at most the capacity, minus meetings. */
+  /** The capacity of the day: min(capacity hours, minutes of the shift without lunch); 0 on a day off. The same for today at any hour: the hours already gone are NOT taken off. */
   capacity_min: z.number().int(),
-  /** Today only: the part of the capacity that has already gone (the hours of the shift before now); 0 on any other day. */
-  elapsed_min: z.number().int(),
-  /** The hours this day has for work before the meetings: min(hours of the shift still to come, capacity hours); 0 on a day off. */
-  available_min: z.number().int(),
+  /** All the meetings inside the shift of the day, the ones already over today too; a declined one is not here. */
   meeting_min: z.number().int(),
   planned_min: z.number().int(),
   private_min: z.number().int(),
+  /** max(0, capacity - planned - meetings). */
   free_min: z.number().int(),
-  /** planned / capacity as a percent, at most 100. */
+  /** (planned + meetings) / capacity as a percent, at most 100. */
   fill_pct: z.number().int(),
   overloaded: z.boolean(),
-  /** Minutes past the capacity (0 when not overloaded). */
+  /** max(0, planned + meetings - capacity): what the tasks and meetings of the day pass the capacity by (no margin). `overloaded` = over_min > 0. */
   over_min: z.number().int(),
   tasks: z.array(WorkloadTask),
   /** `source`: a Workhub meeting (`task`) or an event of the person's Google Calendar (`google`, id always null; the name only for the person themself). */
@@ -101,9 +98,11 @@ interface TRow {
   estimate_min: number | null;
   list_id: string | null;
   priority: string | null;
+  /** The Google event a meeting was made from (its id, or for an older one the id of the cache row); null when it was not. */
+  source_ref: string | null;
   list_default: number | null;
 }
-const COLS = ["name", "kind", "plan_start", "plan_end", "estimate_min", "list_id", "priority"];
+const COLS = ["name", "kind", "plan_start", "plan_end", "estimate_min", "list_id", "priority", "source_ref"];
 const asDate = (d: Date | string | null): Date | null => (d ? new Date(d) : null);
 
 /** The shift of a person: their own row, or the default of the settings. */
@@ -112,7 +111,7 @@ export async function shiftOf(db: Executor, userId: string, cfg: WorkloadConfig)
   return r ? { shift: { start: r.shift_start, end: r.shift_end }, isDefault: false } : { shift: cfg.defaultShift, isDefault: true };
 }
 
-interface CalEvent { title: string; start: Date; end: Date }
+interface CalEvent { title: string; start: Date; end: Date; eventId: string; rowId: string }
 interface PersonData {
   /** Busy events of the person's Google Calendar (hours and title; Leader and Manager never get the title). */
   cal: CalEvent[];
@@ -125,7 +124,7 @@ interface PersonData {
 }
 const emptyData = (): PersonData => ({ cal: [], calendarLinked: false, pub: [], priv: [], attend: [], unscheduled: 0, truncated: false });
 const OPEN_SQL = sql`('todo', 'doing', 'review')`;
-const ROW_COLS = sql`t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority`;
+const ROW_COLS = sql`t.id, t.name, t.kind, t.due_date::text AS due_date, t.plan_start, t.plan_end, t.estimate_min, t.list_id, t.priority, t.source_ref`;
 
 /**
  * The open tasks of a GROUP of people that Workload counts, plus their private ones and the meetings they only attend (hours only), each in ONE query for the
@@ -156,13 +155,30 @@ async function readPeople(db: Executor, v: Viewer, ids: string[], from: string, 
     else d.pub.push(r);
   }
   // Google Calendar cache of these people: busy events I did not decline (Google counts a declined one as free) around the range (the capacity is cut by the hours of each day).
-  const cal = (await db.execute(sql`SELECT user_id, title, starts_at, ends_at FROM ws_calendar_events /*scope:system*/
-    WHERE user_id = ANY(${uuidArray(ids)}) AND busy AND self_response IS DISTINCT FROM 'declined' AND starts_at < (${to}::date + 2)::timestamptz AND ends_at > (${from}::date - 1)::timestamptz ORDER BY starts_at LIMIT 20000`)).rows as { user_id: string; title: string; starts_at: Date; ends_at: Date }[];
-  for (const r of cal) out.get(r.user_id)?.cal.push({ title: r.title, start: new Date(r.starts_at), end: new Date(r.ends_at) });
+  const cal = (await db.execute(sql`SELECT id::text AS row_id, event_id, user_id, title, starts_at, ends_at FROM ws_calendar_events /*scope:system*/
+    WHERE user_id = ANY(${uuidArray(ids)}) AND busy AND self_response IS DISTINCT FROM 'declined' AND starts_at < (${to}::date + 2)::timestamptz AND ends_at > (${from}::date - 1)::timestamptz ORDER BY starts_at LIMIT 20000`)).rows as { row_id: string; event_id: string; user_id: string; title: string; starts_at: Date; ends_at: Date }[];
   const linked = (await db.execute(sql`SELECT user_id FROM ws_google_links /*scope:system*/ WHERE user_id = ANY(${uuidArray(ids)}) AND calendar_on AND status = 'ok'`)).rows as { user_id: string }[];
   for (const r of linked) out.get(r.user_id)!.calendarLinked = true;
   for (const r of priv) out.get(r.pid)!.priv.push(r);
   for (const r of attend) out.get(r.pid)?.attend.push(r);
+  // Who answered "no" counts for nothing: a Workhub meeting made from (or written to) a Google event that THIS person declined is left out for this person, and a Google event
+  // that is also a Workhub meeting of the same person is counted once (the Workhub one).
+  const declined = (await db.execute(sql`SELECT id::text AS row_id, event_id, user_id FROM ws_calendar_events /*scope:system*/
+    WHERE user_id = ANY(${uuidArray(ids)}) AND self_response = 'declined' AND starts_at < (${to}::date + 2)::timestamptz AND ends_at > (${from}::date - 1)::timestamptz`)).rows as { row_id: string; event_id: string; user_id: string }[];
+  const links = (await db.execute(sql`SELECT user_id, task_id::text AS task_id, event_id FROM ws_task_gcal /*scope:system*/ WHERE user_id = ANY(${uuidArray(ids)})`)).rows as { user_id: string; task_id: string; event_id: string }[];
+  const noKeys = new Map<string, Set<string>>();
+  for (const r of declined) { const s = noKeys.get(r.user_id) ?? new Set<string>(); s.add(r.event_id); s.add(r.row_id); noKeys.set(r.user_id, s); }
+  const eventOfTask = new Map(links.map((l) => [`${l.user_id}|${l.task_id}`, l.event_id]));
+  const refsOf = (uid: string, t: TRow): string[] => [t.source_ref, eventOfTask.get(`${uid}|${t.id}`)].filter((x): x is string => !!x);
+  const declinedBy = (uid: string, t: TRow): boolean => t.kind === "meeting" && refsOf(uid, t).some((k) => noKeys.get(uid)?.has(k));
+  for (const [uid, d] of out) {
+    d.pub = d.pub.filter((t) => !declinedBy(uid, t));
+    d.priv = d.priv.filter((t) => !declinedBy(uid, t));
+    d.attend = d.attend.filter((t) => !declinedBy(uid, t));
+  }
+  const seen = new Map<string, Set<string>>();
+  for (const [uid, d] of out) { const s = new Set<string>(); for (const t of [...d.pub, ...d.priv, ...d.attend]) if (t.kind === "meeting") for (const k of refsOf(uid, t)) s.add(k); seen.set(uid, s); }
+  for (const r of cal) if (!seen.get(r.user_id)?.has(r.event_id) && !seen.get(r.user_id)?.has(r.row_id)) out.get(r.user_id)?.cal.push({ title: r.title, start: new Date(r.starts_at), end: new Date(r.ends_at), eventId: r.event_id, rowId: r.row_id });
   for (const d of out.values()) d.unscheduled = d.pub.filter((t) => t.kind === "task" && !t.due_date).length;
   for (const r of privNoDue) out.get(r.pid)!.unscheduled += r.n;
   return out;
@@ -341,17 +357,19 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
   const segs = placeTasks(place, days, isWorking, cfg.params.per_task_day_min, cfg.lunch);
   const privIds = new Set(data.priv.map((t) => t.id));
 
+  const left = new Map<string, number>();
   const out: WorkloadResult["days"] = days.map((date) => {
-    const mt = meetings.filter((m) => blockMinutesOnDay({ start: m.start, end: m.end }, date, NO_LUNCH) > 0);
+    // The meetings of the day that are inside the working hours (the ones outside them are neither counted nor listed); the same list feeds the hours and the detail.
+    const mt = meetings.filter((m) => meetingMinutesOnDay({ start: m.start, end: m.end }, date, shift, cfg.lunch) > 0);
     const cap = dayCapacity({ date, shift, lunch: cfg.lunch, params: cfg.params, workDays: cfg.workDays, holidays: cfg.holidays, now: o.now, meetings: mt.map((m) => ({ start: m.start, end: m.end })) });
     const mine = segs.filter((s) => s.date === date);
     const planned = mine.reduce((n, s) => n + s.minutes, 0);
     const private_min = mine.filter((s) => privIds.has(s.taskId)).reduce((n, s) => n + s.minutes, 0);
-    const over = overMin(planned, cap.capacity_min, cfg.params.overload_margin_min);
+    const fig = dayFigures(cap, planned, cfg.params.capacity_hours);
+    left.set(date, cap.capacity_min); // for the move suggestions only: the hours still to come today (the one place that does not use the whole day)
     return {
-      date, working: cap.working, capacity_min: cap.capacity_min, elapsed_min: cap.elapsed_min, available_min: cap.available_min, meeting_min: cap.meeting_min, planned_min: planned, private_min,
-      free_min: Math.max(0, cap.capacity_min - planned), fill_pct: cap.capacity_min > 0 ? Math.min(100, Math.round((planned / cap.capacity_min) * 100)) : planned > 0 ? 100 : 0,
-      overloaded: over > 0, over_min: over,
+      date, working: cap.working, capacity_min: fig.capacity_min, meeting_min: fig.meeting_min, planned_min: planned, private_min,
+      free_min: fig.free_min, fill_pct: fig.fill_pct, overloaded: fig.overloaded, over_min: fig.over_min,
       tasks: o.detail
         ? mine
             .map((s) => {
@@ -373,7 +391,7 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
   const no_estimate = [...touched].filter((id) => !fixedIds.has(id) && hours.get(id)?.source === "default").length;
   const overdue = data.pub.concat(data.priv).filter((t) => t.kind === "task" && t.due_date && t.due_date < today).length;
   const suggestions = o.detail
-    ? suggestMoves(out.map((d) => ({ date: d.date, capacity_min: d.capacity_min, planned_min: d.planned_min })), segs.map((s) => ({ ...s, due: by.get(s.taskId)!.due_date!, movable: !privIds.has(s.taskId) || self })), cfg.params.overload_margin_min)
+    ? suggestMoves(out.map((d) => ({ date: d.date, capacity_min: left.get(d.date) ?? 0, planned_min: d.planned_min })), segs.map((s) => ({ ...s, due: by.get(s.taskId)!.due_date!, movable: !privIds.has(s.taskId) || self })), cfg.params.overload_margin_min)
         .map((m) => ({ ...m, name: by.get(m.task_id)?.name ?? null }))
     : [];
   return {
@@ -437,7 +455,7 @@ export async function workloadStaff(ctx: Ctx, i: z.output<typeof WorkloadStaffIn
   const range = { from: first, to: addDays(first, i.days - 1) };
   for (const p of pageIds) {
     const w = all.get(p.id)!;
-    rows.push({ id: p.id, full_name: p.full_name, shift: w.shift, planned_min: w.total_planned_min, capacity_min: w.total_capacity_min, private_min: w.days.reduce((n, d) => n + d.private_min, 0), overloaded_days: w.overloaded_days, no_estimate: w.no_estimate, unscheduled: w.unscheduled, overdue: w.overdue, truncated: w.truncated, days: w.days.map((d) => ({ date: d.date, planned_minutes: d.planned_min, capacity_minutes: d.capacity_min, overloaded: d.overloaded })) });
+    rows.push({ id: p.id, full_name: p.full_name, shift: w.shift, planned_min: w.total_planned_min + w.days.reduce((n, d) => n + d.meeting_min, 0), capacity_min: w.total_capacity_min, private_min: w.days.reduce((n, d) => n + d.private_min, 0), overloaded_days: w.overloaded_days, no_estimate: w.no_estimate, unscheduled: w.unscheduled, overdue: w.overdue, truncated: w.truncated, days: w.days.map((d) => ({ date: d.date, planned_minutes: d.planned_min + d.meeting_min, capacity_minutes: d.capacity_min, overloaded: d.overloaded })) });
   }
   return { ...range, total: people.length, page: i.page, page_size: STAFF_PAGE_SIZE, people: rows };
 }
@@ -485,7 +503,7 @@ export async function setShift(ctx: Ctx, i: z.output<typeof SetShiftInput>): Pro
 export const workspaceWorkloadOperations = [
   defineQuery({
     name: "workspace.workload.get",
-    summary: "Workload của tôi (hoặc của một nhân viên, Leader/Manager): từng ngày trong `days` ngày từ `from` (mặc định hôm nay, 14 ngày): sức chứa còn lại, giờ họp, giờ đã xếp, quá tải, việc theo ưu tiên kèm nguồn giờ, đề xuất dời Lịch làm.",
+    summary: "Workload của tôi (hoặc của một nhân viên, Leader/Manager): từng ngày trong `days` ngày từ `from` (mặc định hôm nay, 14 ngày): sức chứa của ngày (8h), giờ họp (kể cả họp đã xong hôm nay, không tính họp đã từ chối), giờ việc đã xếp, giờ vượt (việc + họp quá sức chứa), việc theo ưu tiên kèm nguồn giờ, đề xuất dời Lịch làm.",
     description: "Tính lúc đọc từ cấu hình hệ thống (nhóm `workload.*` ở cài đặt hệ thống). Giờ của việc theo ba tầng: giờ nhập (ô giờ dự kiến hoặc giờ cuối tên), trung vị giờ Focus của việc tên giống đã xong, giờ mặc định theo loại hoặc list (`source`, `estimated`). Chỉ tính phần còn lại sau giờ Focus. Việc riêng tư của nhân viên chỉ có giờ (`private_min`, tên null). Người không phải nhân viên của mình: not_found.",
     permission: READ,
     aiAllowed: true,
@@ -496,7 +514,7 @@ export const workspaceWorkloadOperations = [
   }),
   defineQuery({
     name: "workspace.workload.staff",
-    summary: "Workload của từng nhân viên của tôi (Leader, Manager): giờ đã xếp so với sức chứa trong khoảng ngày, số ngày quá tải, số việc chưa có giờ dự kiến, chưa có hạn, quá hạn. Phân trang 20 người mỗi trang (`page` từ 1; `total` là tổng số người, sắp theo tên).",
+    summary: "Workload của từng nhân viên của tôi (Leader, Manager): giờ việc + họp so với sức chứa trong khoảng ngày, số ngày vượt, số việc chưa có giờ dự kiến, chưa có hạn, quá hạn. Phân trang 20 người mỗi trang (`page` từ 1; `total` là tổng số người, sắp theo tên).",
     permission: READ,
     aiAllowed: true,
     input: WorkloadStaffInput,

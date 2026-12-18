@@ -42,7 +42,7 @@ const monday = (() => {
 })();
 const at = (date: string, hhmm: string) => new Date(`${date}T${hhmm}:00+07:00`);
 
-interface Day { date: string; working: boolean; capacity_min: number; meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number; tasks: { id: string; name: string | null; minutes: number; source: string; estimated: boolean; private: boolean }[]; meetings: { id: string | null; name: string | null }[] }
+interface Day { date: string; working: boolean; capacity_min: number; meeting_min: number; planned_min: number; private_min: number; free_min: number; fill_pct: number; overloaded: boolean; over_min: number; tasks: { id: string; name: string | null; minutes: number; source: string; estimated: boolean; private: boolean }[]; meetings: { id: string | null; name: string | null; start: string; end: string }[] }
 interface Out { shift: { start: string; end: string; is_default: boolean }; days: Day[]; unscheduled: number; no_estimate: number; overdue: number; overloaded_days: number; total_planned_min: number; suggestions: { task_id: string; to_date: string | null; from_date: string; minutes: number }[] }
 const get = (call: Call, o: Record<string, unknown> = {}) => call("workspace.workload.get", { from: monday, days: 7, ...o }) as Promise<Out>;
 /** Minutes of one task over the whole range, and where its hours came from. */
@@ -91,7 +91,7 @@ describe("capacity", () => {
     const other = await task({ name: "Họp của người khác", kind: "meeting", assignee: org.userA2.id, start: at(addDays(monday, 1), "16:00"), end: at(addDays(monday, 1), "17:00"), due: addDays(monday, 1) });
     await db().execute(sql`INSERT INTO ws_task_watchers (task_id, user_id) /*scope:system*/ VALUES (${other}::uuid, ${A1()}::uuid)`);
     w = await get(userA1);
-    expect(w.days[1]).toMatchObject({ meeting_min: 150, capacity_min: 330 });
+    expect(w.days[1]).toMatchObject({ meeting_min: 150, capacity_min: 480, free_min: 330 });
     // the meeting the person only attends is a block of time without a name
     expect(w.days[1]!.meetings.map((m) => m.name)).toEqual(["Họp nội bộ", null]);
     // a Google event I declined does not cut the capacity (Google counts it as free); one I accepted or that has no answer does
@@ -105,12 +105,13 @@ describe("capacity", () => {
     await db().execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${A1()}::uuid AND calendar_id = 'c'`);
     // the Leader sees the same numbers
     const lead = await get(leaderA, { person_id: A1() });
-    expect(lead.days[1]).toMatchObject({ meeting_min: 150, capacity_min: 330 });
+    expect(lead.days[1]).toMatchObject({ meeting_min: 150, capacity_min: 480, free_min: 330 });
     // capacity 6 hours, a holiday on Wednesday
     await setSetting("workload.params", { capacity_hours: 6, overload_margin_min: 15, overrun_min: 15, per_task_day_min: 240, name_similarity_pct: 60 });
     await setSetting("workload.holidays", [addDays(monday, 2)]);
     w = await get(userA1);
-    expect(w.days.map((d) => d.capacity_min)).toEqual([360, 210, 0, 360, 360, 0, 0]);
+    expect(w.days.map((d) => d.capacity_min)).toEqual([360, 360, 0, 360, 360, 0, 0]); // the meetings no longer lower the capacity: they are counted next to the tasks
+    expect(w.days[1]).toMatchObject({ meeting_min: 150, free_min: 210 });
     expect(w.days[2]!.working).toBe(false);
     await setSetting("workload.params", { capacity_hours: 8, overload_margin_min: 15, overrun_min: 15, per_task_day_min: 240, name_similarity_pct: 60 });
     await setSetting("workload.holidays", []);
@@ -141,7 +142,7 @@ describe("capacity", () => {
       (${newId()}::uuid, ${A1()}::uuid, ${COL}, 'theirs', 'Họp của đồng nghiệp', ${at(tue, "14:00").toISOString()}::timestamptz, ${at(tue, "15:00").toISOString()}::timestamptz, false, true) ON CONFLICT DO NOTHING`);
     expect((await get(userA1)).days[1]!.meeting_min).toBe(90);
     await userA1("calendar.sync");
-    expect((await get(userA1)).days[1]).toMatchObject({ meeting_min: 30, capacity_min: 450 });
+    expect((await get(userA1)).days[1]).toMatchObject({ meeting_min: 30, capacity_min: 480, free_min: 450 });
     await userA1("workspace.google.disconnect");
     await db().execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${A1()}::uuid`);
     setGoogleApi(null);
@@ -295,7 +296,48 @@ describe("parent tasks and the staff page", () => {
 });
 
 describe("overload and suggestions", () => {
-  it("planned hours past the capacity by more than 15 minutes make an overloaded day; the biggest piece is suggested to the earliest day with room, before its deadline", async () => {
+  it("who answered \"no\" counts for nothing: accepted, tentative, no answer and my own count; declined does not; a Workhub meeting made from (or written to) a Google event I declined is left out; one that is both counts once and is listed once", async () => {
+    const tue = addDays(monday, 1);
+    const ev = async (id: string, from: string, to: string, resp: string | null) => db().execute(sql`INSERT INTO ws_calendar_events (id, user_id, calendar_id, event_id, title, starts_at, ends_at, all_day, busy, self_response) /*scope:system*/ VALUES
+      (${newId()}::uuid, ${A1()}::uuid, 'c', ${id}, ${"Sự kiện " + id}, ${at(tue, from).toISOString()}::timestamptz, ${at(tue, to).toISOString()}::timestamptz, false, true, ${resp})`);
+    await ev("acc", "09:00", "09:30", "accepted");
+    await ev("ten", "09:30", "10:00", "tentative");
+    await ev("nee", "10:00", "10:30", "needsAction");
+    await ev("own", "10:30", "11:00", null); // a meeting I made myself, no guests
+    await ev("dec", "11:00", "11:30", "declined");
+    let w = await get(userA1);
+    expect(w.days[1]!.meeting_min).toBe(120); // four of 30 minutes, the declined one not
+    expect(w.days[1]!.meetings.map((m) => m.name).sort()).toEqual(["Sự kiện acc", "Sự kiện nee", "Sự kiện own", "Sự kiện ten"]);
+    // a Workhub meeting made from the declined event (source_ref = the event id): not counted, not listed
+    const fromDeclined = await task({ name: "Họp từ sự kiện đã từ chối", kind: "meeting", start: at(tue, "11:00"), end: at(tue, "11:30"), due: tue });
+    await db().execute(sql`UPDATE ws_tasks SET source_ref = 'dec' /*scope:system*/ WHERE id = ${fromDeclined}::uuid`);
+    // a Workhub meeting written to Google (ws_task_gcal) whose event I declined there: same
+    const written = await task({ name: "Họp đã ghi vào Google", kind: "meeting", start: at(tue, "14:00"), end: at(tue, "15:00"), due: tue });
+    await ev("wr", "14:00", "15:00", "declined");
+    await db().execute(sql`INSERT INTO ws_task_gcal (id, task_id, user_id, calendar_id, event_id, summary, starts_at, ends_at) /*scope:system*/ VALUES (${newId()}::uuid, ${written}::uuid, ${A1()}::uuid, 'c', 'wr', 'x', ${at(tue, "14:00").toISOString()}::timestamptz, ${at(tue, "15:00").toISOString()}::timestamptz)`);
+    w = await get(userA1);
+    expect(w.days[1]!.meeting_min).toBe(120);
+    expect(w.days[1]!.meetings.some((m) => m.name === "Họp từ sự kiện đã từ chối" || m.name === "Họp đã ghi vào Google")).toBe(false);
+    // a Workhub meeting made from an accepted event: counted ONCE (it is also in the Google cache) and listed once
+    const both = await task({ name: "Họp vừa là việc vừa là sự kiện", kind: "meeting", start: at(tue, "16:00"), end: at(tue, "17:00"), due: tue });
+    await db().execute(sql`UPDATE ws_tasks SET source_ref = 'both' /*scope:system*/ WHERE id = ${both}::uuid`);
+    await ev("both", "16:00", "17:00", "accepted");
+    w = await get(userA1);
+    expect(w.days[1]!.meeting_min).toBe(180);
+    expect(w.days[1]!.meetings.filter((m) => m.start === at(tue, "16:00").toISOString())).toHaveLength(1);
+    // the list is what is counted: the minutes of the listed meetings (the 30 + 30 + 30 + 30 + 60) = meeting_min when none overlaps
+    const sum = w.days[1]!.meetings.reduce((n, m) => n + (new Date(m.end).getTime() - new Date(m.start).getTime()) / 60000, 0);
+    expect(sum).toBe(w.days[1]!.meeting_min);
+    // a meeting outside the working hours is neither counted nor listed; one that is already over (today) still counts is covered by the unit tests of dayFigures
+    await ev("early", "06:30", "07:30", "accepted");
+    w = await get(userA1);
+    expect(w.days[1]!.meeting_min).toBe(180);
+    expect(w.days[1]!.meetings.some((m) => m.name === "Sự kiện early")).toBe(false);
+    await db().execute(sql`DELETE FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${A1()}::uuid`);
+    await db().execute(sql`DELETE FROM ws_calendar_events /*scope:system*/ WHERE user_id = ${A1()}::uuid AND calendar_id = 'c'`);
+  });
+
+  it("tasks + meetings past the capacity make an overloaded day (no margin: 8h05 is over by 5 minutes); the biggest piece is suggested to the earliest day with room, before its deadline", async () => {
     const thu = addDays(monday, 3);
     const big = await task({ name: "Việc lớn", est: 240, due: thu, priority: "high" });
     const mid = await task({ name: "Việc vừa", est: 200, due: thu });
@@ -306,11 +348,15 @@ describe("overload and suggestions", () => {
     expect(w.days[3]!.tasks.map((x) => x.id)).toEqual([big, mid, small]); // by priority, then by size
     // 60 over: the biggest piece (240) moves to Monday, the first day with room
     expect(w.suggestions).toEqual([expect.objectContaining({ task_id: big, from_date: thu, to_date: monday, minutes: 240 })]);
-    // within the margin it is not overloaded
+    // exactly the capacity is not over; 5 minutes more is over by 5 (the margin of 15 only keeps the suggestions quiet)
     await db().execute(sql`UPDATE ws_tasks SET estimate_min = 140 /*scope:system*/ WHERE id = ${mid}::uuid`);
     const ok = await get(userA1);
-    expect(ok.days[3]).toMatchObject({ planned_min: 480, overloaded: false, over_min: 0 });
+    expect(ok.days[3]).toMatchObject({ planned_min: 480, overloaded: false, over_min: 0, free_min: 0 });
     expect(ok.suggestions).toEqual([]);
+    await db().execute(sql`UPDATE ws_tasks SET estimate_min = 145 /*scope:system*/ WHERE id = ${mid}::uuid`);
+    const five = await get(userA1);
+    expect(five.days[3]).toMatchObject({ planned_min: 485, overloaded: true, over_min: 5 });
+    expect(five.suggestions).toEqual([]);
   });
 
   it("a private task is suggested to move only for its owner; the Leader and the Manager looking at the same overloaded day never get it", async () => {

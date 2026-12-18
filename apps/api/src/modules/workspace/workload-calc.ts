@@ -173,43 +173,66 @@ export interface DayCapInput {
 }
 export interface DayCap {
   working: boolean;
-  /** Minutes of the shift still to come (lunch out, the hours of today already gone out), before the cap. */
+  /** Minutes of the shift of the WHOLE day (lunch out), whatever the hour is now. The day's capacity shown is min(capacity hours, this). */
+  shift_min: number;
+  /** Minutes of the shift still to come today (lunch out, the hours already gone out); the whole shift on another day. Only the placing and the move suggestions read it. */
   window_min: number;
-  /** Minutes taken by meetings (two meetings at the same time count once; lunch and past hours do not count). */
+  /** All the meetings inside the shift of the day, the ones already over today too (two at the same time count once; lunch and the hours outside the shift do not count). */
+  meeting_total_min: number;
+  /** Minutes taken by meetings in the part of the shift still to come (the move suggestions only). */
   meeting_min: number;
-  /** What can be planned: min(window, capacity) minus the meetings. */
+  /** What can still be planned: min(window, capacity) minus the meetings still to come (the move suggestions only). */
   capacity_min: number;
-  /** Today only: the part of the capacity (hours of the shift, lunch out) that has already gone; 0 on any other day. */
-  elapsed_min: number;
-  /** The hours the day has for work, before the meetings: min(window, capacity hours) (0 on a day off). The chart line, the head of a column and the detail line read it; the web never works it out. */
-  available_min: number;
 }
 
 /** The capacity of one day: the shift without lunch, only the part not yet gone today, at most `capacity_hours`, minus the meetings (design 8.1). */
 export function dayCapacity(i: DayCapInput): DayCap {
   const today = vnDate(i.now);
   const working = i.workDays.includes(isoDow(i.date)) && !i.holidays.includes(i.date) && i.date >= today;
-  if (!working) return { working: false, window_min: 0, meeting_min: 0, capacity_min: 0, elapsed_min: 0, available_min: 0 };
-  let segs: Seg[] = subtract([[minOfHhmm(i.shift.start), minOfHhmm(i.shift.end)]], [minOfHhmm(i.lunch.start), minOfHhmm(i.lunch.end)]);
-  const whole = total(segs);
+  if (!working) return { working: false, shift_min: 0, window_min: 0, meeting_total_min: 0, meeting_min: 0, capacity_min: 0 };
+  const whole: Seg[] = subtract([[minOfHhmm(i.shift.start), minOfHhmm(i.shift.end)]], [minOfHhmm(i.lunch.start), minOfHhmm(i.lunch.end)]);
+  let segs = whole;
   if (i.date === today) segs = subtract(segs, [0, Math.ceil((i.now.getTime() + VN_MS) % DAY_MS / 60000)]);
   const window = total(segs);
   const cap = Math.round(i.params.capacity_hours * 60);
   const base = Math.min(window, cap);
   const d0 = dayStartMs(i.date);
-  const taken: Seg[] = [];
-  for (const m of i.meetings) {
-    const a = Math.max(0, (m.start.getTime() - d0) / 60000);
-    const b = Math.min(1440, (m.end.getTime() - d0) / 60000);
-    if (b <= a) continue;
-    for (const [s, e] of segs) {
-      const lo = Math.max(a, s);
-      const hi = Math.min(b, e);
-      if (hi > lo) taken.push([lo, hi]);
+  const takenIn = (within: Seg[]): number => {
+    const taken: Seg[] = [];
+    for (const m of i.meetings) {
+      const a = Math.max(0, (m.start.getTime() - d0) / 60000);
+      const b = Math.min(1440, (m.end.getTime() - d0) / 60000);
+      if (b <= a) continue;
+      for (const [s, e] of within) {
+        const lo = Math.max(a, s);
+        const hi = Math.min(b, e);
+        if (hi > lo) taken.push([lo, hi]);
+      }
     }
-  }
-  const meeting = Math.round(total(merge(taken)));
-  return { working: true, window_min: window, meeting_min: meeting, capacity_min: Math.max(0, base - meeting), available_min: base, elapsed_min: i.date === today ? Math.max(0, Math.min(whole, cap) - base) : 0 };
+    return Math.round(total(merge(taken)));
+  };
+  const meeting = takenIn(segs);
+  return { working: true, shift_min: total(whole), window_min: window, meeting_total_min: takenIn(whole), meeting_min: meeting, capacity_min: Math.max(0, base - meeting) };
+}
+
+/**
+ * The numbers of one day that the chart and the staff page show, ONE place (Dương 18/12): the capacity is min(capacity hours, the shift of the day) and is the same at any hour of today; the
+ * meetings are all of those inside the shift (the ones already over today too); over = planned + meetings - capacity (no margin); free = the other way round.
+ */
+export function dayFigures(cap: Pick<DayCap, "working" | "shift_min" | "meeting_total_min">, planned: number, capacityHours: number): { capacity_min: number; meeting_min: number; over_min: number; free_min: number; fill_pct: number; overloaded: boolean } {
+  const capacity = cap.working ? Math.min(Math.round(capacityHours * 60), cap.shift_min) : 0;
+  const used = planned + cap.meeting_total_min;
+  const over = Math.max(0, used - capacity);
+  return { capacity_min: capacity, meeting_min: cap.meeting_total_min, over_min: over, free_min: Math.max(0, capacity - used), fill_pct: capacity > 0 ? Math.min(100, Math.round((used / capacity) * 100)) : used > 0 ? 100 : 0, overloaded: over > 0 };
+}
+
+/** Minutes of the shift of a day (lunch out) a block of time covers: 0 means the meeting is outside the working hours, so Workload does not count (or list) it. */
+export function meetingMinutesOnDay(b: Block, date: string, shift: Shift, lunch: Shift): number {
+  const d0 = dayStartMs(date);
+  const a = (b.start.getTime() - d0) / 60000;
+  const e = (b.end.getTime() - d0) / 60000;
+  const segs = subtract([[minOfHhmm(shift.start), minOfHhmm(shift.end)]], [minOfHhmm(lunch.start), minOfHhmm(lunch.end)]);
+  return Math.round(total(merge(segs.map(([s, t]): Seg => [Math.max(a, s), Math.min(e, t)]).filter(([s, t]) => t > s))));
 }
 
 /** Minutes of a block (a task's "Lịch làm") that fall on one calendar day, without the lunch of that day. */
