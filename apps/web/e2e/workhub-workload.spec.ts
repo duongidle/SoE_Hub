@@ -81,11 +81,11 @@ test("Workload của tôi: dải 14 ngày, ngày quá tải, chi tiết ngày k�
   const over = page.getByTestId(`workload-day-${target}`);
   await expect(over).toHaveAttribute("data-tone", "over");
   // V1-C/R2: the chart column shows used/capacity in red (12h05 of 8h): the hours over the capacity are the difference, no "+4h05" text any more.
-  await expect(over.getByTestId("workload-over")).toHaveText("Quá 4h30");
+  await expect(over.getByTestId("workload-over")).toHaveText("Thiếu 4h30");
   await expect(page.getByTestId("workload-count-no-estimate").locator(".num")).toHaveText("1");
   await over.click();
   const detail = page.getByTestId("workload-detail");
-  await expect(detail).toContainText("Quá tải");
+  await expect(detail.getByTestId("workload-summary")).toContainText("thiếu 4h30");
   await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc lớn A") }).getByTestId("workload-source")).toHaveAttribute("title", "Bạn nhập");
   await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc chưa ước giờ") }).getByTestId("workload-source")).toContainText("tạm tính");
   await userS.shot("workload-me");
@@ -132,7 +132,7 @@ test("Nhân viên của tôi, tab Workload: dòng từng người, mở chi ti�
   await page.getByRole("tab", { name: "Workload" }).click();
   const row = page.getByTestId("staff-workload-person").filter({ hasText: `Linh WK ${RUN}` });
   await expect(row).toBeVisible();
-  await expect(row.getByTestId("staff-workload-counts")).toContainText("ngày quá tải");
+  await expect(row.getByTestId("staff-workload-counts")).toContainText("ngày thiếu giờ");
   // V1-C: "chưa có giờ dự kiến / chưa có hạn" và chọn ca nằm trong khối mở ra của người; nút mở là nút có aria-expanded (các ô nhiệt cũng là nút mang tên người).
   const toggle = row.locator("button[aria-expanded]").first();
   if ((await toggle.getAttribute("aria-expanded")) !== "true") await toggle.click();

@@ -22,6 +22,19 @@ const TONE_CELL: Record<DayTone, string> = {
 };
 const TONE_BAR: Record<DayTone, string> = { off: "bg-border", over: "bg-bad-dot/90", busy: "bg-warn-dot", ok: "bg-calc" };
 
+/** The line over a day: what is left to work, what the tasks need, and the difference ("Còn 1h30 để làm, 8 việc cần 4h → thiếu 2h30"). All numbers are the server's. */
+function DaySummary({ day }: { day: WDay }) {
+  const n = day.private_min > 0 ? null : day.tasks.length;
+  const left = `Còn ${hoursText(day.capacity_min)} để làm`;
+  if (day.planned_min === 0) return <span className="text-xs font-normal tabular-nums text-muted-foreground" data-testid="workload-summary">{left}, chưa có việc</span>;
+  const need = `${n ? `${n} việc ` : "việc "}cần ${hoursText(day.planned_min)}`;
+  return (
+    <span className="text-xs font-normal tabular-nums text-muted-foreground" data-testid="workload-summary">
+      {left}, {need} → {day.overloaded ? <span className="font-semibold text-bad">thiếu {hoursText(day.over_min)}</span> : day.free_min > 0 ? `trống ${hoursText(day.free_min)}` : "vừa đủ"}
+    </span>
+  );
+}
+
 /** The 14 days: weekday, date, a bar of planned hours over the capacity and "+X" when overloaded. Click a day to open it. */
 export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDay[]; selected?: string; onSelect: (date: string) => void; compact?: boolean }) {
   if (!compact) return <WorkloadColumns days={days} selected={selected} onSelect={onSelect} />;
@@ -32,7 +45,7 @@ export function WorkloadStrip({ days, selected, onSelect, compact }: { days: WDa
         const l = dayLabel(d.date);
         return (
           <li key={d.date}>
-            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, quá tải ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
+            <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={`${l.weekday} ${l.dm}: ${d.working ? fillText(d) : "ngày nghỉ"}${d.overloaded ? `, thiếu ${overText(d)}` : ""}`} data-testid={`workload-day-${d.date}`} data-tone={tone}
               className={cn("flex w-full min-w-0 flex-col gap-1 rounded-lg border px-1.5 py-1.5 text-left transition-colors hover:border-primary-border", TONE_CELL[tone], selected === d.date && "ring-1 ring-primary/40")}>
               <span className="flex min-w-0 flex-col overflow-hidden text-[11px] leading-tight tabular-nums"><span className="font-semibold">{l.weekday}</span><span className="opacity-80">{l.dm}</span></span>
               <span className="h-1.5 w-full overflow-hidden rounded-full bg-border/60"><span className={cn("block h-full rounded-full", TONE_BAR[tone])} style={{ width: `${d.working ? d.fill_pct : 0}%` }} /></span>
@@ -51,10 +64,10 @@ const HEAD = 20; // the height of the line with the weekday over a column (px): 
 const FILL = { meeting: "color-mix(in srgb, var(--primary) 42%, var(--card))", task: "var(--primary)" } as const;
 const DASH = "repeating-linear-gradient(90deg, #1e1b3a 0 5px, transparent 5px 9px)"; // dark dashes with a white halo: seen on the pale column, on the pale and the dark blocks, in both themes
 
-/** The text under a column, from what the server said (free, over, overloaded): "Trống 7h", "Kín" or "Quá 1h30". */
+/** The text under a column, from what the server said (free, over, overloaded): "Trống 7h", "Vừa đủ" or "Thiếu 1h30". */
 function columnNote(d: WDay): { text: string; bad: boolean } {
-  if (d.overloaded) return { text: `Quá ${hoursText(d.over_min)}`, bad: true };
-  return { text: d.free_min > 0 ? `Trống ${hoursText(d.free_min)}` : "Kín", bad: false };
+  if (d.overloaded) return { text: `Thiếu ${hoursText(d.over_min)}`, bad: true };
+  return { text: d.free_min > 0 ? `Trống ${hoursText(d.free_min)}` : "Vừa đủ", bad: false };
 }
 
 /**
@@ -73,7 +86,7 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
   return (
     <div className="flex flex-col gap-1" data-testid="workload-chart">
       <ul className="flex justify-end gap-3 text-xs text-muted-foreground" aria-label="Chú thích màu">
-        {anyPast && <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-foreground/10" />Đã qua</li>}
+        {anyPast && <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm bg-foreground/10" />Không xếp được nữa</li>}
         <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: FILL.meeting }} />Họp</li>
         <li className="flex items-center gap-1.5"><span aria-hidden className="size-2.5 rounded-sm" style={{ background: FILL.task }} />Việc</li>
       </ul>
@@ -84,14 +97,14 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
             const tone = dayTone(d);
             const l = dayLabel(d.date);
             const note = columnNote(d);
-            const title = `${l.weekday} ${l.dm}: ${d.elapsed_min > 0 ? `đã qua ${hoursText(d.elapsed_min)}, ` : ""}họp ${hoursText(d.meeting_min)}, việc ${hoursText(d.planned_min)}, ${d.overloaded ? `quá ${hoursText(d.over_min)}` : d.free_min > 0 ? `trống ${hoursText(d.free_min)}` : "kín"}`;
+            const title = `${l.weekday} ${l.dm}: ${d.elapsed_min > 0 ? `không xếp được nữa: ${hoursText(d.elapsed_min)} đã qua, ` : ""}họp ${hoursText(d.meeting_min)}, việc ${hoursText(d.planned_min)}, ${d.overloaded ? `thiếu ${hoursText(d.over_min)}` : d.free_min > 0 ? `trống ${hoursText(d.free_min)}` : "vừa đủ"}`;
             return (
               <li key={d.date} className="min-w-0 flex-1">
                 <button type="button" onClick={() => onSelect(d.date)} aria-pressed={selected === d.date} aria-label={title} title={title} data-testid={`workload-day-${d.date}`} data-tone={tone}
                   className="flex w-full min-w-0 flex-col items-stretch gap-2 text-center outline-none focus-visible:ring-1 focus-visible:ring-primary">
                   <span className={cn("flex items-center justify-center text-xs tabular-nums", selected === d.date ? "font-semibold text-foreground" : "text-muted-foreground")} style={{ height: HEAD }}>{l.weekday} {l.dm}</span>
                   <span className="relative flex flex-col justify-end overflow-hidden rounded-xl bg-muted/60" style={{ height: H }}>
-                    {d.elapsed_min > 0 && <span className="block w-full bg-foreground/10" style={{ height: y(d.elapsed_min) }} title="Đã qua" data-testid="workload-elapsed" />}
+                    {d.elapsed_min > 0 && <span className="block w-full bg-foreground/10" style={{ height: y(d.elapsed_min) }} title="Không xếp được nữa" data-testid="workload-elapsed" />}
                     <span className="block w-full" style={{ height: y(d.meeting_min), background: FILL.meeting }} data-testid="workload-bar-meeting" />
                     <span className="block w-full" style={{ height: y(d.planned_min), background: FILL.task }} data-testid="workload-bar-task" />
                     <span aria-hidden className="pointer-events-none absolute inset-x-0 z-[1] h-0.5 [filter:drop-shadow(0_0_1px_#fff)_drop-shadow(0_0_1px_#fff)]" style={{ bottom: y(cap) - 1, background: DASH }} data-testid="workload-capacity-line" />
@@ -127,7 +140,7 @@ export function DayDetail({ day, onOpen, showPrivate, fill }: { day: WDay; onOpe
       <h3 className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
         <span>{l.weekday} {l.dm}</span>
         {day.working ? (
-          <span className="text-xs font-normal tabular-nums text-muted-foreground">Đã xếp {hoursText(day.planned_min)} / sức chứa {hoursText(day.capacity_min)} · họp {hoursText(day.meeting_min)} · trống {hoursText(day.free_min)}{day.overloaded && <span className="ml-2 font-medium text-bad">Quá tải {overText(day)}</span>}</span>
+          <DaySummary day={day} />
         ) : <span className="text-xs font-normal text-muted-foreground">Ngày nghỉ</span>}
       </h3>
       {(day.meetings.length > 0 || day.tasks.length > 0) ? (
@@ -203,7 +216,7 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
 
 function Counts({ data }: { data: WorkloadData }) {
   const items = [
-    { key: "overloaded", label: "Ngày quá tải", n: data.overloaded_days, tone: "text-bad" },
+    { key: "overloaded", label: "Ngày thiếu giờ", n: data.overloaded_days, tone: "text-bad" },
     { key: "no-estimate", label: "Việc chưa có giờ dự kiến", n: data.no_estimate, tone: "text-warn" },
     { key: "unscheduled", label: "Việc chưa có hạn", n: data.unscheduled, tone: "" },
     { key: "overdue", label: "Việc quá hạn", n: data.overdue, tone: "text-bad" },

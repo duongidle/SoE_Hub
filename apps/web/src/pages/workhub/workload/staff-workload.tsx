@@ -34,7 +34,7 @@ const HEAT: Record<HeatTone, string> = {
   busy: "border-warn-border bg-warn-bg text-warn",
   over: "border-bad-border bg-bad-bg text-bad",
 };
-const HEAT_NAME: Record<HeatTone, string> = { off: "Không có việc cần xếp", ok: "Dưới 80% sức chứa", busy: "Từ 80% đến 100% sức chứa", over: "Quá tải" };
+const HEAT_NAME: Record<HeatTone, string> = { off: "Không có việc cần xếp", ok: "Dưới 80% sức chứa", busy: "Từ 80% đến 100% sức chứa", over: "Thiếu giờ" };
 
 function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, onSet, onOpen }: { row: StaffWorkloadRow; shifts: Range[]; fallback: Range; open: boolean; openDate: string | null; onPick: (date: string) => void; onToggle: () => void; onSet: (userId: string, shift: Range | null) => void; onOpen: (id: string) => void }) {
   const over = row.overloaded_days > 0;
@@ -59,7 +59,7 @@ function PersonRow({ row, shifts, fallback, open, openDate, onPick, onToggle, on
             </button>
           );
         })}
-        <span className={cn("text-right text-sm tabular-nums", over ? "font-semibold text-bad" : "text-muted-foreground")} title="Số ngày quá tải trong 14 ngày" data-testid="staff-workload-counts">{row.overloaded_days}<span className="sr-only"> ngày quá tải</span></span>
+        <span className={cn("text-right text-sm tabular-nums", over ? "font-semibold text-bad" : "text-muted-foreground")} title="Số ngày thiếu giờ trong 14 ngày" data-testid="staff-workload-counts">{row.overloaded_days}<span className="sr-only"> ngày thiếu giờ</span></span>
         <span className={cn("text-right text-sm tabular-nums", row.overdue > 0 ? "font-semibold text-bad" : "text-muted-foreground")} title="Việc mở quá hạn">{row.overdue}<span className="sr-only"> quá hạn</span></span>
       </div>
       {open && (
@@ -82,7 +82,7 @@ function HeatHeader({ days }: { days: string[] }) {
     <div className="grid items-end gap-1 px-3 pb-1 pt-2 text-[11px] text-muted-foreground" style={GRID(days.length)}>
       <span>Người</span>
       {days.map((d) => <span key={d} className="text-center leading-tight"><span className="block">{dayLabel(d).weekday}</span><span className="block tabular-nums">{dayLabel(d).dm}</span></span>)}
-      <span className="text-right" title="Số ngày quá tải">Quá tải</span>
+      <span className="text-right" title="Số ngày thiếu giờ">Thiếu giờ</span>
       <span className="text-right">Quá hạn</span>
     </div>
   );
