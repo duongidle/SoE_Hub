@@ -22,6 +22,12 @@ describe("dayCapacity", () => {
     expect(dayCapacity({ ...base, holidays: [MON], date: MON, now: early, meetings: [] })).toMatchObject({ working: false, capacity_min: 0 });
     expect(dayCapacity({ ...base, workDays: [1, 2, 3, 4, 5, 6], date: addDays(MON, 5), now: early, meetings: [] }).capacity_min).toBe(480);
   });
+  it("elapsed_min: today the part of the capacity already gone, 0 on any other day (the chart draws it as \"Đã qua\")", () => {
+    expect(dayCapacity({ ...base, date: MON, now: at(MON, "10:30"), meetings: [] })).toMatchObject({ capacity_min: 360, elapsed_min: 120 });
+    expect(dayCapacity({ ...base, date: MON, now: at(MON, "12:30"), meetings: [] }).elapsed_min).toBe(210);
+    expect(dayCapacity({ ...base, date: MON, now: at(MON, "19:00"), meetings: [] }).elapsed_min).toBe(480);
+    expect(dayCapacity({ ...base, date: MON, now: early, meetings: [] }).elapsed_min).toBe(0);
+  });
   it("today only counts the hours still to come (lunch is not counted, after the shift nothing is left)", () => {
     expect(dayCapacity({ ...base, date: MON, now: at(MON, "10:30"), meetings: [] }).capacity_min).toBe(480 - 120);
     expect(dayCapacity({ ...base, date: MON, now: at(MON, "12:30"), meetings: [] }).capacity_min).toBe(270); // 13:30-18:00
@@ -55,7 +61,7 @@ describe("the hours of a task", () => {
   it("tier 3: a row with words or a tag wins in table order; then the row of meetings; then the list; then 'Việc khác'", () => {
     const r = D.hours.default;
     const t = { kind: "task" as const, name: "Chuẩn bị tài liệu", tags: [] as string[], listDefault: null as number | null };
-    expect(defaultMinutes(r, t)).toMatchObject({ minutes: 5, rule: "Việc khác" });
+    expect(defaultMinutes(r, t)).toMatchObject({ minutes: 30, rule: "Việc khác" });
     expect(defaultMinutes(r, { ...t, listDefault: 45 })).toMatchObject({ minutes: 45, rule: "list" });
     expect(defaultMinutes(r, { ...t, name: "SETUP máy chủ", listDefault: 45 })).toMatchObject({ minutes: 420 }); // a word beats the list
     expect(defaultMinutes(r, { ...t, name: "Dựng môi trường", tags: ["setup"], listDefault: 45 })).toMatchObject({ minutes: 420 }); // a tag too

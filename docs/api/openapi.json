@@ -79985,6 +79985,11 @@
                                 "minimum": -9007199254740991,
                                 "maximum": 9007199254740991
                               },
+                              "elapsed_min": {
+                                "type": "integer",
+                                "minimum": -9007199254740991,
+                                "maximum": 9007199254740991
+                              },
                               "meeting_min": {
                                 "type": "integer",
                                 "minimum": -9007199254740991,
@@ -80130,6 +80135,7 @@
                               "date",
                               "working",
                               "capacity_min",
+                              "elapsed_min",
                               "meeting_min",
                               "planned_min",
                               "private_min",

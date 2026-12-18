@@ -12,6 +12,9 @@ export const minOfHhmm = (s: string): number => Number(s.slice(0, 2)) * 60 + Num
 const Range = z.object({ start: Hhmm, end: Hhmm }).refine((r) => minOfHhmm(r.end) > minOfHhmm(r.start), { message: "Giờ kết thúc phải sau giờ bắt đầu." });
 export type Shift = z.infer<typeof Range>;
 
+/** The hours of a task that has no estimate and fits no other row of the table (the row "Việc khác"; Dương 18/12: 30 minutes). The one number: the default table and the fallback of `defaultMinutes` both read it. */
+export const DEFAULT_TASK_MIN = 30;
+
 /** One row of the table of default hours (design 8.1): the first row that fits wins (see `defaultMinutes` in `workload.ts`). */
 export const HoursRule = z.object({
   name: z.string().trim().min(1).max(80),
@@ -91,7 +94,7 @@ export const WORKLOAD_SETTINGS = {
       { name: "Họp catchup", kind: "meeting", keywords: ["catchup", "catch up"], tags: ["catchup"], minutes: 30 },
       { name: "Họp chưa có giờ kết thúc", kind: "meeting", keywords: [], tags: [], minutes: 120 },
       { name: "Việc setup", kind: "any", keywords: ["setup"], tags: ["setup"], minutes: 420 },
-      { name: "Việc khác", kind: "any", keywords: [], tags: [], minutes: 5 },
+      { name: "Việc khác", kind: "any", keywords: [], tags: [], minutes: DEFAULT_TASK_MIN },
     ] as HoursRuleT[],
   } satisfies SettingDef<HoursRuleT[]>,
 } as const;

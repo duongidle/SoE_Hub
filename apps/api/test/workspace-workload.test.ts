@@ -165,7 +165,7 @@ describe("the hours of a task: three tiers and the order of the default rows", (
     const w = await get(userA1);
     expect(hoursOf(w, est)).toMatchObject({ minutes: 60, source: "estimate", estimated: true });
     expect(hoursOf(w, named)).toMatchObject({ minutes: 90, source: "name", estimated: true });
-    expect(hoursOf(w, plain)).toMatchObject({ minutes: 5, source: "default", estimated: false });
+    expect(hoursOf(w, plain)).toMatchObject({ minutes: 30, source: "default", estimated: false });
     expect(w.no_estimate).toBe(1);
   });
 
@@ -181,7 +181,7 @@ describe("the hours of a task: three tiers and the order of the default rows", (
       SELECT ${newId()}::uuid, ${org.userA2.id}::uuid, id, 'stopwatch', 'ended', now() - interval '3 days', now() - interval '3 days' + interval '10 hours', 36000 FROM ws_tasks WHERE id = ${target}::uuid`);
     const w = await get(userA1);
     expect(hoursOf(w, target)).toMatchObject({ minutes: 90, source: "focus", estimated: true });
-    expect(hoursOf(w, other)).toMatchObject({ minutes: 5, source: "default" });
+    expect(hoursOf(w, other)).toMatchObject({ minutes: 30, source: "default" });
   });
 
   it("tier 3 order: a word or a tag of the table, then the default hours of the list, then 'Việc khác'", async () => {
@@ -198,7 +198,7 @@ describe("the hours of a task: three tiers and the order of the default rows", (
     expect(hoursOf(w, inList).minutes).toBe(45);
     expect(hoursOf(w, word).minutes).toBe(420);
     expect(hoursOf(w, tagged).minutes).toBe(420);
-    expect(hoursOf(w, none).minutes).toBe(5);
+    expect(hoursOf(w, none).minutes).toBe(30);
     // the default hours of a list are set by the list's manager only
     const l = (await leaderA("workspace.list.get", { id: listId })) as { version: number; default_est_min: number | null };
     expect(l.default_est_min).toBe(45);
@@ -210,7 +210,7 @@ describe("the hours of a task: three tiers and the order of the default rows", (
 
   it("the table of default hours is the Admin's: a changed row has effect at once", async () => {
     const id = await task({ name: "Việc thường" });
-    expect(hoursOf(await get(userA1), id).minutes).toBe(5);
+    expect(hoursOf(await get(userA1), id).minutes).toBe(30);
     const rows = [
       { name: "Họp catchup", kind: "meeting", keywords: ["catchup", "catch up"], tags: ["catchup"], minutes: 30 },
       { name: "Họp chưa có giờ kết thúc", kind: "meeting", keywords: [], tags: [], minutes: 120 },
@@ -219,8 +219,9 @@ describe("the hours of a task: three tiers and the order of the default rows", (
     ];
     await setSetting("workload.default_hours", rows);
     expect(hoursOf(await get(userA1), id).minutes).toBe(25);
-    await setSetting("workload.default_hours", [...rows.slice(0, 3), { ...rows[3], minutes: 5 }]);
-    expect(hoursOf(await get(userA1), id).minutes).toBe(5);
+    await setSetting("workload.default_hours", [...rows.slice(0, 3), { ...rows[3], minutes: 45 }]);
+    expect(hoursOf(await get(userA1), id).minutes).toBe(45);
+    await setSetting("workload.default_hours", [...rows.slice(0, 3), { ...rows[3], minutes: 30 }]); // back to the default for the tests after this one
   });
 
   it("only what is left is planned: the Focus done comes off; past the hours it is 15 minutes; a meeting without an end takes 2 hours", async () => {
@@ -355,7 +356,7 @@ describe("who may look, and what a private task shows", () => {
     expect((await fails(admin("workspace.workload.config", {}))).code).toBe("forbidden");
     const people = ((await leaderA("workspace.workload.staff", { from: monday, days: 7 })) as { people: { id: string; planned_min: number; capacity_min: number }[] }).people;
     expect(people.map((p) => p.id)).toEqual([A1()]);
-    expect(people[0]).toMatchObject({ planned_min: 5, capacity_min: 2400 });
+    expect(people[0]).toMatchObject({ planned_min: 30, capacity_min: 2400 });
     expect((await fails(userA1("workspace.workload.staff", { days: 7 }))).code).toBe("forbidden");
   });
 

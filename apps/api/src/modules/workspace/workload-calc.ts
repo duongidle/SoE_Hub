@@ -1,4 +1,4 @@
-import { fold, minOfHhmm, type HoursRuleT, type Shift, type WorkloadParamsT } from "./workload-settings";
+import { DEFAULT_TASK_MIN, fold, minOfHhmm, type HoursRuleT, type Shift, type WorkloadParamsT } from "./workload-settings";
 
 /**
  * The arithmetic of Workload (design module10 8.1), pure: no database, no clock. `workload.ts` reads the data and calls these, so every number of Workload
@@ -61,7 +61,7 @@ export function defaultMinutes(rules: HoursRuleT[], t: DefaultInput): { minutes:
   }
   if (t.kind === "task" && t.listDefault != null) return { minutes: t.listDefault, rule: "list" };
   const last = rules.find((r) => fits(r) && plain(r));
-  return last ? { minutes: last.minutes, rule: last.name } : { minutes: 5, rule: "Việc khác" };
+  return last ? { minutes: last.minutes, rule: last.name } : { minutes: DEFAULT_TASK_MIN, rule: "Việc khác" };
 }
 
 /** What is left to plan of a task: the hours minus the Focus already done; past the hours and still open it counts `overrun` minutes (design 8.1). */
@@ -179,17 +179,21 @@ export interface DayCap {
   meeting_min: number;
   /** What can be planned: min(window, capacity) minus the meetings. */
   capacity_min: number;
+  /** Today only: the part of the capacity (hours of the shift, lunch out) that has already gone; 0 on any other day. */
+  elapsed_min: number;
 }
 
 /** The capacity of one day: the shift without lunch, only the part not yet gone today, at most `capacity_hours`, minus the meetings (design 8.1). */
 export function dayCapacity(i: DayCapInput): DayCap {
   const today = vnDate(i.now);
   const working = i.workDays.includes(isoDow(i.date)) && !i.holidays.includes(i.date) && i.date >= today;
-  if (!working) return { working: false, window_min: 0, meeting_min: 0, capacity_min: 0 };
+  if (!working) return { working: false, window_min: 0, meeting_min: 0, capacity_min: 0, elapsed_min: 0 };
   let segs: Seg[] = subtract([[minOfHhmm(i.shift.start), minOfHhmm(i.shift.end)]], [minOfHhmm(i.lunch.start), minOfHhmm(i.lunch.end)]);
+  const whole = total(segs);
   if (i.date === today) segs = subtract(segs, [0, Math.ceil((i.now.getTime() + VN_MS) % DAY_MS / 60000)]);
   const window = total(segs);
-  const base = Math.min(window, Math.round(i.params.capacity_hours * 60));
+  const cap = Math.round(i.params.capacity_hours * 60);
+  const base = Math.min(window, cap);
   const d0 = dayStartMs(i.date);
   const taken: Seg[] = [];
   for (const m of i.meetings) {
@@ -203,7 +207,7 @@ export function dayCapacity(i: DayCapInput): DayCap {
     }
   }
   const meeting = Math.round(total(merge(taken)));
-  return { working: true, window_min: window, meeting_min: meeting, capacity_min: Math.max(0, base - meeting) };
+  return { working: true, window_min: window, meeting_min: meeting, capacity_min: Math.max(0, base - meeting), elapsed_min: i.date === today ? Math.max(0, Math.min(whole, cap) - base) : 0 };
 }
 
 /** Minutes of a block (a task's "Lịch làm") that fall on one calendar day, without the lunch of that day. */

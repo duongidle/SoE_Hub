@@ -580,7 +580,7 @@ Workload lấy cơ chế của một quy trình lập kế hoạch ngày đã ch
      | Họp chưa có giờ kết thúc | 2 giờ |
      | Họp có chữ "catchup" / "catch up" trong tên hoặc tag `#catchup` | 30 phút |
      | Việc có chữ "setup" trong tên hoặc tag `#setup` | 7 giờ ("gần một ngày làm việc") |
-     | Việc khác | 5 phút |
+     | Việc khác | 30 phút |
 
      Khớp theo từ khoá trong tên (không dấu, không phân biệt hoa thường) hoặc tag; khớp nhiều dòng thì lấy dòng trên cùng.
 
@@ -956,7 +956,7 @@ Hệ quả đã đưa vào thiết kế: nội dung ra bảng riêng, nhánh "xe
 | Ba mức ưu tiên                                                                                                      | Ba mức đủ để xếp, ít hơn thì không xếp được                                                                                                                    |
 | Thiếu thời hạn thì việc ở Inbox; ô giờ luôn hiện nhưng không bắt buộc                                               | Việc không ngày là việc bị quên; giờ có sẵn để điền nhanh khi cần, để trống là cả ngày                                                                         |
 | Một người nhận chính (để trống được khi còn ở Inbox)                                                                | Rõ ai làm; người khác vào người theo dõi; việc từ module khác chưa biết giao ai vẫn tạo được                                                                   |
-| Sức chứa 8 giờ, ba ca làm, nghỉ trưa 12:00–13:30, quá tải 0,25 giờ, giờ mặc định theo loại (Họp 2 giờ, catchup 30 phút, setup 7 giờ, việc khác 5 phút); Dương cho số 09/12                                    | Số thật của team; cấu hình hệ thống, Admin sửa (Dương 09/12)                                                                       |
+| Sức chứa 8 giờ, ba ca làm, nghỉ trưa 12:00–13:30, quá tải 0,25 giờ, giờ mặc định theo loại (Họp 2 giờ, catchup 30 phút, setup 7 giờ, việc khác 30 phút); Dương cho số 09/12                                    | Số thật của team; cấu hình hệ thống, Admin sửa (Dương 09/12)                                                                       |
 | Số ngày nguội 14, ngưỡng nhắc hạn                                                                                   | Giá trị khởi đầu; đều là cấu hình theo cây, Manager đổi được                                                                                                   |
 | Ba vai trò đội ngũ list (Quản lý list, Thành viên, Theo dõi)                                                        | Đủ để chia quyền trên list; người góp ý chuyên môn vào đội ngũ với vai trò Thành viên hoặc Theo dõi                                                            |
 | Dạng xem Bảng                                                                                                       | Custom field cần nơi hiện thành cột (TickTick không có)                                                                                                        |

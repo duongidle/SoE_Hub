@@ -52,6 +52,8 @@ export const WorkloadDay = z.object({
   working: z.boolean(),
   /** What can be planned this day: the shift without lunch and without the hours already gone, at most the capacity, minus meetings. */
   capacity_min: z.number().int(),
+  /** Today only: the part of the capacity that has already gone (the hours of the shift before now); 0 on any other day. */
+  elapsed_min: z.number().int(),
   meeting_min: z.number().int(),
   planned_min: z.number().int(),
   private_min: z.number().int(),
@@ -345,7 +347,7 @@ function workloadFor(v: Viewer, personId: string, o: WorkloadOpts, pre: Pre): Wo
     const private_min = mine.filter((s) => privIds.has(s.taskId)).reduce((n, s) => n + s.minutes, 0);
     const over = overMin(planned, cap.capacity_min, cfg.params.overload_margin_min);
     return {
-      date, working: cap.working, capacity_min: cap.capacity_min, meeting_min: cap.meeting_min, planned_min: planned, private_min,
+      date, working: cap.working, capacity_min: cap.capacity_min, elapsed_min: cap.elapsed_min, meeting_min: cap.meeting_min, planned_min: planned, private_min,
       free_min: Math.max(0, cap.capacity_min - planned), fill_pct: cap.capacity_min > 0 ? Math.min(100, Math.round((planned / cap.capacity_min) * 100)) : planned > 0 ? 100 : 0,
       overloaded: over > 0, over_min: over,
       tasks: o.detail
