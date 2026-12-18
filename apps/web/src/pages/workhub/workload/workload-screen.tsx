@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { CalendarDays } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/form";
 import { EmptyState, ErrorState } from "@/components/ui/states";
@@ -78,41 +79,61 @@ function WorkloadColumns({ days, selected, onSelect }: { days: WDay[]; selected?
 
 const hm = (iso: string): string => vnTime(iso);
 
-/** One day opened: the meetings, the tasks in the order the server planned them with where each one's hours come from, and the free time. */
-export function DayDetail({ day, onOpen, showPrivate }: { day: WDay; onOpen?: (id: string) => void; /** The one line "Việc riêng: X giờ" (reading another person: their private tasks have no names). */ showPrivate?: boolean }) {
+const DOT: Record<string, string> = { high: "bg-bad-dot", medium: "bg-warn-dot", low: "bg-info-dot" };
+const BOX = "flex min-h-0 min-w-0 flex-col rounded-[10px] border border-border-soft";
+const BOX_HEAD = "flex shrink-0 items-baseline gap-1.5 border-b border-border-soft px-3 py-2 text-xs font-semibold";
+
+/**
+ * One day opened: a title row (the day and the sum), then two framed lists side by side, the meetings (about a third) and the tasks in the order the server planned them (about
+ * two thirds). `fill`: the Workload screen on a desktop, the frame takes the height that is left and each list scrolls inside; otherwise the lists stop at 320px.
+ */
+export function DayDetail({ day, onOpen, showPrivate, fill }: { day: WDay; onOpen?: (id: string) => void; /** The one line "Việc riêng: X giờ" (reading another person: their private tasks have no names). */ showPrivate?: boolean; fill?: boolean }) {
   const l = dayLabel(day.date);
+  const both = day.meetings.length > 0 && day.tasks.length > 0;
+  const list = fill ? "lg:min-h-0 lg:flex-1 lg:overflow-y-auto" : "max-h-80 overflow-y-auto";
   return (
-    <section className="rounded-card bg-card p-4 shadow-surface" data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
-      <h3 className="flex flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
+    <section className={cn("flex flex-col gap-3 rounded-card bg-card p-4 shadow-surface", fill && "lg:min-h-[220px] lg:flex-1")} data-testid="workload-detail" aria-label={`Chi tiết ${l.weekday} ${l.dm}`}>
+      <h3 className="flex shrink-0 flex-wrap items-baseline gap-x-3 gap-y-1 text-sm font-semibold">
         <span>{l.weekday} {l.dm}</span>
         {day.working ? (
           <span className="text-xs font-normal tabular-nums text-muted-foreground">Đã xếp {hoursText(day.planned_min)} / sức chứa {hoursText(day.capacity_min)} · họp {hoursText(day.meeting_min)} · trống {hoursText(day.free_min)}{day.overloaded && <span className="ml-2 font-medium text-bad">Quá tải {overText(day)}</span>}</span>
         ) : <span className="text-xs font-normal text-muted-foreground">Ngày nghỉ</span>}
       </h3>
-      {day.meetings.length > 0 && (
-        <ul className="mt-2 flex flex-col gap-1" aria-label="Họp">
-          {day.meetings.map((m, i) => (
-            <li key={(m.id ?? "x") + i} className="flex items-center gap-2 text-sm">
-              <span className="w-24 shrink-0 text-xs tabular-nums text-muted-foreground">{hm(m.start)} - {hm(m.end)}</span>
-              {m.source === "google" && <span className="shrink-0 rounded border border-dashed border-border px-1 text-[11px] text-muted-foreground" title="Họp từ Google Calendar" data-testid="workload-google">[M] Google</span>}
-              {m.id && m.name && onOpen ? <button type="button" className="min-w-0 truncate text-left hover:underline" onClick={() => onOpen(m.id!)}>{m.name}</button> : <span className="min-w-0 truncate text-muted-foreground">{m.name ?? "Họp"}</span>}
-            </li>
-          ))}
-        </ul>
-      )}
-      {day.tasks.length > 0 ? (
-        <ul className="mt-2 flex flex-col divide-y divide-border-soft" aria-label="Việc">
-          {day.tasks.map((t) => (
-            <li key={t.id} className="flex min-h-9 flex-wrap items-center gap-x-3 gap-y-0.5 py-1 text-sm" data-testid="workload-task">
-              {t.name && onOpen && !t.private ? <button type="button" className="min-w-0 flex-1 truncate text-left hover:underline" onClick={() => onOpen(t.id)}>{t.name}</button> : <span className="min-w-0 flex-1 truncate text-muted-foreground">{t.name ?? "Việc riêng"}</span>}
-              {t.priority && <span className="text-xs text-muted-foreground">{PRIORITY_LABEL[t.priority] ?? t.priority}</span>}
-              <span className="w-12 text-right text-xs font-medium tabular-nums">{hoursText(t.minutes)}</span>
-              <span className={cn("w-44 text-xs", t.estimated ? "text-muted-foreground" : "font-medium text-warn")} data-testid="workload-source">{SOURCE_LABEL[t.source]}</span>
-            </li>
-          ))}
-        </ul>
-      ) : day.working && day.meetings.length === 0 && <p className="mt-2 text-sm text-muted-foreground">Chưa có việc nào xếp vào ngày này.</p>}
-      {showPrivate && day.private_min > 0 && <p className="mt-2 text-xs text-muted-foreground" data-testid="workload-private">{privateText(day.private_min)}</p>}
+      {(day.meetings.length > 0 || day.tasks.length > 0) ? (
+        <div className={cn("grid gap-3", fill && "lg:min-h-0 lg:flex-1 lg:grid-rows-[minmax(0,1fr)]", both && "lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]")}>
+          {day.meetings.length > 0 && (
+            <section className={BOX} aria-label="Họp">
+              <h4 className={BOX_HEAD}>Họp <span className="font-normal tabular-nums text-muted-foreground">{day.meetings.length}</span></h4>
+              <ul className={list}>
+                {day.meetings.map((m, i) => (
+                  <li key={(m.id ?? "x") + i} className="flex h-9 items-center gap-3 px-3 text-sm hover:bg-muted/50">
+                    <span className="w-[5.75rem] shrink-0 text-xs tabular-nums text-muted-foreground">{hm(m.start)} - {hm(m.end)}</span>
+                    {m.id && m.name && onOpen ? <button type="button" className="min-w-0 truncate text-left hover:underline" title={m.name} onClick={() => onOpen(m.id!)}>{m.name}</button> : <span className="min-w-0 truncate text-muted-foreground" title={m.name ?? undefined}>{m.name ?? "Họp"}</span>}
+                    {m.source === "google" && <CalendarDays size={13} className="shrink-0 text-muted-foreground" role="img" aria-label="Họp từ Google Calendar" data-testid="workload-google"><title>Họp từ Google Calendar</title></CalendarDays>}
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+          {day.tasks.length > 0 && (
+            <section className={BOX} aria-label="Việc">
+              <h4 className={BOX_HEAD}>Việc <span className="font-normal tabular-nums text-muted-foreground">{day.tasks.length}</span></h4>
+              <ul className={cn(list, "divide-y divide-border-soft")}>
+                {day.tasks.map((t) => (
+                  <li key={t.id} className="relative grid h-9 grid-cols-[8px_minmax(0,1fr)_4.5rem_3rem_4.25rem] items-center gap-x-3 px-3 text-sm hover:bg-muted/50" data-testid="workload-task">
+                    <span className={cn("size-2 rounded-full", t.priority ? (DOT[t.priority] ?? "bg-border") : "bg-border")} role="img" aria-label={t.priority ? `Ưu tiên ${(PRIORITY_LABEL[t.priority] ?? t.priority).toLowerCase()}` : "Không có ưu tiên"} />
+                    {t.name && onOpen && !t.private ? <button type="button" className="min-w-0 truncate text-left before:absolute before:inset-0 hover:underline" title={t.name} onClick={() => onOpen(t.id)}>{t.name}</button> : <span className="min-w-0 truncate text-muted-foreground" title={t.name ?? undefined}>{t.name ?? "Việc riêng"}</span>}
+                    <span className="text-xs text-muted-foreground">{t.priority ? (PRIORITY_LABEL[t.priority] ?? t.priority) : ""}</span>
+                    <span className={cn("text-right text-xs tabular-nums", t.estimated ? "font-medium" : "font-semibold text-warn")}>{hoursText(t.minutes)}</span>
+                    <span className="truncate text-xs font-medium text-warn" title={SOURCE_LABEL[t.source]} data-testid="workload-source">{t.estimated ? "" : "tạm tính"}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+        </div>
+      ) : day.working && <p className="text-sm text-muted-foreground">Chưa có việc nào xếp vào ngày này.</p>}
+      {showPrivate && day.private_min > 0 && <p className="shrink-0 text-xs text-muted-foreground" data-testid="workload-private">{privateText(day.private_min)}</p>}
     </section>
   );
 }
@@ -134,9 +155,9 @@ function Suggestions({ data, onOpen }: { data: WorkloadData; onOpen?: (id: strin
     setBusy(null);
   };
   return (
-    <section className="rounded-card bg-card p-4 shadow-surface" data-testid="workload-suggestions" aria-label="Đề xuất dời Lịch làm">
+    <section className="shrink-0 rounded-card bg-card px-4 py-3 shadow-surface" data-testid="workload-suggestions" aria-label="Đề xuất dời Lịch làm">
       <h3 className="text-sm font-semibold">Đề xuất dời Lịch làm</h3>
-      <ul className="mt-1 flex flex-col divide-y divide-border-soft">
+      <ul className="mt-1 flex max-h-28 flex-col divide-y divide-border-soft overflow-y-auto">
         {data.suggestions.map((s) => (
           <li key={`${s.task_id}-${s.from_date}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-1.5 text-sm" data-testid="workload-suggestion">
             {s.name && onOpen ? <button type="button" className="min-w-0 max-w-full truncate text-left font-medium hover:underline" onClick={() => onOpen(s.task_id)}>{s.name}</button> : <span className="font-medium">{s.name ?? "Việc"}</span>}
@@ -172,7 +193,7 @@ function Counts({ data }: { data: WorkloadData }) {
  * The Workload of one person over 14 days (design 8.1). `personId` empty = mine (suggestions can be accepted); another person's (a Leader or a
  * Manager reading their staff) is read only.
  */
-export function WorkloadView({ personId, onOpen, initialDate }: { personId?: string; onOpen?: (id: string) => void; initialDate?: string }) {
+export function WorkloadView({ personId, onOpen, initialDate, fill }: { personId?: string; onOpen?: (id: string) => void; initialDate?: string; /** The Workload screen: on a desktop the detail takes the height that is left and the page does not scroll for a long list. */ fill?: boolean }) {
   const q = useWorkload(personId);
   const google = useGoogle(!personId);
   const [pick, setPick] = useState<string | null>(initialDate ?? null);
@@ -183,12 +204,12 @@ export function WorkloadView({ personId, onOpen, initialDate }: { personId?: str
   if (data.days.length === 0) return <EmptyState title="Không có ngày nào để tính" />;
   const selected = data.days.find((d) => d.date === pick) ?? data.days.find((d) => d.date === data.from) ?? data.days[0]!;
   return (
-    <div className="flex flex-col gap-3" data-testid="workload-view">
+    <div className={cn("flex flex-col gap-3", fill && "lg:h-full")} data-testid="workload-view">
       <Counts data={data} />
       {showLink && <p className="flex items-center justify-between rounded-lg bg-info-bg px-3 py-2 text-xs text-info" data-testid="workload-no-calendar">Giờ họp chưa được tính vì chưa nối Google Calendar.<Link to="/tai-khoan" className="font-medium underline">Nối lịch</Link></p>}
       <WorkloadStrip days={data.days} selected={selected.date} onSelect={setPick} />
-      <DayDetail day={selected} onOpen={onOpen} showPrivate={!!personId} />
       {!personId && <Suggestions data={data} onOpen={onOpen} />}
+      <DayDetail day={selected} onOpen={onOpen} showPrivate={!!personId} fill={fill} />
       {data.truncated && <p className="text-xs text-muted-foreground">Có quá nhiều việc: số liệu chỉ tính các việc có hạn gần nhất.</p>}
     </div>
   );
@@ -199,7 +220,7 @@ export function WorkloadScreen({ onOpen }: { onOpen: (id: string) => void }) {
   // Opening the Workload reads my own Google calendar again when the last read is old; the server signals the screen when something changed. Not asked again while the screen stays open.
   const { mutate } = useRequestCalendarSync();
   useEffect(() => { mutate(); }, [mutate]);
-  return <div className="scroll-room contain-scroll-y min-h-0 flex-1 overflow-y-auto" data-testid="screen-workload"><WorkloadView onOpen={onOpen} /></div>;
+  return <div className="scroll-room contain-scroll-y min-h-0 flex-1 overflow-y-auto" data-testid="screen-workload"><WorkloadView onOpen={onOpen} fill /></div>;
 }
 
 /** The thin strip above "Việc của tôi": the same 14 days, click one to open the Workload. */

@@ -86,8 +86,8 @@ test("Workload của tôi: dải 14 ngày, ngày quá tải, chi tiết ngày k�
   await over.click();
   const detail = page.getByTestId("workload-detail");
   await expect(detail).toContainText("Quá tải");
-  await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc lớn A") }).getByTestId("workload-source")).toHaveText("Bạn nhập");
-  await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc chưa ước giờ") }).getByTestId("workload-source")).toContainText("Chưa có giờ dự kiến");
+  await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc lớn A") }).getByTestId("workload-source")).toHaveAttribute("title", "Bạn nhập");
+  await expect(detail.getByTestId("workload-task").filter({ hasText: T("Việc chưa ước giờ") }).getByTestId("workload-source")).toContainText("tạm tính");
   await userS.shot("workload-me");
 });
 
