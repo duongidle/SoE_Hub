@@ -504,3 +504,35 @@ Làm theo thiết kế đã chốt 19/11 (mục 2.1, 2.5–2.8), kéo về v1.2 
 **Chia bước (nối tiếp, mỗi bước một agent Sonnet):** 7S-1 hàng nhiều cột (cấu hình, trình soạn, trang điền) → 7S-2 server nguồn Datahub + API nội bộ (Knowledge) + lựa chọn từ nguồn + tự điền có khoá → 7S-3 web nguồn và khối kết quả (kéo trường, ba kiểu hiển thị, tự điền, biến thể theo giá trị, ngăn chi tiết) → 7S-4 API bên ngoài (server và web) → e2e của cả đợt.
 
 **Để sau:** tổng hợp, biểu đồ trên kết quả; điều kiện nhiều trường cho biến thể; bảng lựa chọn; video nhúng.
+
+### 7S-2 và 7S-3: cấu hình và luật bổ sung (Opus quyết 19/12/2026)
+
+**Cấu hình (trong JSON của form)**
+- `sources[]` (tối đa 10): `{ id, name, kind, fields: [{ key, ... , label, type }], params, limit, run }`.
+  - `kind: "datahub"`: `table_id`, `fixed` (bộ lọc theo mã cột), `params: [{ question_id, column_id, op, required }]`, `sort`, mỗi trường có `column_id`.
+  - `kind: "internal"`: `operation` (trong danh sách cho phép), `params` theo tên tham số: câu hỏi hoặc giá trị cố định.
+  - `kind: "external"`: làm ở 7S-4.
+  - `run`: `auto` (mặc định) hoặc `button`. `limit` mặc định 50, trần 500.
+- Khối và câu hỏi chỉ trỏ tới `source_id` + `key` của trường, không trỏ thẳng mã cột. Nhờ vậy bản gửi người điền không có mã bảng, mã cột.
+- Khối `result`: `{ source_id, mode: "repeat" | "single", display: "table" | "cards" | "list", fields: [{ key, label?, hide_empty? }], title_key?, per_row 1–3, select?, detail_keys?, idle_text?, empty_text?, variants? }`. Đặt được ở gốc, trong nhóm, trong cột của hàng.
+- Câu hỏi thêm: `options_from: { source_id, key }` (câu Một lựa chọn, nối cột Văn bản, lưu chữ), `autofill: { source_id, key, locked }`, `param_only: true` (không cần nối cột, không lưu).
+
+**Quyền**
+- **Chỉ chủ form thêm, sửa, xoá nguồn** (gồm bảng, điều kiện, danh sách trường). Đồng tổ chức dùng được trường đã khai trong khối và câu hỏi, không đổi được `sources`. Lý do: nguồn chạy bằng quyền chủ, để đồng tổ chức sửa thì họ đọc được mọi bảng của chủ. Kiểm ở mọi đường lưu cấu hình (lưu nháp, JSON, MCP).
+- Nhập JSON hay nhân bản sang người khác: nguồn trỏ bảng người nhận không sở hữu thì bỏ phần bảng, báo "Chọn lại bảng". Chuyển giao form: nguồn mà chủ mới không sở hữu bảng thì báo lỗi nguồn, không chạy.
+- Trường ra ngoài = trường đang được một khối, câu lựa chọn hoặc câu tự điền dùng trong bản đã xuất bản. Trường chỉ khai mà không dùng thì không gửi ra.
+- **Hộp xác nhận lộ dữ liệu** của form công khai: xuất bản, hoặc đổi sang công khai, trả lỗi `exposure_confirm` kèm danh sách (bảng, điều kiện, cột, có lọc hay không) và mã băm; gọi lại kèm đúng mã băm thì chạy. Đã xác nhận đúng mã đó rồi thì không hỏi lại. Kết nối AI không tự xác nhận được: trả lỗi nhắc chủ form xác nhận trên web. Bài Knowledge cũng nằm trong hộp này.
+
+**Chạy nguồn**
+- Một lệnh cho người điền nội bộ, một cho công khai, một cho xem trước bản nháp (chủ và đồng tổ chức; đồng tổ chức chỉ chạy được nguồn đã lưu). Trình duyệt gửi `source_id`, câu trả lời, con trỏ trang; không gửi được bộ lọc, tên cột, số dòng.
+- Form đóng, tạm dừng, tắt link, người không được điền: từ chối như lúc mở form. Giới hạn 30 lần mỗi phút theo tài khoản, hoặc theo IP và form với người lạ.
+- Câu tham số bắt buộc còn trống thì trả trạng thái "chưa đủ điều kiện", không chạy. Câu đang ẩn coi như trống. Câu tham số có lựa chọn thì so theo mã rồi đổi sang giá trị của cột.
+- Cột được chọn: mọi kiểu trừ Đính kèm. Người hiện tên, không có email hay mã; Liên kết dòng hiện nhãn.
+
+**Gửi bài**
+- Câu `options_from`: server chạy lại nguồn và kiểm giá trị có thật trong kết quả.
+- Câu tự điền có khoá: trình duyệt gửi mã dòng đã chọn, server đọc lại dòng đó trong đúng điều kiện của nguồn và tự ghi; giá trị trình duyệt gửi cho câu khoá bị bỏ qua. Mã không hợp lệ thì từ chối. API nội bộ làm tương tự bằng mã bài.
+- Câu `param_only` không ghi vào bảng.
+- Nguồn lỗi thì form vẫn gửi được, trừ khi có câu bắt buộc lấy từ nguồn đó.
+
+**Dời, ghi ở `update_v1.2.md`:** ảnh từ cột Đính kèm và từ API ngoài, chèn `{trường}` vào khối chữ, cột "Mã kết quả đã chọn", thống kê số lần tra cứu. Bản này khối kết quả dựng bằng danh sách trường, chưa dựng tự do.
