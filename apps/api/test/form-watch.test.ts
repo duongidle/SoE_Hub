@@ -4,6 +4,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { as, drainOutbox, fails, unlimit } from "./dh-helpers";
 import { seedOrg, type Org } from "./fixtures";
 import { makeApp, type TestApp } from "./helpers";
+import { idToPath } from "@soe/shared";
 import { resetSpamState } from "../src/modules/form";
 import { formResponseWatchSubscriber, runResponseWatchFlush } from "../src/modules/form/watch";
 
@@ -106,6 +107,24 @@ describe("thông báo có phản hồi mới của form", () => {
     expect(await notices(a, f.id)).toHaveLength(1);
     expect(await notices(e, f.id)).toHaveLength(1);
     expect(await pendingOf(f.id, org.userA1.id)).toBe(0);
+  });
+
+  it("link theo người nhận: chủ mở tab Phản hồi, đồng tổ chức mở bảng kết quả (bảng không còn thì về form)", async () => {
+    const f = await newForm();
+    await a("form.editor.add", { form_id: f.id, user_id: org.leaderA.id });
+    await a("form.watch.set", { form_id: f.id, enabled: true });
+    await e("form.watch.set", { form_id: f.id, enabled: true });
+    await submit(f.code);
+    await drainOutbox(t);
+    const tableId = ((await db().execute(sql`SELECT table_id FROM forms WHERE /*scope:system*/ id = ${f.id}::uuid`)).rows[0] as { table_id: string }).table_id;
+    expect((await notices(a, f.id))[0]!.link).toBe(`/form/${f.id}?buoc=phan-hoi`);
+    expect((await notices(e, f.id))[0]!.link).toBe(`/datahub/bang/${idToPath(tableId)}`);
+    // the editor can open that table
+    await e("datahub.table.get", { table_id: tableId });
+    await db().execute(sql`UPDATE dh_tables SET deleted_at = now() WHERE /*scope:system*/ id = ${tableId}::uuid`);
+    await endWindow(f.id, org.leaderA.id);
+    await formResponseWatchSubscriber.handle({ id: randomUUID(), event: "form.response.submitted", payload: { form_id: f.id, user_id: org.userA2.id }, actor: null } as never, db());
+    expect((await notices(e, f.id)).map((n) => n.link)).toContain(`/form/${f.id}?buoc=phan-hoi`);
   });
 
   it("mất quyền xem phản hồi thì không báo, kể cả phản hồi đã chờ gom", async () => {

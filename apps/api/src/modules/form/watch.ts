@@ -1,7 +1,7 @@
 import { sql } from "drizzle-orm";
 import { z } from "zod";
 import type { OutboxRow, Db } from "@soe/db";
-import { AppError, type ActorRef } from "@soe/shared";
+import { AppError, idToPath, type ActorRef } from "@soe/shared";
 import { defineCommand, defineQuery } from "../../core/registry";
 import type { Subscriber } from "../../core/outbox-dispatcher";
 import { notify, NOTIFICATION_TYPES, stableId } from "../notification";
@@ -27,7 +27,17 @@ export async function canViewResponses(db: Db, f: FormRow, userId: string): Prom
 }
 
 const countText = (n: number): string => (n > 1 ? `${n} phản hồi mới` : "phản hồi mới");
-const render = (f: { id: string; name: string }, n: number) => ({ title: "Có phản hồi mới", body: `Form "${f.name}" có ${countText(n)}.`, link: `/form/${f.id}?buoc=phan-hoi`, data: { form_id: f.id, count: n } });
+/**
+ * Where the notice leads: the owner to the Phản hồi step; a co-organiser has no such step, so to the result table they share (the table gone: the form).
+ */
+async function render(db: Db, f: FormRow, n: number, userId: string) {
+  let link = `/form/${f.id}?buoc=phan-hoi`;
+  if (f.ownerId !== userId && f.tableId) {
+    const alive = (await db.execute(sql`/*scope:system*/ SELECT 1 FROM dh_tables WHERE id = ${f.tableId}::uuid AND deleted_at IS NULL`)).rows.length > 0;
+    if (alive) link = `/datahub/bang/${idToPath(f.tableId)}`;
+  }
+  return { title: "Có phản hồi mới", body: `Form "${f.name}" có ${countText(n)}.`, link, data: { form_id: f.id, count: n } };
+}
 
 interface Claim {
   count: number;
@@ -73,7 +83,7 @@ export const formResponseWatchSubscriber: Subscriber = {
           recipients: [w.user_id],
           actor: (ev.actor as ActorRef | null) ?? null,
           sourceEventId: stableId("form.response.new", f.id, w.user_id, ev.id),
-          render: () => render(f, c.count),
+          render: (uid) => render(tx as unknown as Db, f, c.count, uid),
         });
       });
     }
@@ -98,7 +108,7 @@ export async function runResponseWatchFlush(db: Db): Promise<number> {
         type: NOTIFICATION_TYPES.formResponseNew,
         recipients: [d.user_id],
         sourceEventId: stableId("form.response.new.flush", d.form_id, d.user_id, new Date(row.until).toISOString()),
-        render: () => render(f, row.n),
+        render: (uid) => render(tx as unknown as Db, f, row.n, uid),
       });
     });
   }
