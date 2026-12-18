@@ -78,6 +78,8 @@ export function useLiveUpdates(enabled: boolean) {
     on("guest.grant.changed", [["grants"]]);
     on("system.setting.changed", [["settings"]]);
     for (const name of WORKHUB_SIGNALS) on(name, [["ws"]]);
+    // The Lịch (module 10 8.3): a change of my Google calendar reloads the menu Lịch, the Google events of Workhub and the workload.
+    on("ws.calendar.changed", [["calendar"], ["google", "events"], ["ws"]]);
     on("datahub.structure.changed", [["datahubs"], ["datahub"], ["dh-table"], ["dh-limits"]]);
     on("datahub.share.changed", [["datahubs"], ["datahub"], ["dh-table"]]);
     on("datahub.merge.synced", [["dh-merge"], ["datahubs"], ["datahub"], ["dh-table"]]);

@@ -4,7 +4,7 @@ import { SaveStatus } from "@/components/ui/save-status";
 import { ThemeDecor } from "@/assets/themes/theme-decor";
 import { Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import * as Dialog from "@radix-ui/react-dialog";
-import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, SquareCheckBig, ChevronLeft, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Gamepad2, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
+import { Keyboard, ArrowRightLeft, Bell, Bot, ClipboardCheck, Gauge, HeartPulse, Inbox, LayoutTemplate, MessageSquare, Network, Plug, ScrollText, Share2, ShieldPlus, Search, Ellipsis, Book, Briefcase, CalendarDays, SquareCheckBig, ChevronLeft, Database, FileText, FolderInput, House, LogOut, Menu, Settings, Workflow, Gamepad2, Sparkles, UserPlus, UserRound, type LucideIcon } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { Brand, BrandMark, BRAND_NAME } from "@/components/brand";
@@ -37,6 +37,7 @@ const NAV: NavItem[] = [
   { to: "/", label: "Tổng quan", icon: House, permission: null },
   { to: "/quan-ly-deal", label: "Quản lý Deal", icon: Briefcase, permission: "datahub:datahub:use", dealOnly: true },
   { to: "/workhub", label: "Workhub", icon: SquareCheckBig, permission: "workspace:task:read", noGuest: true },
+  { to: "/lich", label: "Lịch", icon: CalendarDays, permission: "workspace:task:read", noGuest: true },
   { to: "/onboarding", label: "Onboarding", icon: UserPlus, permission: "onboarding:path:read", onboarding: true },
   { to: "/datahub", label: "Datahub", icon: Database, permission: "datahub:datahub:use" },
   { to: "/du-lieu-duoc-cap", label: "Dữ liệu được cấp", lines: ["Dữ liệu", "được cấp"], icon: FolderInput, permission: "datahub:datahub:use", guestOnly: true },
@@ -138,7 +139,7 @@ function crumbs(path: string): Crumb[] {
 const NO_BACK_RE = /^\/quan-ly-deal(?!\/template(?:\/|$))|^\/automation(?:\/(?:tong-quan|luot-chay|can-xu-ly|mau|ket-noi))?$/;
 const NO_BACK = NO_BACK_RE;
 /** Module roots whose sub bar tabs already name the page: the top bar shows no title. */
-const NO_TITLE = new Set(["Automation", "Workhub", "Knowledge", "AI Hub", "Tổng quan"]);
+const NO_TITLE = new Set(["Automation", "Workhub", "Lịch", "Knowledge", "AI Hub", "Tổng quan"]);
 
 const linkBase = "relative flex min-h-[35px] items-center gap-2 rounded-[9px] px-3 text-[13px] font-medium text-muted-foreground transition-colors duration-[130ms] hover:bg-primary-soft hover:text-foreground";
 const linkActive = "[&.active]:bg-primary-soft [&.active]:font-medium [&.active]:text-primary [&.active]:before:absolute [&.active]:before:-left-2 [&.active]:before:top-2 [&.active]:before:bottom-2 [&.active]:before:w-[3px] [&.active]:before:rounded-full [&.active]:before:bg-primary [&.active]:before:content-['']";
@@ -310,7 +311,7 @@ export function Shell() {
   // An open table fills the window (the grid scrolls inside it); other pages are a centered column that scrolls.
   // The pages with the left bar of tables and dashboards (a datahub, Quản lý Deal) run edge to edge: the bar has its own padding.
   const sideBar = shown === "/knowledge" || /^\/ai-hub(\/(?!cua-toi$)[^/]+(\/[^/]+)?)?$/.test(shown) || (shown.startsWith("/datahub/") && shown !== "/datahub/thung-rac") || /^\/quan-ly-deal(\/(?!template|thanh-toan|chot-ky)[^/]+)?$/.test(shown);
-  const wide = shown === "/knowledge" || /^\/ai-hub(\/(?!cua-toi$)[^/]+(\/[^/]+)?)?$/.test(shown) || shown.startsWith("/workhub") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || /^\/quan-ly-deal(?!\/(?:chot-ky)(?:\/|$))/.test(shown) || /^\/automation\/(?!(?:tong-quan|can-xu-ly|luot-chay|mau|ket-noi)$)[^/]+$|^\/automation\/luot-chay\/[^/]+$/.test(shown);
+  const wide = shown === "/knowledge" || /^\/ai-hub(\/(?!cua-toi$)[^/]+(\/[^/]+)?)?$/.test(shown) || (shown.startsWith("/workhub") || shown === "/lich") || shown.startsWith("/datahub/") || shown.startsWith("/du-lieu-duoc-cap/") || /^\/quan-ly-deal(?!\/(?:chot-ky)(?:\/|$))/.test(shown) || /^\/automation\/(?!(?:tong-quan|can-xu-ly|luot-chay|mau|ket-noi)$)[^/]+$|^\/automation\/luot-chay\/[^/]+$/.test(shown);
   // The form editor fills the window on a wide screen (outline and properties stay put, only the sheet scrolls); on a narrow one the page scrolls.
   const settingsPage = isSettingsPath(shown);
   const formEdit = /^\/form\/[^/]+$/.test(shown) && shown !== "/form/cham-bai" && shown !== "/form/bai-lam";
@@ -436,7 +437,7 @@ export function Shell() {
             {/* The filter strip of a list page (V1-U22): FilterCard portals into it; it stays while the page scrolls. */}
             <div ref={setStripEl} data-testid="filter-strip" className={cn("no-scrollbar relative z-10 h-12 shrink-0 items-center gap-3 overflow-x-auto border-b border-border-soft bg-card px-4 sm:px-6", stripCount > 0 ? "flex" : "hidden")} />
             <div data-scroll-restoration-id="shell-main" className={cn("contain-scroll-y flex min-h-0 flex-1 flex-col", wide ? "overflow-hidden" : settingsPage ? "overflow-y-auto md:overflow-hidden" : formEdit ? "overflow-y-auto lg:overflow-hidden" : "overflow-y-auto")}>
-              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? (shown.startsWith("/workhub") || sideBar ? "flex min-h-0 w-full flex-1 flex-col" : "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6") : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown === "/knowledge" ? "flex w-full flex-1 flex-col" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
+              <PageChromeContext.Provider value={chrome}><main id="noi-dung" tabIndex={-1} className={wide ? ((shown.startsWith("/workhub") || shown === "/lich") || sideBar ? "flex min-h-0 w-full flex-1 flex-col" : "flex min-h-0 w-full flex-1 flex-col px-4 py-4 sm:px-6") : settingsPage ? "flex w-full flex-col px-4 py-6 sm:px-8 md:min-h-0 md:flex-1 md:p-0" : formEdit ? "flex w-full flex-col px-4 py-4 sm:px-6 lg:min-h-0 lg:flex-1" : shown === "/knowledge" ? "flex w-full flex-1 flex-col" : shown.startsWith("/knowledge/soan") ? "w-full px-4 py-4 sm:px-6" : shown === "/" ? "w-full px-4 py-5 sm:px-6" : "w-full px-4 py-6 sm:px-6"}>{denied ? <Forbidden /> : isSettingsPath(shown) ? <SettingsLayout me={me} path={shown}><Outlet /></SettingsLayout> : <Outlet />}</main></PageChromeContext.Provider>
             </div>
           </div>
         </Dialog.Root>

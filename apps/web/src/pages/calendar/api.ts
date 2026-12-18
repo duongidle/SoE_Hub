@@ -1,0 +1,88 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { notify } from "@/components/ui/toast";
+import { ApiError, api, qs } from "@/lib/api";
+import { useGoogle } from "@/lib/google";
+import { errorMessage } from "@/components/ui/form";
+import type { EventDetail } from "./event-model";
+
+/** The calls of the Lịch menu (design module10 8.3). Google holds the data; the server answers from its cache and syncs behind. */
+
+export interface CalendarInfo { id: string; summary: string; primary: boolean; color: string | null; selected: boolean }
+export interface CalItem { id: string | null; calendar_id: string; event_id: string; title: string; start: string; end: string; all_day: boolean; busy: boolean; source: "cache" | "google" }
+export interface CalendarList {
+  linked: boolean; state: "ok" | "revoked" | "needs_reconsent" | null; calendars: CalendarInfo[]; calendars_loaded: boolean;
+  items: CalItem[]; last_sync_at: string | null; last_error: string | null; syncing: boolean;
+}
+export interface Person { email: string; name: string | null; photo: string | null; source: "google" | "soe" }
+
+export const CAL = "calendar" as const;
+
+/** Events and calendars between two days (YYYY-MM-DD, both included). Reloads by itself while the server is still reading from Google. */
+export const useCalendarList = (from: string, to: string, enabled = true) => useQuery({
+  queryKey: [CAL, "events", from, to], enabled, staleTime: 20_000,
+  refetchInterval: (q) => (q.state.data?.syncing ? 3000 : false),
+  queryFn: () => api<CalendarList>("GET", `/calendar/events${qs({ from, to })}`),
+});
+
+export const fetchEvent = (calendarId: string, eventId: string) => api<EventDetail>("GET", `/calendar/events/${encodeURIComponent(eventId)}${qs({ calendar_id: calendarId })}`);
+
+export const useCalendarEvent = (calendarId: string | null, eventId: string | null) => useQuery({
+  queryKey: [CAL, "event", calendarId, eventId], enabled: !!calendarId && !!eventId, staleTime: 10_000, retry: false,
+  queryFn: () => api<EventDetail>("GET", `/calendar/events/${encodeURIComponent(eventId!)}${qs({ calendar_id: calendarId! })}`),
+});
+
+/** Suggestions while typing a name or an email (the Google directory; the SoE accounts when the directory is off). */
+export function usePeopleSearch(text: string) {
+  const [q, setQ] = useState("");
+  useEffect(() => { const id = setTimeout(() => setQ(text.trim()), 220); return () => clearTimeout(id); }, [text]);
+  return useQuery({ queryKey: [CAL, "people", q], enabled: q.length >= 2, staleTime: 60_000, retry: false, queryFn: () => api<{ source: "google" | "soe"; items: Person[] }>("GET", `/calendar/people${qs({ q, limit: 8 })}`) });
+}
+
+export type Scope = "this" | "following" | "all";
+export type SendUpdates = "all" | "externalOnly" | "none";
+
+/** Every write of the menu. All of them reload the lists (the server also signals the other open screens). */
+export function useEventWrites() {
+  const qc = useQueryClient();
+  const done = () => { void qc.invalidateQueries({ queryKey: [CAL] }); void qc.invalidateQueries({ queryKey: ["google", "events"] }); void qc.invalidateQueries({ queryKey: ["ws"] }); };
+  const create = useMutation({ mutationFn: (b: Record<string, unknown>) => api<EventDetail>("POST", "/calendar/events", b), onSuccess: done });
+  const update = useMutation({
+    mutationFn: (a: { calendarId: string; eventId: string; scope: Scope; sendUpdates?: SendUpdates; body: Record<string, unknown> }) =>
+      api<EventDetail>("PATCH", `/calendar/events/${encodeURIComponent(a.eventId)}`, { calendar_id: a.calendarId, scope: a.scope, send_updates: a.sendUpdates ?? "none", ...a.body }),
+    onSuccess: done, onError: done,
+  });
+  const remove = useMutation({
+    mutationFn: (a: { calendarId: string; eventId: string; scope: Scope; sendUpdates?: SendUpdates }) =>
+      api<{ deleted: true }>("DELETE", `/calendar/events/${encodeURIComponent(a.eventId)}${qs({ calendar_id: a.calendarId, scope: a.scope, send_updates: a.sendUpdates ?? "none" })}`),
+    onSuccess: done,
+  });
+  return { create, update, remove };
+}
+
+export const useCalendarSync = () => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: () => api<{ events: number; calendars: number }>("POST", "/calendar/sync", {}), onSuccess: () => { void qc.invalidateQueries({ queryKey: [CAL] }); void qc.invalidateQueries({ queryKey: ["google"] }); } });
+};
+
+/** Which calendars are shown (the same choice as in Workhub: the server keeps one list per person). */
+export function useCalendarSelection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (ids: string[]) => api("PATCH", "/workspace/google", { calendar_ids: ids }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: [CAL] }); void qc.invalidateQueries({ queryKey: ["google"] }); },
+  });
+}
+
+/** Sends the person to Google to give the permissions of the Lịch (again). */
+export function useConnectGoogle() {
+  const g = useGoogle();
+  return useMutation({
+    mutationFn: () => api<{ url: string }>("POST", "/workspace/google/connect", { calendar: true, drive: g.data?.drive_on ?? false }),
+    onSuccess: (r) => { window.location.assign(r.url); },
+  });
+}
+
+export const reasonOf = (e: unknown): string | undefined => (e instanceof ApiError ? (e.details?.reason as string | undefined) : undefined);
+/** An error of a write shown as a toast; "needs_reconsent" and "revoked" say what to do. */
+export const failed = (e: unknown): void => { notify.error(errorMessage(e)); };

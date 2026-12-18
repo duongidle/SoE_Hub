@@ -146,6 +146,7 @@ export const router = createRouter({
     lazyPage("/gamification/$id", () => import("@/pages/game/editor"), "GameEditorPage", "id"),
     lazyPage("/play", () => import("@/pages/game/play"), "PlayPage"),
     lazyPage("/workhub", () => import("@/pages/workhub/index"), "WorkhubPage"),
+    lazyPage("/lich", () => import("@/pages/calendar/index"), "CalendarPage"),
     lazyPage("/form", () => import("@/pages/form/list"), "FormListPage"),
     lazyPage("/form/cham-bai", () => import("@/pages/form/grading"), "GradingPage"),
     lazyPage("/form/bai-lam", () => import("@/pages/form/grading"), "MyQuizPage"),
