@@ -96,6 +96,16 @@ export interface DriveMeta { id: string; name: string; mimeType: string; iconLin
 export interface TokenSet { accessToken: string; refreshToken: string | null; scope: string; email: string | null; expiresIn: number }
 
 /** Google refused the refresh token (revoked, expired): the person has to connect again. */
+/**
+ * The error of a write Google refused. Google also says "too fast" with a 403 (reason `rateLimitExceeded` or `userRateLimitExceeded` in the body): that is the same as a 429 (`google_error`,
+ * status 429: transient, the outbox tries again). Any other 403, and 404, is the person's to fix (no write access to this calendar, calendar gone).
+ */
+export function writeFailure(status: number, bodyText: string, what: string): AppError {
+  const rate = status === 403 && /"reason"\s*:\s*"(rateLimitExceeded|userRateLimitExceeded)"/.test(bodyText);
+  if (!rate && (status === 403 || status === 404)) return new AppError("conflict", "Không ghi được vào lịch Google này (không có quyền ghi hoặc lịch không còn).", { reason: "google_calendar_not_writable", status });
+  const st = rate ? 429 : status;
+  return new AppError("internal_error", `Google trả lỗi ${st} khi ${what}.`, { reason: "google_error", status: st });
+}
 export class GoogleRevokedError extends Error {}
 
 export interface GoogleApi {
@@ -197,9 +207,8 @@ function realApi(cfg: Config): GoogleApi {
   };
   const written = (e: Raw): WrittenEvent => ({ id: e.id, etag: e.etag ?? null, updated: e.updated ?? null, visibility: e.visibility ?? null });
   /** A write Google refuses (no write access to this calendar, calendar not found) is the person's to fix; the rest is an error of Google. */
-  const writeFail = (res: Response, what: string): never => {
-    if (res.status === 403 || res.status === 404) throw new AppError("conflict", "Không ghi được vào lịch Google này (không có quyền ghi hoặc lịch không còn).", { reason: "google_calendar_not_writable", status: res.status });
-    throw new AppError("internal_error", `Google trả lỗi ${res.status} khi ${what}.`, { reason: "google_error", status: res.status });
+  const writeFail = async (res: Response, what: string): Promise<never> => {
+    throw writeFailure(res.status, await res.text().catch(() => ""), what);
   };
   const body = (o: EventPatch & { id?: string; description?: string; soeTaskId?: string; soeUserId?: string }) => ({
     ...(o.id ? { id: o.id } : {}),
@@ -318,19 +327,19 @@ function realApi(cfg: Config): GoogleApi {
     async createEvent(t, calendarId, input) {
       const res = await fetch(`${evUrl(calendarId)}?sendUpdates=none&fields=id,etag,updated,visibility`, send(t, "POST", body(input)));
       if (res.status === 409 && input.id) throw new AppError("conflict", "Sự kiện này đã có trên Google.", { reason: "google_event_exists" });
-      if (!res.ok) return writeFail(res, "tạo sự kiện");
+      if (!res.ok) return await writeFail(res, "tạo sự kiện");
       return written((await res.json()) as Raw);
     },
     async patchEvent(t, calendarId, eventId, patch) {
       const res = await fetch(`${evUrl(calendarId, eventId)}?sendUpdates=none&fields=id,etag,updated,visibility`, send(t, "PATCH", body(patch)));
       if (res.status === 404 || res.status === 410) return null;
-      if (!res.ok) return writeFail(res, "sửa sự kiện");
+      if (!res.ok) return await writeFail(res, "sửa sự kiện");
       return written((await res.json()) as Raw);
     },
     async deleteEvent(t, calendarId, eventId) {
       const res = await fetch(`${evUrl(calendarId, eventId)}?sendUpdates=none`, send(t, "DELETE"));
       if (res.ok || res.status === 404 || res.status === 410) return;
-      writeFail(res, "xoá sự kiện");
+      await writeFail(res, "xoá sự kiện");
     },
     async getEventDetail(t, calendarId, eventId) {
       const res = await fetch(`${evUrl(calendarId, eventId)}?fields=${encodeURIComponent(DETAIL_FIELDS)}`, auth(t));
@@ -340,19 +349,19 @@ function realApi(cfg: Config): GoogleApi {
     },
     async insertEvent(t, calendarId, input, sendUpdates) {
       const res = await fetch(`${evUrl(calendarId)}${wq(sendUpdates, input.meet)}`, send(t, "POST", writeBody(input)));
-      if (!res.ok) return writeFail(res, "tạo sự kiện");
+      if (!res.ok) return await writeFail(res, "tạo sự kiện");
       return toDetail((await res.json()) as RawFull);
     },
     async modifyEvent(t, calendarId, eventId, patch, sendUpdates) {
       const res = await fetch(`${evUrl(calendarId, eventId)}${wq(sendUpdates, patch.meet)}`, send(t, "PATCH", writeBody(patch)));
       if (res.status === 404 || res.status === 410) return null;
-      if (!res.ok) return writeFail(res, "sửa sự kiện");
+      if (!res.ok) return await writeFail(res, "sửa sự kiện");
       return toDetail((await res.json()) as RawFull);
     },
     async removeEvent(t, calendarId, eventId, sendUpdates) {
       const res = await fetch(`${evUrl(calendarId, eventId)}?sendUpdates=${sendUpdates}`, send(t, "DELETE"));
       if (res.ok || res.status === 404 || res.status === 410) return;
-      writeFail(res, "xoá sự kiện");
+      await writeFail(res, "xoá sự kiện");
     },
     async respondEvent(t, calendarId, eventId, response, sendUpdates) {
       const cur = await fetch(`${evUrl(calendarId, eventId)}?fields=${encodeURIComponent("attendees,status")}`, auth(t));
@@ -363,7 +372,7 @@ function realApi(cfg: Config): GoogleApi {
       const attendees = e.attendees.map((a) => (a.self ? { ...a, responseStatus: response } : a));
       const res = await fetch(`${evUrl(calendarId, eventId)}${wq(sendUpdates)}`, send(t, "PATCH", { attendees }));
       if (res.status === 404 || res.status === 410) return null;
-      if (!res.ok) return writeFail(res, "trả lời lời mời");
+      if (!res.ok) return await writeFail(res, "trả lời lời mời");
       return toDetail((await res.json()) as RawFull);
     },
     async listInstances(t, calendarId, masterId, before) {

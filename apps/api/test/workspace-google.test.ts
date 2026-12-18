@@ -10,7 +10,8 @@ import { ensureTreeTemplates } from "../src/modules/deal";
 import { workerEmit } from "../src/modules/datahub/template-sync";
 import { GoogleRevokedError, setGoogleApi, SCOPES, type DriveMeta, type GoogleApi, type GoogleEvent } from "../src/modules/workspace/google/client";
 import { syncAllCalendars } from "../src/modules/workspace/google/calendar";
-import { ensureAuto, stableEventId } from "../src/modules/workspace/google/task-calendar";
+import { writeFailure } from "../src/modules/workspace/google/client";
+import { autoBatch, ensureAuto, stableEventId } from "../src/modules/workspace/google/task-calendar";
 import { driveIdOf, driveKindOf } from "../src/modules/workspace/google/drive";
 import { linkState, scopesFor } from "../src/modules/workspace/google/link";
 import { addDays, isoDow } from "../src/modules/workspace/workload-calc";
@@ -30,7 +31,7 @@ let seqId = 0;
 /** Strictly rising ISO times, like the `updated` of Google. */
 const stamp = (): string => new Date((stampLast = Math.max(Date.now(), stampLast + 1))).toISOString();
 type Fev = GoogleEvent & { cal?: string };
-const state = { events: [] as GoogleEvent[], writes: [] as string[], files: {} as Record<string, DriveMeta>, revoked: false, requestedScopes: [] as string[], revokedTokens: [] as string[], driveDown: false, detailDown: false };
+const state = { events: [] as GoogleEvent[], writes: [] as string[], files: {} as Record<string, DriveMeta>, revoked: false, requestedScopes: [] as string[], revokedTokens: [] as string[], driveDown: false, detailDown: false, limitIn: 0 };
 const fake: GoogleApi = {
   authUrl: ({ state: s, scopes, loginHint }) => {
     state.requestedScopes = scopes;
@@ -46,6 +47,7 @@ const fake: GoogleApi = {
   listEvents: async (_t, cal) => state.events.filter((e) => !(e as Fev).cal || (e as Fev).cal === cal),
   getEvent: async (_t, cal, id) => (state.events.find((e) => e.id === id && (e as Fev).cal === cal && e.status !== "cancelled") as GoogleEvent | undefined) ?? null,
   createEvent: async (_t, cal, i) => {
+    if (state.limitIn > 0 && --state.limitIn === 0) throw new AppError("internal_error", "quá nhịp", { reason: "google_error", status: 429 });
     if (i.id && state.events.some((x) => x.id === i.id && (x as Fev).cal === cal)) throw new AppError("conflict", "exists", { reason: "google_event_exists" });
     const e: Fev = { id: i.id ?? `soe-${++seqId}`, status: "confirmed", summary: i.summary, start: i.start.toISOString(), end: i.end.toISOString(), allDay: false, busy: true, etag: "e1", updated: stamp(), visibility: i.visibility, soeTaskId: i.soeTaskId, cal };
     state.events.push(e);
@@ -740,6 +742,36 @@ describe("10V: đồng bộ Workhub vào Google Calendar", () => {
     expect((await db().execute(sql`SELECT 1 FROM ws_task_gcal /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid AND auto`)).rows).toHaveLength(0);
     expect(evOf(manual.id)).toBeDefined();
     expect(evOf(k.id)).toBeDefined(); // kept earlier: it is a hand-written tie now
+  });
+
+  it("Google's 403 for a too fast caller is a rate limit (retried); any other 403 and 404 stay \"not writable\"", () => {
+  const rate = (reason: string) => JSON.stringify({ error: { code: 403, errors: [{ domain: "usageLimits", reason }] } });
+    for (const reason of ["rateLimitExceeded", "userRateLimitExceeded"]) expect(writeFailure(403, rate(reason), "tạo sự kiện").details).toMatchObject({ reason: "google_error", status: 429 });
+    expect(writeFailure(403, rate("forbiddenForNonOrganizer"), "x").details).toMatchObject({ reason: "google_calendar_not_writable", status: 403 });
+    expect(writeFailure(403, "", "x").details).toMatchObject({ reason: "google_calendar_not_writable" });
+    expect(writeFailure(404, "", "x").details).toMatchObject({ reason: "google_calendar_not_writable" });
+    expect(writeFailure(429, "", "x").details).toMatchObject({ reason: "google_error", status: 429 });
+    expect(writeFailure(500, "", "x").details).toMatchObject({ reason: "google_error", status: 500 });
+  });
+
+  it("a rate limit in the middle of a batch stops it for a retry; running it again writes the rest, with no event twice", async () => {
+    await userA1("workspace.google.update", { tasks_auto: false });
+    const ids: string[] = [];
+    for (const [n, hh] of [["Lô 1", "03:10"], ["Lô 2", "03:20"], ["Lô 3", "03:40"]] as const) ids.push((await mk(n, { plan_start: at(monday, hh), plan_end: at(monday, hh.replace(":10", ":15").replace(":20", ":25").replace(":40", ":45")) })).id);
+    await db().execute(sql`UPDATE ws_google_links SET tasks_auto = true /*scope:system*/ WHERE user_id = ${org.userA1.id}::uuid`);
+    await db().execute(sql`DELETE FROM outbox /*scope:system*/ WHERE status = 'pending'`);
+    state.limitIn = 2; // the second create of the batch is refused as too fast
+    await expect(autoBatch(db(), t.c.config, org.userA1.id, null)).rejects.toMatchObject({ details: { reason: "google_error", status: 429 } });
+    const done = (await Promise.all(ids.map((id) => tie(id)))).filter(Boolean).length;
+    expect(done).toBeLessThan(ids.length);
+    await autoBatch(db(), t.c.config, org.userA1.id, null);
+    for (const id of ids) {
+      expect(evCount(id)).toBe(1);
+      expect(await tie(id)).toBeDefined();
+    }
+    const soeIds = state.events.map((e) => e.soeTaskId).filter(Boolean);
+    expect(new Set(soeIds).size).toBe(soeIds.length);
+    await userA1("workspace.google.update", { tasks_auto: false });
   });
 
   it("a revoked link writes nothing and leaves no event retrying; disconnecting turns the switch off", async () => {
