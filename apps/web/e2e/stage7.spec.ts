@@ -63,10 +63,15 @@ test.describe("7B1", () => {
     await page.goto("/form");
     await page.getByTestId("new-form").click();
     await page.getByTestId("form-name").fill(`Khảo sát ${p}`);
-    await chooseOption(page.getByTestId("form-target-datahub"), datahubId);
     await page.getByTestId("form-create-submit").click();
     await expect(page).toHaveURL(/\/form\/[0-9A-Za-z]{22}$/);
     const formId = fromShort(page.url().split("/").pop()!);
+    // the place for the answers is chosen in the editor, after the form exists
+    await expect(page.getByTestId("source-chip")).toHaveCount(0);
+    await page.getByTestId("target-choose").click();
+    await chooseOption(page.getByTestId("target-datahub"), datahubId);
+    await page.getByTestId("target-submit").click();
+    await expect(page.getByTestId("source-chip")).toBeVisible();
 
     // three questions, then a fourth for the "choose an unlinked column" path
     for (const [kind, label] of [["text", "Họ tên"], ["single_select", "Bạn thích gì"], ["number", "Tuổi"]] as const) {

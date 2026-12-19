@@ -33,7 +33,7 @@ import { ResponsesTab } from "./responses";
 import { SettingsTab } from "./settings-sections";
 import { ShareTab } from "./share";
 import { StatusMenu } from "./status-menu";
-import { type BlockMenuItem, BlockCard, InsertBar, TypePicker } from "./sheet";
+import { type BlockMenuItem, BlockCard, HasTableContext, InsertBar, TypePicker } from "./sheet";
 import { FormSidebar, type SideTab } from "./sidebar";
 
 type Step = "design" | "settings" | "share" | "responses";
@@ -366,6 +366,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
       {step === "design" && (
         <FormDnd cfg={cfg} onMove={moveTo} onField={onField}>
         <SourceDefsContext.Provider value={sourceRows}>
+        <HasTableContext.Provider value={!!d.table_id}>
         <div className="flex min-h-0 flex-col lg:flex-1 lg:flex-row">
           <section ref={sheetRef} className={cn(scroller, "min-w-0 flex-1 bg-workspace px-4 py-5 lg:px-8")} aria-label="Form" data-testid="canvas">
               <div className={cn("mx-auto w-full pb-24", WIDTHS[cfg.appearance?.width ?? "medium"])}>
@@ -393,6 +394,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
           </section>
           <FormSidebar d={d} cfg={cfg} change={change} side={side} setSide={setSide} selected={selected} count={questionCount} onJump={jump} flush={flush} reload={reload} sources={sourcesActions} />
         </div>
+        </HasTableContext.Provider>
         </SourceDefsContext.Provider>
         </FormDnd>
       )}

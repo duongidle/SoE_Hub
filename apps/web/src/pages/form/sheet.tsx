@@ -2,7 +2,7 @@
 // the "+" insert bar between blocks and the type picker it opens. A block moves by its handle (drag), the arrows of the chosen block, or its "•••" menu (7S-1).
 import { useDraggable } from "@dnd-kit/core";
 import { ArrowDown, ArrowUp, Copy, GripHorizontal, MoreHorizontal, Paperclip, Plus, Star, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
 import { Popover } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -15,6 +15,9 @@ const FAKE = "rounded-[9px] border border-border bg-card px-3 py-2 text-sm text-
 const TILE_CLS = "inline-flex size-8 shrink-0 items-center justify-center rounded-lg";
 
 /** A control of a question, drawn but not usable. */
+/** Whether the form has a place for the answers: without one no question is "not linked". */
+export const HasTableContext = createContext(true);
+
 function FakeInput({ q }: { q: Question }) {
   const opts = q.options ?? [];
   if (q.options_from) return <div className={FAKE}>Chọn từ nguồn dữ liệu</div>;
@@ -49,6 +52,7 @@ function FakeInput({ q }: { q: Question }) {
 
 /** What one block looks like on the sheet. The title text sits alone in `block-title` (the label, no star). */
 function Face({ b }: { b: Block }) {
+  const hasTable = useContext(HasTableContext);
   if (b.type === "question") {
     const q = b as Question;
     if ((q as { fill_self?: boolean }).fill_self) {
@@ -70,7 +74,7 @@ function Face({ b }: { b: Block }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="font-medium text-muted-foreground">{kindLabel(q.input)}</span>
           {q.hidden && <span className="rounded border border-warn-border bg-warn-bg px-1.5 text-xs font-medium text-warn">Trường ẩn</span>}
-          {!q.column_id && !q.param_only && <span className="rounded bg-warn-bg px-1.5 text-xs font-medium text-warn">Chưa nối cột</span>}
+          {hasTable && !q.column_id && !q.param_only && <span className="rounded bg-warn-bg px-1.5 text-xs font-medium text-warn">Chưa nối cột</span>}
           {q.param_only && <span className="rounded bg-muted px-1.5 text-xs font-medium text-muted-foreground">Chỉ để lọc</span>}
           {q.autofill && <span className="rounded bg-ai-bg px-1.5 text-xs font-medium text-ai">Tự điền</span>}
         </div>
