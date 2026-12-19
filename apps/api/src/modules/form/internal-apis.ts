@@ -5,6 +5,7 @@ import { loadPrincipal } from "../../auth/access";
 import { readSetting, registerSettings, type SettingDef } from "../system/settings-catalog";
 import { ARTICLE_TYPES, articleKind, CATEGORIES, CATEGORY_LABEL, TYPE_LABEL } from "../knowledge/kind";
 import { searchArticlesFor } from "../knowledge/search";
+import { sql } from "drizzle-orm";
 
 /**
  * The list of INTERNAL APIs a form may use as a data source (design module7 2.5 and 7S-2). It is declared here, in code: only queries (reads) are ever listed, never a command.
@@ -23,7 +24,8 @@ export interface InternalParamDef {
 export interface InternalFieldDef {
   path: string;
   label: string;
-  type: "text" | "number" | "boolean" | "date" | "tags";
+  /** "doc": a rich document (the body of an article): only the detail pane of a result shows it. */
+  type: "text" | "number" | "boolean" | "date" | "tags" | "doc";
   get(item: Record<string, unknown>): unknown;
 }
 export interface InternalEnv {
@@ -40,7 +42,7 @@ export interface InternalApi {
   params: InternalParamDef[];
   fields: InternalFieldDef[];
   /** Runs the query. `ids` keeps only these results (the check of a chosen result), the other conditions still apply. Each item has an `id`. */
-  run(env: InternalEnv, params: Record<string, Scalar>, o: { limit: number; offset: number; ids?: string[] }): Promise<{ items: Record<string, unknown>[]; next: number | null }>;
+  run(env: InternalEnv, params: Record<string, Scalar>, o: { limit: number; offset: number; ids?: string[]; /** The paths of the fields something on the form shows: heavy fields are loaded only when named. */ need?: ReadonlySet<string> }): Promise<{ items: Record<string, unknown>[]; next: number | null }>;
 }
 
 /** `{ "<operation>": false }` switches an API off for forms; an API not named is on. */
@@ -75,7 +77,50 @@ const ARTICLE_FIELDS: InternalFieldDef[] = [
   { path: "published_at", label: "Ngày đăng", type: "date", get: (x) => str(x.published_at) },
   { path: "updated_at", label: "Cập nhật", type: "date", get: (x) => str(x.updated_at) },
   { path: "view_count", label: "Lượt xem", type: "number", get: (x) => (typeof x.view_count === "number" ? x.view_count : null) },
+  { path: "body", label: "Nội dung bài", type: "doc", get: (x) => (x.body && typeof x.body === "object" ? x.body : null) },
 ];
+// ---- the body of an article: a document that is cleaned here and drawn by the page with the editor's read-only view ----
+const BODY_ITEM_MAX = 80_000; // bytes of JSON per article
+const BODY_TOTAL_MAX = 1_000_000; // bytes per call: the rest of the results come without a body
+const ATTRS = new Set(["level", "href", "src", "alt", "title", "start", "checked", "colspan", "rowspan", "language", "textAlign"]);
+const URL_ATTR = new Set(["href", "src"]);
+function cleanNode(n: unknown, depth: number): Record<string, unknown> | null {
+  if (!n || typeof n !== "object" || depth > 30) return null;
+  const x = n as Record<string, unknown>;
+  if (typeof x.type !== "string") return null;
+  const out: Record<string, unknown> = { type: x.type };
+  if (typeof x.text === "string") out.text = x.text;
+  if (x.attrs && typeof x.attrs === "object") {
+    const a: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(x.attrs as Record<string, unknown>)) {
+      if (!ATTRS.has(k)) continue;
+      if (URL_ATTR.has(k)) { if (typeof v === "string" && /^https?:\/\//i.test(v)) a[k] = v; continue; }
+      if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") a[k] = v;
+    }
+    out.attrs = a;
+  }
+  if (Array.isArray(x.marks)) out.marks = x.marks.map((m) => cleanNode(m, depth + 1)).filter(Boolean);
+  if (Array.isArray(x.content)) out.content = x.content.map((c) => cleanNode(c, depth + 1)).filter(Boolean);
+  return out;
+}
+/** Attaches `body` (the published version's document, cleaned) to the results, newest first, until the size of the call is used up. */
+async function withBodies(db: Executor, items: Record<string, unknown>[]): Promise<Record<string, unknown>[]> {
+  const ids = items.map((x) => String(x.id)).filter((id) => z.uuid().safeParse(id).success);
+  if (!ids.length) return items;
+  const r = await db.execute(sql`SELECT p.id, v.content->'body' AS body FROM posts p JOIN post_versions v ON v.post_id = p.id AND v.version = p.published_version
+    WHERE /*scope:system*/ p.id = ANY(${`{${ids.join(",")}}`}::uuid[])`);
+  const bodies = new Map((r.rows as { id: string; body: unknown }[]).map((x) => [x.id, x.body] as const));
+  let used = 0;
+  return items.map((it) => {
+    const doc = bodies.get(String(it.id));
+    const clean = doc && typeof doc === "object" ? cleanNode(doc, 0) : null;
+    const size = clean ? JSON.stringify(clean).length : 0;
+    if (!clean || size > BODY_ITEM_MAX || used + size > BODY_TOTAL_MAX) return { ...it, body: null };
+    used += size;
+    return { ...it, body: clean };
+  });
+}
+
 const EXPOSES_ARTICLES = "Bài Knowledge đã xuất bản mà chủ form đọc được";
 
 const articleSearch: InternalApi = {
@@ -101,7 +146,7 @@ const articleSearch: InternalApi = {
       offset: o.offset,
       ids: o.ids,
     });
-    return { items: r.items, next: r.next };
+    return { items: o.need?.has("body") ? await withBodies(env.db, r.items) : r.items, next: r.next };
   },
 };
 
@@ -117,7 +162,7 @@ const articleGet: InternalApi = {
     const ids = o.ids ? o.ids.filter((x) => x === id) : [id];
     if (!z.uuid().safeParse(id).success) return { items: [], next: null };
     const r = await searchArticlesFor(env.db, await articleViewer(env), { sort: "relevance", limit: 1, offset: 0, ids });
-    return { items: r.items, next: null };
+    return { items: o.need?.has("body") ? await withBodies(env.db, r.items) : r.items, next: null };
   },
 };
 

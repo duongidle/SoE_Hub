@@ -283,7 +283,8 @@ export function checkPublish(cfg: FormConfig, cols: Map<string, LiveColumn>, has
     if (disabled.has(q.id)) continue;
     if (!q.column_id) {
       // A question that only feeds a data source is not saved: it needs no column (design module7 7S-2).
-      if (!q.param_only) unlinked.push(q);
+      // Without a table nothing is saved, so nothing needs a column (design module7 7S-5): the publish asks the owner about it instead.
+      if (!q.param_only && hasTable) unlinked.push(q);
       continue;
     }
     const col = cols.get(q.column_id);
@@ -331,6 +332,7 @@ export function checkPublish(cfg: FormConfig, cols: Map<string, LiveColumn>, has
     }
   }
   if (cfg.quiz?.enabled) issues.push(...checkQuiz(cfg, access, disabled));
+  if (cfg.quiz?.enabled && !hasTable) issues.push({ code: "quiz_no_table", message: "Bài kiểm tra cần có nơi lưu phản hồi. Chọn nơi lưu trước khi xuất bản." });
   issues.push(...sourceRefIssues(cfg));
   if (hasTable) {
     const conditional = conditionalIds(cfg);
@@ -344,6 +346,22 @@ export function checkPublish(cfg: FormConfig, cols: Map<string, LiveColumn>, has
     }
   }
   return issues;
+}
+
+/**
+ * The questions whose answers are lost when a form has no table: not "Lưu vào bảng" off (`param_only`), not the hidden "Người điền", and not a question that only
+ * feeds the conditions of a data source (design module7 7S-5). Empty: publishing without a table asks nothing.
+ */
+export function unsavedQuestions(cfg: FormConfig): Question[] {
+  const params = new Set<string>();
+  for (const s of cfg.sources ?? []) for (const p of s.params as { question_id?: string }[]) if (p.question_id) params.add(p.question_id);
+  return questionsOf(cfg).filter((q) => !q.param_only && !q.fill_self && !params.has(q.id));
+}
+
+/** The same questions with no column: a new table, or none, starts from nothing. */
+export function clearColumnIds(cfg: FormConfig): FormConfig {
+  const walk = (list: FormConfig["blocks"]): FormConfig["blocks"] => list.map((b) => (b.type === "question" ? ({ ...b, column_id: null } as typeof b) : mapChildLists(b, walk)));
+  return { ...cfg, blocks: walk(cfg.blocks) };
 }
 
 /** Quiz settings (design module7 6): internal forms only, an answer for every auto-graded question, a sound rubric. */
@@ -385,28 +403,46 @@ function checkQuiz(cfg: FormConfig, access: string | undefined, disabled: Set<st
 // ---------------------------------------------------------------------------------------------
 
 /** Publishes the draft of a form of the caller (the body of `form.form.publish`; `onboarding.plan.clone` publishes the copy of a published form with it). */
-export async function publishForm(ctx: Ctx, formId: string, o: { confirm_exposure?: string } = {}): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
+export async function publishForm(ctx: Ctx, formId: string, o: { confirm_exposure?: string; confirm_no_table?: boolean; create_missing_columns?: boolean } = {}): Promise<{ id: string; published_version: number; status: (typeof FORM_STATUSES)[number] }> {
   await ctx.db.execute(sql`/*scope:system*/ SELECT 1 FROM forms WHERE id = ${formId}::uuid FOR UPDATE`);
   const f = await loadEditableForm(ctx.db, ctx.actor.userId, formId);
   if (f.kind === "game") return publishGame(ctx, f);
-  const cols = await liveColumns(ctx.db, f.tableId);
+  let draft = f.draft;
+  let cols = await liveColumns(ctx.db, f.tableId);
   if (f.tableId && !(await tableAlive(ctx.db, f.tableId))) throw new AppError("conflict", "Bảng đích đã bị xoá. Khôi phục bảng trước khi xuất bản.", { reason: "table_deleted" });
-  const issues = checkPublish(f.draft, cols, !!f.tableId, f.access);
+  let issues = checkPublish(draft, cols, !!f.tableId, f.access);
+  // "Tạo cột và xuất bản" (design module7 7S-5): the columns of the questions that have none are made in this same transaction; a failure further down takes them back.
+  if (f.tableId && o.create_missing_columns && issues.some((x) => x.code === "unlinked_question")) {
+    if (ctx.actor.userId !== f.ownerId) throw new AppError("forbidden", "Chỉ chủ form tạo cột trong bảng của form.", { reason: "owner_only" });
+    const made = await createColumnsFor(ctx, f.tableId, draft);
+    if (made.created.length) {
+      draft = made.cfg;
+      await saveDraft(ctx, f, draft);
+      cols = await liveColumns(ctx.db, f.tableId);
+      issues = checkPublish(draft, cols, true, f.access);
+    }
+  }
+  if (!f.tableId && f.options.tasks?.enabled) issues.push({ code: "tasks_no_table", message: "\"Mỗi phiếu gửi tạo một việc\" cần có nơi lưu phản hồi. Chọn nơi lưu hoặc tắt tuỳ chọn này." });
   // The sources against the database (tables of the owner, columns, operators): the same check as on save and on every run (design module7 7S-2).
-  issues.push(...(await checkSources(ctx, f, f.draft)));
+  issues.push(...(await checkSources(ctx, f, draft)));
   const blocking = issues.filter((x) => x.severity !== "warning");
   if (blocking.length) throw new AppError("validation_error", `Chưa xuất bản được: ${blocking[0]!.message}`, { issues: blocking });
+  // No table: the form is published and shows its questions, but takes no answer. The owner says yes once if some answers would be lost.
+  if (!f.tableId && !o.confirm_no_table) {
+    const lost = unsavedQuestions(draft);
+    if (lost.length) throw new AppError("validation_error", `Câu trả lời sẽ không được lưu: form chưa có nơi lưu (${lost.length} câu). Chọn nơi lưu, hoặc xuất bản và để form chỉ dùng tra cứu.`, { reason: "no_table_confirm", questions: lost.slice(0, 100).map((q) => ({ id: q.id, label: q.label })), total: lost.length });
+  }
   // A public form that shows data of a source to strangers needs the owner's confirmation of exactly what it shows.
-  const confirmed = f.access === "public" ? await exposureGate(ctx, f, [{ scope: "draft", cfg: f.draft }], o.confirm_exposure) : [];
+  const confirmed = f.access === "public" ? await exposureGate(ctx, f, [{ scope: "draft", cfg: draft }], o.confirm_exposure) : [];
   if (f.tableId) {
     // A co-organiser publishes too: the columns are the OWNER's table, so the table steps run as the owner (design module14 8a).
     const oc = asOwner(ctx, f);
     const acc = await ownTable(oc, f.tableId);
     await ensureVersionColumn(oc, acc);
-    if (f.draft.quiz?.enabled) await ensureQuizColumns(oc, acc, await liveColumns(ctx.db, f.tableId));
+    if (draft.quiz?.enabled) await ensureQuizColumns(oc, acc, await liveColumns(ctx.db, f.tableId));
   }
   const next = f.publishedVersion + 1;
-  await ctx.db.execute(sql`INSERT INTO form_versions (form_id, version, config, published_by) VALUES (${f.id}::uuid, ${next}::int, ${JSON.stringify(f.draft)}::jsonb, ${ctx.actor.userId}::uuid)`);
+  await ctx.db.execute(sql`INSERT INTO form_versions (form_id, version, config, published_by) VALUES (${f.id}::uuid, ${next}::int, ${JSON.stringify(draft)}::jsonb, ${ctx.actor.userId}::uuid)`);
   const status = f.status === "draft" ? "open" : f.status;
   await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET published_version = ${next}::int, status = ${status}, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE id = ${f.id}::uuid`);
   await ackExposure(ctx, f, confirmed);
@@ -587,6 +623,7 @@ export const formManageOperations = [
         if (ok.rows.length !== new Set(i.options.graders).size) throw new AppError("validation_error", "Người chấm phải là tài khoản đang hoạt động.", { reason: "grader_invalid" });
       }
       if (i.options?.tasks?.enabled) {
+        if (!f.tableId) throw new AppError("validation_error", "\"Mỗi phiếu gửi tạo một việc\" cần form có nơi lưu phản hồi. Chọn nơi lưu trước.", { reason: "needs_table" });
         const t = i.options.tasks;
         const ok = await ctx.db.execute(sql`SELECT id FROM users WHERE /*scope:system*/ kind = 'person' AND status = 'active' AND id = ${t.assignee_id}::uuid`);
         if (ok.rows.length !== 1) throw new AppError("validation_error", "Người nhận việc phải là tài khoản đang hoạt động.", { reason: "task_assignee_invalid" });
@@ -729,10 +766,14 @@ export const formManageOperations = [
     description: "Lần xuất bản đầu đưa form từ Nháp sang Đang nhận. Xuất bản lại không tạo cột mới.",
     ...MANAGE,
     emits: [STRUCTURE_EVENT],
-    input: FormId.extend({ confirm_exposure: z.string().max(100).optional().describe("Mã băm của hộp xác nhận lộ dữ liệu (lỗi `exposure_confirm`): chỉ có tác dụng khi gọi từ web hoặc API, không phải kết nối AI.") }),
+    input: FormId.extend({
+      confirm_exposure: z.string().max(100).optional().describe("Mã băm của hộp xác nhận lộ dữ liệu (lỗi `exposure_confirm`): chỉ có tác dụng khi gọi từ web hoặc API, không phải kết nối AI."),
+      confirm_no_table: z.boolean().optional().describe("Xuất bản form chưa có nơi lưu: câu trả lời sẽ không được lưu (lỗi `no_table_confirm` kèm danh sách câu). Form chưa có nơi lưu không nhận phản hồi."),
+      create_missing_columns: z.boolean().optional().describe("Form đã có nơi lưu mà còn câu chưa có cột: tạo cột cho các câu đó rồi xuất bản, một lần (chỉ chủ form). Không gửi thì giữ lỗi `unlinked_question`."),
+    }),
     output: z.object({ id: Id, published_version: z.number().int(), status: z.enum(FORM_STATUSES) }),
     http: { method: "POST", path: "/forms/:form_id/publish" },
-    handler: async (ctx, i) => publishForm(ctx, i.form_id, { confirm_exposure: i.confirm_exposure }),
+    handler: async (ctx, i) => publishForm(ctx, i.form_id, { confirm_exposure: i.confirm_exposure, confirm_no_table: i.confirm_no_table, create_missing_columns: i.create_missing_columns }),
   }),
 
   defineCommand({
@@ -779,6 +820,8 @@ export const formManageOperations = [
     handler: async (ctx, i) => {
       const f = await loadOwnForm(ctx.db, ctx.actor.userId, i.form_id);
       if (f.publishedVersion === 0) throw new AppError("conflict", "Form chưa xuất bản.", { reason: "not_published" });
+      // Draft with a published version: the table was changed (7S-5) and the form has not been published again, so the old version must not open.
+      if (f.status === "draft") throw new AppError("conflict", "Nơi lưu đã đổi: xuất bản lại để form nhận phản hồi.", { reason: "republish_needed" });
       await ctx.db.execute(sql`/*scope:system*/ UPDATE forms SET status = ${i.status}, version = version + 1, updated_at = now(), updated_by = ${ctx.actor.userId}::uuid WHERE id = ${f.id}::uuid`);
       touch(ctx, f);
       return summary(ctx.db, (await loadOwnForm(ctx.db, ctx.actor.userId, f.id))!);

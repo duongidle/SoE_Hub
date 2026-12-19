@@ -231,6 +231,23 @@ export async function createTableIn(ctx: Pick<HandlerCtx, "db" | "actor" | "emit
   return acc;
 }
 
+/** Creates a datahub of the actor (the quota, the unique name, the audit and the event). The body of `datahub.datahub.create`; the form module calls it to make a datahub on the spot. Returns the id. */
+export async function createDatahubIn(ctx: Pick<HandlerCtx, "db" | "actor" | "emit" | "audit">, i: { name: string; description?: string; icon?: string }): Promise<string> {
+  const me = ctx.actor.userId;
+  const limits = await getLimits(ctx.db, me);
+  const cnt = await ctx.db.execute(sql`SELECT count(*)::int AS n FROM dh_datahubs WHERE /*scope*/ owner_id = ${me}::uuid AND deleted_at IS NULL AND system_key IS NULL AND NOT quota_exempt`);
+  if ((cnt.rows[0] as { n: number }).n >= limits.datahubs) quotaExceeded("datahub", limits.datahubs);
+  const id = newId();
+  try {
+    await ctx.db.execute(sql`INSERT INTO dh_datahubs (id, owner_id, name, description, icon, created_by, updated_by) VALUES (${id}::uuid, ${me}::uuid, ${i.name}, ${i.description ?? null}, ${i.icon ?? null}, ${me}::uuid, ${me}::uuid)`);
+  } catch (e) {
+    rethrowNameConflict(e);
+  }
+  ctx.audit({ type: "datahub", id, details: { name: i.name } });
+  await emitStructure(ctx, id, null, "datahub_created");
+  return id;
+}
+
 export const structureOperations = [
   // ============================================================================ datahub
   defineCommand({
@@ -244,17 +261,7 @@ export const structureOperations = [
     http: { method: "POST", path: "/datahubs", status: 201 },
     handler: async (ctx, i) => {
       const me = ctx.actor.userId;
-      const limits = await getLimits(ctx.db, me);
-      const cnt = await ctx.db.execute(sql`SELECT count(*)::int AS n FROM dh_datahubs WHERE /*scope*/ owner_id = ${me}::uuid AND deleted_at IS NULL AND system_key IS NULL AND NOT quota_exempt`);
-      if ((cnt.rows[0] as { n: number }).n >= limits.datahubs) quotaExceeded("datahub", limits.datahubs);
-      const id = newId();
-      try {
-        await ctx.db.execute(sql`INSERT INTO dh_datahubs (id, owner_id, name, description, icon, created_by, updated_by) VALUES (${id}::uuid, ${me}::uuid, ${i.name}, ${i.description ?? null}, ${i.icon ?? null}, ${me}::uuid, ${me}::uuid)`);
-      } catch (e) {
-        rethrowNameConflict(e);
-      }
-      ctx.audit({ type: "datahub", id, details: { name: i.name } });
-      await emitStructure(ctx, id, null, "datahub_created");
+      const id = await createDatahubIn(ctx, i);
       const res = await ctx.db.execute(sql`SELECT d.*, u.full_name AS owner_name FROM dh_datahubs d JOIN users u ON u.id = d.owner_id WHERE /*scope*/ d.id = ${id}::uuid`);
       return datahubOut(res.rows[0] as Raw, [], me);
     },

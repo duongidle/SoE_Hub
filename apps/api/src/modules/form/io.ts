@@ -62,7 +62,7 @@ export function parseFormJson(json: unknown): FormConfig {
  * Puts the questions of a JSON onto an existing table: a question joins the column of the same NAME (and a kind that fits, not already taken);
  * the others stay unlinked and are listed with the reason (design module7 8). Select options must all exist in the column.
  */
-async function matchColumns(ctx: Ctx, tableId: string, cfg: FormConfig): Promise<{ cfg: FormConfig; unmatched: Unmatched[] }> {
+export async function matchColumns(ctx: Ctx, tableId: string, cfg: FormConfig, o: { nameOf?: (q: Question) => string | undefined; skip?: (q: Question) => boolean } = {}): Promise<{ cfg: FormConfig; unmatched: Unmatched[] }> {
   const cols = await liveColumns(ctx.db, tableId);
   const byName = new Map([...cols.values()].map((c) => [c.name.trim().toLowerCase(), c]));
   const taken = new Set<string>();
@@ -70,8 +70,10 @@ async function matchColumns(ctx: Ctx, tableId: string, cfg: FormConfig): Promise
   const patch = new Map<string, Partial<Question>>();
   const remaps: { id: string; from: { id?: string; label: string }[]; to: { id?: string; label: string }[] }[] = [];
   for (const q of questionsOf(cfg)) {
-    const want = (q as Question & { column_name?: string }).column_name;
-    if (!want) {
+    // A question that is not saved ("Lưu vào bảng" off) is not matched and not listed.
+    if (o.skip?.(q)) continue;
+    const want = o.nameOf ? o.nameOf(q) : (q as Question & { column_name?: string }).column_name;
+    if (!want?.trim()) {
       unmatched.push({ question_id: q.id, label: q.label, reason: "no_column" });
       continue;
     }
@@ -111,6 +113,7 @@ async function importInto(ctx: Ctx, raw: FormConfig, target: { name: string; dat
   const source_issues = sourceIssuesOf(dropped.reset, dropped.keyReset);
   const id = await createFormIn(ctx, target, { ...cfg, blocks: stripColumns(cfg.blocks) });
   const f = await loadOwnForm(ctx.db, ctx.actor.userId, id);
+  // No table asked for: a form without a place to save (design module7 7S-5), the owner chooses it later.
   if (!f.tableId) return { id, created_columns: 0, unmatched: [], source_issues };
   if (target.table_id) {
     const m = await matchColumns(ctx, f.tableId, cfg);
@@ -154,10 +157,12 @@ export async function cloneForm(ctx: Ctx, i: { form_id: string; name?: string; d
   const f = await loadOwnForm(ctx.db, ctx.actor.userId, i.form_id);
   let datahubId = i.datahub_id;
   if (!i.table_id && !datahubId) {
-    if (!f.tableId) throw new AppError("validation_error", "Form chưa có bảng đích: chọn `datahub_id` hoặc `table_id`.");
-    const r = await ctx.db.execute(sql`SELECT datahub_id FROM dh_tables WHERE /*scope:system*/ id = ${f.tableId}::uuid`);
-    datahubId = (r.rows[0] as { datahub_id: string } | undefined)?.datahub_id;
-    if (!datahubId) throw new AppError("not_found", "Không tìm thấy bảng đích của form.");
+    // A form without a table is copied without one.
+    if (f.tableId) {
+      const r = await ctx.db.execute(sql`SELECT datahub_id FROM dh_tables WHERE /*scope:system*/ id = ${f.tableId}::uuid`);
+      datahubId = (r.rows[0] as { datahub_id: string } | undefined)?.datahub_id;
+      if (!datahubId) throw new AppError("not_found", "Không tìm thấy bảng đích của form.");
+    }
   }
   if (i.table_id) await ownTable(ctx, i.table_id);
   const cfg = parseFormJson(await exportConfig(ctx, f.draft, f.tableId, true));
@@ -200,15 +205,15 @@ export const formIoOperations = [
 
   defineCommand({
     name: "form.form.import",
-    summary: "Nhập JSON `soe-form/1` thành form mới (nháp). Có `datahub_id`: tạo bảng mới, mỗi câu một cột. Có `table_id`: ghép câu vào cột cùng tên của bảng sẵn có; câu không ghép được nằm trong `unmatched` kèm lý do.",
-    description: "JSON sai thì lỗi `validation_error` kèm `details.issues[{path, message}]` (đường dẫn trong JSON) để tự sửa. Cần `datahub_id` hoặc `table_id`.",
+    summary: "Nhập JSON `soe-form/1` thành form mới (nháp). Có `datahub_id`: tạo bảng mới, mỗi câu một cột. Có `table_id`: ghép câu vào cột cùng tên của bảng sẵn có; câu không ghép được nằm trong `unmatched` kèm lý do. Không có cả hai: form chưa có nơi lưu (chọn sau bằng `form.form.set_table`).",
+    description: "JSON sai thì lỗi `validation_error` kèm `details.issues[{path, message}]` (đường dẫn trong JSON) để tự sửa. `datahub_id` và `table_id` đều tuỳ chọn, không gửi cùng lúc.",
     ...MANAGE,
     emits: [STRUCTURE_EVENT],
     input: z.object({ ...Target, json: z.unknown() }),
     output: ImportOut,
     http: { method: "POST", path: "/forms/import", status: 201 },
     handler: async (ctx, i) => {
-      if (!!i.datahub_id === !!i.table_id) throw new AppError("validation_error", "Chọn một: `datahub_id` (tạo bảng mới) hoặc `table_id` (bảng sẵn có).");
+      if (i.datahub_id && i.table_id) throw new AppError("validation_error", "Chọn một: `datahub_id` (tạo bảng mới) hoặc `table_id` (bảng sẵn có), hoặc không chọn để tạo form chưa có nơi lưu.");
       const cfg = parseFormJson(i.json);
       const r = await importInto(ctx, cfg, { name: (i.name ?? cfg.title ?? "").trim() || "Form nhập từ JSON", datahub_id: i.datahub_id, table_id: i.table_id });
       return { form_id: r.id, created_columns: r.created_columns, unmatched: r.unmatched, source_issues: r.source_issues };
@@ -255,7 +260,7 @@ export const formIoOperations = [
 
   defineCommand({
     name: "form.form.clone",
-    summary: "Nhân bản form của tôi (bản nháp, chưa xuất bản). Mặc định tạo bảng mới cùng cấu trúc trong datahub của bảng cũ; hoặc ghi vào bảng sẵn có (`table_id`, ghép theo tên cột).",
+    summary: "Nhân bản form của tôi (bản nháp, chưa xuất bản). Mặc định tạo bảng mới cùng cấu trúc trong datahub của bảng cũ; hoặc ghi vào bảng sẵn có (`table_id`, ghép theo tên cột). Form chưa có nơi lưu thì bản sao cũng chưa có.",
     description: "Nhân bản chép cả đáp án và phiếu chấm. Link và phản hồi không chép.",
     ...MANAGE,
     emits: [STRUCTURE_EVENT],

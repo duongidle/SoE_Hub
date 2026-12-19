@@ -13,7 +13,7 @@ import { ROW_EVENTS } from "../datahub/shared";
 import { TableSchema } from "../datahub/table-schema";
 import { sanitizeFilename } from "../system/files";
 import { isEmptyAnswer, publicConfig, questionsOf, visibleBlocks, flatten, type FormConfig, type Question } from "./config";
-import { disabledIds, isInternalOnly } from "./ops";
+import { disabledIds, isInternalOnly, unsavedQuestions } from "./ops";
 import { lookupAllowed, resetLookupState, runSource, sourceErrorMessage, verifySources, type SourceRun } from "./sources";
 import { attemptsOf, gradeAnswers, scoreCells, summarize, type Result } from "./quiz";
 import { completeTaskByForm } from "../workspace/form-complete";
@@ -117,6 +117,14 @@ function closedMessage(f: FormRow, st: { state: string; reason?: string }): stri
   return "Form chưa mở.";
 }
 
+/**
+ * A form takes answers only with a table AND a published version whose questions all know their column (design module7 7S-5). No table: it shows its questions
+ * (lookup forms) but has no Send button. The second half also stops a version published without a table from writing rows once a table is chosen.
+ */
+export function acceptsResponses(f: FormRow, cfg: FormConfig): boolean {
+  return !!f.tableId && unsavedQuestions(cfg).every((q) => !!q.column_id);
+}
+
 /** The form as the person fills it: no table id, column key, data hub name or answer (design module7 3.3). */
 async function fillView(db: Executor, f: FormRow, cfg: FormConfig, userId: string | null, secret: string) {
   const cols = await liveColumns(db, f.tableId);
@@ -129,6 +137,7 @@ async function fillView(db: Executor, f: FormRow, cfg: FormConfig, userId: strin
     message: open ? null : closedMessage(f, st),
     version: f.publishedVersion,
     config: open ? publicConfig(cfg, disabledIds(cfg, cols, !!f.tableId)) : null,
+    accepts_responses: acceptsResponses(f, cfg),
     fill_token: f.access === "public" ? fillToken(secret, f.code) : null,
     attempt_id: randomUUID(),
     userId,
@@ -155,6 +164,8 @@ interface Submit {
 async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode: boolean): Promise<{ id: string; row_id: string | null; form_version: number; replayed: boolean; thank_you: unknown; quiz: QuizSubmitView | null }> {
   const cfg = await versionConfig(ctx.db, f.id, f.publishedVersion);
   if (!cfg || !f.tableId) throw new AppError("conflict", "Form này không nhận phản hồi.", { reason: "no_table" });
+  // A version published before the table was chosen has questions without a column: the answers would vanish, so it is refused until it is published again.
+  if (!acceptsResponses(f, cfg)) throw new AppError("conflict", "Form đổi nơi lưu, chờ chủ form xuất bản lại.", { reason: "republish_needed" });
   const thankYou = (cfg.appearance as { thank_you?: unknown }).thank_you ?? null;
   const filler = publicMode ? null : ctx.actor;
   const [seen] = (await ctx.db.execute(sql`/*scope:system*/ SELECT id, row_id, form_version FROM form_responses WHERE form_id = ${f.id}::uuid AND attempt_id = ${input.attempt_id}`)).rows as { id: string; row_id: string | null; form_version: number }[];
@@ -383,7 +394,7 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       aiAllowed: true,
       menu: "form",
       input: z.object({ code: z.string().min(4).max(40) }),
-      output: z.object({ code: z.string(), name: z.string(), state: z.string(), message: z.string().nullable(), version: z.number().int(), config: z.unknown(), fill_token: z.string().nullable(), attempt_id: z.string(), draft: z.unknown(), form_updated: z.boolean(), already_submitted: z.boolean(), quiz: z.unknown().nullable().describe("Bài kiểm tra: `{ max_attempts, attempts_used, show }` (không có thì null).") }),
+      output: z.object({ code: z.string(), name: z.string(), state: z.string(), message: z.string().nullable(), version: z.number().int(), config: z.unknown(), accepts_responses: z.boolean().describe("false: form chưa có nơi lưu (hoặc vừa đổi nơi lưu): hiện câu hỏi nhưng không có nút Gửi, gửi bài bị từ chối `no_table`."), fill_token: z.string().nullable(), attempt_id: z.string(), draft: z.unknown(), form_updated: z.boolean(), already_submitted: z.boolean(), quiz: z.unknown().nullable().describe("Bài kiểm tra: `{ max_attempts, attempts_used, show }` (không có thì null).") }),
       http: { method: "GET", path: "/fill/:code" },
       handler: async (ctx, i) => {
         const f = await internalForm(ctx, i.code);
@@ -517,7 +528,7 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       permission: null,
       aiAllowed: false,
       input: z.object({ code: z.string().min(4).max(40) }),
-      output: z.object({ code: z.string(), name: z.string(), state: z.string(), message: z.string().nullable(), version: z.number().int(), config: z.unknown(), fill_token: z.string().nullable(), attempt_id: z.string() }),
+      output: z.object({ code: z.string(), name: z.string(), state: z.string(), message: z.string().nullable(), version: z.number().int(), config: z.unknown(), accepts_responses: z.boolean(), fill_token: z.string().nullable(), attempt_id: z.string() }),
       http: { method: "GET", path: "/public/forms/:code" },
       handler: async (ctx, i) => {
         const f = await publicForm(ctx, i.code, { allowOff: true });

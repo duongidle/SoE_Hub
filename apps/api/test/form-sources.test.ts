@@ -446,6 +446,17 @@ describe("form sources: the check at submit", () => {
   });
 });
 
+describe("form sources: colors of choices", () => {
+  it("a choice field says the colors of the choices that are in the results, no others", async () => {
+    const x = await setup();
+    const r = await lookup(x.code, { kw: "Bán" });
+    const region = (r.fields as any[]).find((f) => f.key === "region");
+    expect(region.options.map((o: any) => o.name)).toEqual(["Bắc"]);
+    expect(typeof region.options[0].color === "string" || region.options[0].color === null).toBe(true);
+    expect((r.fields as any[]).find((f) => f.key === "name").options).toBeUndefined();
+  });
+});
+
 describe("form sources: Knowledge as a source", () => {
   it("only published articles the owner can read; drafts do not show", async () => {
     const mgrA = as(t, org.mgrA.id);
@@ -466,6 +477,23 @@ describe("form sources: Knowledge as a source", () => {
     const titles = (r.items as any[]).map((i) => i.values.title).filter((s) => String(s).includes(tag));
     expect(titles).toEqual([pubTitle]);
     expect(JSON.stringify(r)).not.toContain(org.userA1.email);
+    // the body is sent only when a field asks for it, cleaned: no script address, no address that is not http(s)
+    expect(JSON.stringify(r)).not.toContain("Nội dung");
+    const bodyDoc = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Đọc kỹ " + tag + ". " + PARA.repeat(3), marks: [{ type: "link", attrs: { href: "javascript:alert(1)", onclick: "x" } }] }] }, { type: "image", attrs: { src: "data:text/html;base64,AAA", alt: "ảnh" } }] };
+    const withBody = await a("knowledge.article.save", { title: "Có nội dung " + tag, summary: "S " + tag, body: bodyDoc, category: "business", type: "guide", tags: ["deal"] });
+    await a("knowledge.article.submit", { id: withBody.post_id });
+    await mgrA("review.decide", { post_id: withBody.post_id, decision: "approve" });
+    const sources2 = [{ ...(sources[0] as object), fields: [{ key: "title", label: "Tiêu đề", path: "title" }, { key: "body", label: "Nội dung", path: "body" }] }];
+    const y = await setup({ blocks: [q("kw", "text", { param_only: true }), { id: "res", type: "result", source_id: "s1", mode: "repeat", display: "list", fields: [{ key: "title" }], detail_keys: ["title", "body"] }], sources: sources2 });
+    const r2 = await lookup(y.code, { kw: tag });
+    const hit = (r2.items as any[]).find((i) => i.values.title === "Có nội dung " + tag);
+    expect(hit.values.body.type).toBe("doc");
+    const text = JSON.stringify(hit.values.body);
+    expect(text).toContain("Đọc kỹ");
+    expect(text).not.toContain("javascript:");
+    expect(text).not.toContain("data:text");
+    expect(text).not.toContain("onclick");
+    expect((r2.fields as any[]).find((f) => f.key === "body").type).toBe("doc");
   });
 });
 

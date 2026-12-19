@@ -32,7 +32,7 @@ const NUMBERS = new Set(["number", "currency", "percent", "auto_number", "rating
 const DATES = new Set(["date", "datetime"]);
 const TEXTS = new Set(["text", "long_text", "email", "phone", "url", "single_select", "enum"]);
 /** A field may be the choices of a "Một lựa chọn" question: one plain value per result (text, a choice, a number). */
-export const choiceFits = (q: Question, type: string): boolean => q.input === "single_select" && !q.autofill && !q.options_from && !LISTS.has(type) && type !== "checkbox";
+export const choiceFits = (q: Question, type: string): boolean => q.input === "single_select" && !q.autofill && !q.options_from && !LISTS.has(type) && type !== "checkbox" && type !== "doc";
 /** A field may fill a question: the value must go into the kind of the answer. */
 export function autofillFits(q: Question, type: string): boolean {
   if (q.options_from || q.autofill) return false;

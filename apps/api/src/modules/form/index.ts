@@ -6,6 +6,7 @@ import { fillOperations } from "./fill";
 import { formManageOperations } from "./ops";
 import { gradeOperations } from "./grade";
 import { formIoOperations } from "./io";
+import { formTableLaterOperations } from "./table-later";
 import { formShareOperations } from "./share";
 import { formEditorOperations } from "./editors";
 import { formWatchOperations } from "./watch";
@@ -19,7 +20,7 @@ export { formResponseWatchSubscriber, runResponseWatchFlush } from "./watch";
 
 /** Module 7 (Stage 7A1): forms, versions, fill drafts, submissions, the public endpoints. */
 export function formOperations(cfg: Config, storage: StorageDriver) {
-  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formShareOperations, ...formEditorOperations, ...formWatchOperations, ...formSourceOperations, ...formExternalOperations(cfg)];
+  return [...formManageOperations, ...fillOperations(cfg, storage), ...gradeOperations, ...formIoOperations, ...formTableLaterOperations, ...formShareOperations, ...formEditorOperations, ...formWatchOperations, ...formSourceOperations, ...formExternalOperations(cfg)];
 }
 void registerSettings;
 

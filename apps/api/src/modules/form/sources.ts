@@ -497,7 +497,7 @@ async function runInternal(ctx: Db, f: FormRow, cfg: FormConfig, s: InternalSour
   const limit = Math.min(s.limit, 500);
   const matchDef = o.match ? fieldDefs.get(s.fields.find((x) => x.key === o.match!.key)?.path ?? "") : undefined;
   if (o.match && !matchDef) throw new AppError("validation_error", "Trường của nguồn không dùng được.", { reason: "source_invalid" });
-  const r = await api.run({ db: ctx.db, ownerId: f.ownerId }, params, { limit: o.match ? 500 : limit, offset: o.match ? 0 : offset, ids: o.only !== undefined ? [o.only] : undefined });
+  const r = await api.run({ db: ctx.db, ownerId: f.ownerId }, params, { limit: o.match ? 500 : limit, offset: o.match ? 0 : offset, ids: o.only !== undefined ? [o.only] : undefined, need: new Set(wanted.map((x) => x.path ?? "")) });
   let rows = r.items;
   if (o.match && matchDef) rows = rows.filter((it) => String(matchDef.get(it)) === o.match!.value);
   const items: SourceItem[] = rows.map((it) => ({ id: String(it.id), values: Object.fromEntries(wanted.map((x) => [x.key, fieldDefs.get(x.path)?.get(it) ?? null])) }));

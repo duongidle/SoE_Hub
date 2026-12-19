@@ -3,7 +3,8 @@
 import * as Dialog from "@radix-ui/react-dialog";
 import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent } from "@soe/shared";
 import { Check, ChevronDown, Search, X } from "lucide-react";
-import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { createContext, lazy, Suspense, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { JSONContent } from "@tiptap/react";
 import { Badge } from "@/components/ui/badge";
 import { OptionChip } from "@/pages/datahub/pickers";
 import { Button, Input } from "@/components/ui/form";
@@ -49,6 +50,8 @@ export const TONE_STYLE: Record<Tone, { bg: string; border: string; text: string
 export const TONE_KEYS = Object.keys(TONE_STYLE) as Tone[];
 const toneOf = (t: string | undefined): Tone | null => (t && t in TONE_STYLE ? (t as Tone) : null);
 export const isEmptyValue = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
+const DOC = "doc";
+const DocView = lazy(() => import("./doc-view"));
 const NUMERIC = new Set(["number", "currency", "percent", "auto_number", "rating"]);
 const NOWRAP = new Set(["number", "currency", "percent", "auto_number", "rating", "date", "datetime", "checkbox"]);
 
@@ -57,6 +60,7 @@ export function valueText(type: string, v: unknown): string {
   if (isEmptyValue(v)) return EMPTY;
   const n = typeof v === "number" ? v : Number(v);
   switch (type) {
+    case "doc": return "Có nội dung";
     case "number": case "auto_number": case "rating": return Number.isFinite(n) ? formatNumber(n) : String(v);
     case "currency": return Number.isFinite(n) ? formatCurrency(n) : String(v);
     case "percent": return Number.isFinite(n) ? formatPercent(n) : String(v);
@@ -69,6 +73,7 @@ export function valueText(type: string, v: unknown): string {
 
 /** One value as the person sees it. `clamp`: at most two lines (long text), with the whole text in a tip. */
 export function Value({ type, v, clamp = true, options }: { type: string; v: unknown; clamp?: boolean; options?: { name: string; color: string | null }[] }) {
+  if (type === DOC) return null; // a document is drawn by the detail pane only
   if (isEmptyValue(v)) return <span className="text-muted-foreground">{EMPTY}</span>;
   // a choice has the color of its column when the server sent it (the same chip as the Datahub)
   const chip = (x: string, i: number) => { const at = options?.findIndex((o) => o.name === x) ?? -1; return at >= 0 ? <OptionChip key={i} option={{ id: x, name: x, color: options![at]!.color ?? undefined }} index={at} /> : <Badge key={i} tone="muted" className="max-w-full truncate">{x}</Badge>; };
@@ -101,7 +106,7 @@ const typeOf = (l: Look, key: string) => l.types.get(key) ?? "text";
 const optsOf = (l: Look, key: string) => l.state.fields.find((f) => f.key === key)?.options;
 /** The fields shown in the body: the chosen ones, not the title, and a field with nothing in it is left out when the block says so. */
 function bodyFields(l: Look, item: LookupItem, title: string | null) {
-  return (l.block.fields ?? []).filter((f) => f.key !== title && !(f.hide_empty && isEmptyValue(item.values[f.key])));
+  return (l.block.fields ?? []).filter((f) => f.key !== title && typeOf(l, f.key) !== DOC && !(f.hide_empty && isEmptyValue(item.values[f.key])));
 }
 const titleKeyOf = (b: ResultBlock): string | null => b.title_key ?? b.fields?.[0]?.key ?? null;
 function variantOf(l: Look, item: LookupItem) {
@@ -184,7 +189,7 @@ function ItemRow({ l, item, chosen, canChoose, onChoose, onOpen }: { l: Look; it
 }
 
 function ResultTable({ l, items, picked, canChoose, onChoose, onOpen }: { l: Look; items: LookupItem[]; picked: string | undefined; canChoose: boolean; onChoose: (i: LookupItem) => void; onOpen: (i: LookupItem) => void }) {
-  const fields = l.block.fields ?? [];
+  const fields = (l.block.fields ?? []).filter((f) => typeOf(l, f.key) !== DOC);
   return (
     <div className="overflow-x-auto rounded-xl border border-border-soft bg-card">
       <table className="w-full border-collapse text-sm" data-testid="result-table">
@@ -228,9 +233,9 @@ function DetailSheet({ l, item, onClose }: { l: Look; item: LookupItem | null; o
           </div>
           <dl className="m-0 flex flex-col gap-3 overflow-y-auto p-5 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
             {item && keys.filter((k) => k !== tk).map((k) => (
-              <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 text-sm">
+              <div key={k} className={typeOf(l, k) === DOC ? "flex flex-col gap-1.5 text-sm" : "grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 text-sm"}>
                 <dt className="min-w-0 text-xs font-medium text-muted-foreground">{labelOf(l, k)}</dt>
-                <dd className="m-0 min-w-0"><Value type={typeOf(l, k)} options={optsOf(l, k)} v={item.values[k]} clamp={false} /></dd>
+                <dd className="m-0 min-w-0">{typeOf(l, k) === DOC ? (isEmptyValue(item.values[k]) ? <span className="text-muted-foreground">{EMPTY}</span> : <Suspense fallback={<Skeleton className="h-24 w-full" />}><DocView doc={item.values[k] as JSONContent} /></Suspense>) : <Value type={typeOf(l, k)} options={optsOf(l, k)} v={item.values[k]} clamp={false} />}</dd>
               </div>
             ))}
           </dl>
