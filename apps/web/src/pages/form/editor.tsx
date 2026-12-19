@@ -15,11 +15,12 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { type Block, canPick, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, shiftTarget, type SourceDef, visibleIds, WIDTHS, ACCENTS } from "./model";
+import { type Block, canPick, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, patchBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, shiftTarget, type SourceDef, visibleIds, WIDTHS, ACCENTS } from "./model";
 import { type DraggedField, FormDnd, type FieldTarget } from "./drag";
 import { ExposureDialog, type ExposureDetails, exposureOf } from "./exposure-dialog";
 import { FieldAsk } from "./sources-panel";
 import { SourceEditor, blankSource } from "./source-editor";
+import { ClearTargetDialog, NoTableDialog, TargetChip, TargetDialog, UnlinkedDialog, UnmatchedDialog, type Unmatched, useSetTable } from "./table-target";
 import { SourceDefsContext, type SourceCtx } from "./result-block";
 import { fieldType, useFieldTypes } from "./source-api";
 import { addFieldToResult, appendResult, cleanParams, dropField, applyPick, type LookupItem, missingRequired, newResultBlock, newSourceId, pruneFieldRefs, removeSource, setAutofill, setChoiceFrom, sourceOf } from "./source-model";
@@ -100,6 +101,11 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   const [issues, setIssues] = useState<PublishIssue[]>([]);
   const [preview, setPreview] = useState<Record<string, unknown>>({});
   const [discard, setDiscard] = useState(false);
+  const [targetOpen, setTargetOpen] = useState(false);
+  const [clearOpen, setClearOpen] = useState(false);
+  const [unmatched, setUnmatched] = useState<Unmatched[] | null>(null);
+  const [noTable, setNoTable] = useState<{ questions: { id: string; label: string }[]; total: number } | null>(null);
+  const [unlinkedAsk, setUnlinkedAsk] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pending = useRef<FormConfig | null>(null);
   const sheetRef = useRef<HTMLDivElement>(null);
@@ -152,23 +158,60 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   }, [id, qc]);
 
   const publish = useMutation({
-    mutationFn: async (confirm: string | undefined) => { await flush(); return api("POST", `/forms/${id}/publish`, confirm ? { confirm_exposure: confirm } : undefined); },
-    onSuccess: async () => { setExposure(null); setIssues([]); notify.ok("Đã xuất bản"); await reload(); void qc.invalidateQueries({ queryKey: ["forms"] }); },
+    mutationFn: async (opt: { confirm?: string; noTable?: boolean; createColumns?: boolean } | undefined) => {
+      await flush();
+      const body = { ...(opt?.confirm ? { confirm_exposure: opt.confirm } : {}), ...(opt?.noTable ? { confirm_no_table: true } : {}), ...(opt?.createColumns ? { create_missing_columns: true } : {}) };
+      return api("POST", `/forms/${id}/publish`, Object.keys(body).length ? body : undefined);
+    },
+    onSuccess: async () => { setExposure(null); setNoTable(null); setUnlinkedAsk(false); setIssues([]); notify.ok("Đã xuất bản"); await reload(); void qc.invalidateQueries({ queryKey: ["forms"] }); },
     onError: (e) => {
       const ex = exposureOf(e);
       if (ex) { setExposure(ex); return; }
       setExposure(null);
-      setIssues(e instanceof ApiError ? ((e.details?.issues as PublishIssue[] | undefined) ?? []) : []);
+      if (e instanceof ApiError && e.details?.reason === "no_table_confirm") {
+        setNoTable({ questions: (e.details.questions as { id: string; label: string }[] | undefined) ?? [], total: Number(e.details.total ?? 0) });
+        return;
+      }
+      setNoTable(null);
+      const list = e instanceof ApiError ? ((e.details?.issues as PublishIssue[] | undefined) ?? []) : [];
+      setIssues(list);
+      setUnlinkedAsk(owner && list.some((i) => i.code === "unlinked_question"));
       setStep("design");
     },
   });
-  const makeColumns = useMutation({ mutationFn: async () => { await flush(); return api("POST", `/forms/${id}/create-columns`, {}); }, onSuccess: async () => { setIssues([]); await reload(); notify.ok("Đã tạo cột"); } });
+  /** The command of "Nơi lưu": the draft and the version it returns replace what the editor holds (nothing is saved over them). */
+  const setTable = useSetTable(id, flush, async (r) => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    pending.current = null;
+    setCfg(r.draft);
+    await reload();
+    void qc.invalidateQueries({ queryKey: ["forms"] });
+    setIssues([]);
+    setTargetOpen(false);
+    setClearOpen(false);
+    if (r.republish_needed) notify.info("Xuất bản lại để form nhận phản hồi.");
+    if (r.unmatched.length) setUnmatched(r.unmatched);
+    else notify.ok(r.form.table_id ? "Đã chọn nơi lưu" : "Đã bỏ nơi lưu");
+  });
+  /** The questions that found no column: the chosen column, a new column, or "not saved" (the question stops being written to the table). */
+  const fixUnmatched = useMutation({
+    mutationFn: async (picks: Record<string, string>) => {
+      const skip = Object.keys(picks).filter((k) => picks[k] === "skip");
+      if (skip.length) await saveNow(skip.reduce((c, qid) => patchBlock(c, qid, { param_only: true }), cfg));
+      for (const [qid, v] of Object.entries(picks)) {
+        if (!v || v === "skip") continue;
+        await api("POST", `/forms/${id}/questions/${qid}/link`, v === "create" ? { create: true } : { column_id: v });
+      }
+      await reload();
+    },
+    onSuccess: () => { setUnmatched(null); notify.ok("Đã cập nhật câu hỏi"); },
+  });
+  const createAll = useMutation({ mutationFn: async () => { await flush(); return api("POST", `/forms/${id}/create-columns`, {}); }, onSuccess: async () => { setUnmatched(null); await reload(); notify.ok("Đã tạo cột"); } });
   const dropDraft = useMutation({ mutationFn: () => api("POST", `/forms/${id}/discard-draft`), onSuccess: async () => { setDiscard(false); setIssues([]); await reload(); } });
 
   const all = flat(cfg.blocks);
   const questionCount = all.filter((f) => f.block.type === "question").length;
   const issueIds = new Set(issues.map((i) => i.block_id).filter(Boolean));
-  const unlinked = issues.filter((i) => i.code === "unlinked_question").length ? Number((/(\d+)/.exec(issues.find((i) => i.code === "unlinked_question")!.message) ?? [])[1] ?? 0) : 0;
   const jump = (blockId: string) => {
     setSelected(blockId);
     requestAnimationFrame(() => sheetRef.current?.querySelector(`[data-block="${blockId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
@@ -316,10 +359,10 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
               <li key={n}>{i.source_id ? <button type="button" className="text-left underline" onClick={() => openSource(i.source_id!)} data-testid="issue-source">{i.message}</button> : i.block_id ? <button type="button" className="text-left underline" onClick={() => { setStep("design"); jump(i.block_id!); }}>{i.message}</button> : i.message}</li>
             ))}
           </ul>
-          {owner && unlinked > 0 && <Button className="mt-2" onClick={() => makeColumns.mutate()} loading={makeColumns.isPending} data-testid="create-columns">Tạo cột mới cho {unlinked} câu</Button>}
+          {owner && !d.table_id && issues.some((i) => i.code === "quiz_no_table" || i.code === "tasks_no_table") && <Button className="mt-2" onClick={() => setTargetOpen(true)} data-testid="issue-choose-target">Chọn nơi lưu</Button>}
         </div>
       )}
-      <ErrorText error={makeColumns.error ?? dropDraft.error} />
+      <ErrorText error={createAll.error ?? dropDraft.error} />
       {step === "design" && (
         <FormDnd cfg={cfg} onMove={moveTo} onField={onField}>
         <SourceDefsContext.Provider value={sourceRows}>
@@ -330,8 +373,8 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
                   <div className="h-1" style={{ background: `linear-gradient(90deg, ${accent}, #34d399)` }} aria-hidden />
                   <div className="border-b border-border-soft px-6 pb-4 pt-5">
                     <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
-                      {d.table_name ? <span className="block min-w-0 max-w-full truncate rounded-full bg-primary-soft px-2.5 py-0.5 text-xs font-medium text-primary" data-testid="source-chip" title={d.table_name}>Datahub · {d.table_name}</span> : <span />}
-                      <span className="text-xs text-muted-foreground">{questionCount} câu hỏi · Tự động đồng bộ bảng</span>
+                      <TargetChip d={d} owner={owner} onChoose={() => setTargetOpen(true)} onClear={() => setClearOpen(true)} />
+                      <span className="text-xs text-muted-foreground">{questionCount} câu hỏi{d.table_id ? " · Tự động đồng bộ bảng" : ""}</span>
                     </div>
                     <input value={cfg.title} placeholder="Tiêu đề form" aria-label="Tiêu đề form" onChange={(e) => change({ ...cfg, title: e.target.value })} data-testid="form-title" className="-ml-2 w-full rounded-[9px] border border-transparent bg-transparent px-2 py-1 text-2xl font-semibold tracking-tight outline-none hover:border-border focus:border-primary" />
                     <textarea rows={2} value={cfg.description} placeholder="Thêm mô tả hướng dẫn điền biểu mẫu..." aria-label="Mô tả form" onChange={(e) => change({ ...cfg, description: e.target.value })} className="-ml-2 mt-1 w-full resize-none rounded-[9px] border border-transparent bg-transparent px-2 py-1.5 text-sm leading-relaxed text-muted-foreground outline-none hover:border-border focus:border-primary" />
@@ -357,8 +400,8 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
         <div className="min-h-0 bg-workspace px-4 py-4 pb-6 sm:px-6 lg:flex-1 lg:overflow-y-auto">
           <div className="mx-auto w-full max-w-[1120px]">
             {step === "share" && <ShareTab form={d} reload={refetch} />}
-            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} goTo={setStep} onSource={openSource} />}
-            {step === "responses" && <ResponsesTab form={d} onShare={() => setStep("share")} reload={refetch} />}
+            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} goTo={setStep} onSource={openSource} onChooseTarget={() => setTargetOpen(true)} />}
+            {step === "responses" && <ResponsesTab form={d} onShare={() => setStep("share")} reload={refetch} onChooseTarget={() => setTargetOpen(true)} />}
           </div>
         </div>
       )}
@@ -380,7 +423,12 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
           onChoice={() => { change(setChoiceFrom(cfg, askQ.id, ask.field.source_id, ask.field.key)); setAsk(null); setSelected(askQ.id); setSide("props"); }}
           onFill={() => { change(setAutofill(cfg, askQ.id, ask.field.source_id, ask.field.key, false)); setAsk(null); setSelected(askQ.id); setSide("props"); }} />
       )}
-      {exposure && <ExposureDialog details={exposure} action="Xác nhận và xuất bản" busy={publish.isPending} onConfirm={(h) => publish.mutate(h)} onClose={() => setExposure(null)} />}
+      {exposure && <ExposureDialog details={exposure} action="Xác nhận và xuất bản" busy={publish.isPending} onConfirm={(h) => publish.mutate({ confirm: h })} onClose={() => setExposure(null)} />}
+      {targetOpen && owner && <TargetDialog form={d} run={setTable} onClose={() => setTargetOpen(false)} />}
+      {clearOpen && <ClearTargetDialog busy={setTable.isPending} error={setTable.error} onConfirm={() => setTable.mutate({ none: true })} onClose={() => setClearOpen(false)} />}
+      {unmatched && <UnmatchedDialog formId={id} items={unmatched} cfg={cfg} busy={fixUnmatched.isPending || createAll.isPending} error={fixUnmatched.error ?? createAll.error} onApply={(p) => fixUnmatched.mutate(p)} onCreateAll={() => createAll.mutate()} onClose={() => setUnmatched(null)} />}
+      {noTable && <NoTableDialog questions={noTable.questions} total={noTable.total} busy={publish.isPending} onChoose={() => { setNoTable(null); setTargetOpen(true); }} onPublish={() => publish.mutate({ noTable: true })} onClose={() => setNoTable(null)} />}
+      {unlinkedAsk && d.table_id && <UnlinkedDialog labels={issues.filter((i) => i.code === "unlinked_question_item").map((i) => i.message.replace(/^Câu "(.*)" chưa nối cột\.$/, "$1"))} busy={publish.isPending} onPublish={() => publish.mutate({ createColumns: true })} onClose={() => setUnlinkedAsk(false)} />}
       {discard && <ConfirmDialog title="Bỏ thay đổi" message="Bản nháp quay về bản đang chạy. Thay đổi chưa xuất bản sẽ mất." confirmLabel="Bỏ thay đổi" busy={dropDraft.isPending} onConfirm={() => dropDraft.mutate()} onClose={() => setDiscard(false)} />}
     </div>
   );

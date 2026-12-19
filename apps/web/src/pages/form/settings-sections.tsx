@@ -60,6 +60,16 @@ function Pane({ title, sub, action, children, testid }: { title: string; sub: st
   );
 }
 
+/** A feature that needs a place for the answers, on a form that has none: says so in place, with the way to choose one. */
+function NoTableNote({ text, onChoose }: { text: string; onChoose?: () => void }) {
+  return (
+    <div className="my-1 flex flex-wrap items-center justify-between gap-2 rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn" role="note" data-testid="no-table-note">
+      <span>{text}</span>
+      {onChoose && <Button variant="secondary" onClick={onChoose} data-testid="note-choose-target">Chọn nơi lưu</Button>}
+    </div>
+  );
+}
+
 /** What a feature that is off would give: shown in place of its rows, so the pane is never blank. */
 function OffPanel({ icon: Icon, title, text }: { icon: LucideIcon; title: string; text: string }) {
   return (
@@ -72,7 +82,7 @@ function OffPanel({ icon: Icon, title, text }: { icon: LucideIcon; title: string
 }
 
 /** "Mỗi phiếu gửi tạo một việc" (design module10 5.3): the task is given by the owner of the form to the person chosen here, stuck to the response row. */
-function TaskPane({ form, cfg, save, error }: { form: FormDetail; cfg: FormConfig; save: (t: TaskOptions) => void; error: unknown }) {
+function TaskPane({ form, cfg, save, error, onChooseTarget }: { form: FormDetail; cfg: FormConfig; save: (t: TaskOptions) => void; error: unknown; onChooseTarget?: () => void }) {
   const me = useMe().data?.user.id ?? "";
   const t = form.options.tasks;
   const on = !!t?.enabled;
@@ -97,7 +107,8 @@ function TaskPane({ form, cfg, save, error }: { form: FormDetail; cfg: FormConfi
   };
   const bad = unknownTokens(tpl, labels);
   return (
-    <Pane title="Tạo việc" sub="Mỗi phiếu gửi tạo một việc cho người bạn chọn." testid="task-card" action={<Toggle checked={on} label="Mỗi phiếu gửi tạo một việc" testid="tasks-enabled" onChange={(v) => put({ enabled: v })} />}>
+    <Pane title="Tạo việc" sub="Mỗi phiếu gửi tạo một việc cho người bạn chọn." testid="task-card" action={<Toggle checked={on} label="Mỗi phiếu gửi tạo một việc" testid="tasks-enabled" disabled={!form.table_id && !on} onChange={(v) => put({ enabled: v })} />}>
+      {!form.table_id && <NoTableNote text="Cần có nơi lưu phản hồi để tạo việc từ phiếu." onChoose={onChooseTarget} />}
       {!on ? <OffPanel icon={Briefcase} title="Chưa tạo việc từ phiếu" text="Bật để mỗi phiếu gửi tạo một việc, gắn vào dòng phản hồi. Bạn là người giao." /> : (
         <div className="divide-y divide-border-soft" data-testid="task-settings">
           <Row label="Người nhận việc" wide>
@@ -141,7 +152,7 @@ function readSection(formId: string): SectionId {
 /** Where a pane sends the user: the editor passes its step switch; without it the link is not shown. */
 export type GoToStep = (step: "design" | "share") => void;
 
-export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goTo, onSource }: { onSource?: (sid: string) => void; form: FormDetail; cfg: FormConfig; change: (c: FormConfig) => void; reload: () => void; reloadDraft: () => Promise<void>; flush: () => Promise<void>; goTo?: GoToStep }) {
+export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goTo, onSource, onChooseTarget }: { onChooseTarget?: () => void; onSource?: (sid: string) => void; form: FormDetail; cfg: FormConfig; change: (c: FormConfig) => void; reload: () => void; reloadDraft: () => Promise<void>; flush: () => Promise<void>; goTo?: GoToStep }) {
   const o = form.options;
   const [section, setSectionState] = useState<SectionId>(() => readSection(form.id));
   const setSection = (s: SectionId) => { setSectionState(s); try { sessionStorage.setItem(sectionKey(form.id), s); } catch { /* storage off: the choice lives until the step changes */ } };
@@ -213,14 +224,15 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
               <Unit unit="phản hồi"><Input type="number" min={1} className="w-40" defaultValue={o.max_responses ?? ""} placeholder="Không giới hạn" aria-label="Số phản hồi tối đa" onBlur={(e) => setOpt({ max_responses: e.target.value === "" ? null : Number(e.target.value) })} data-testid="max-responses" /></Unit>
             </Row>
             <Row label="Câu hiện khi form đóng" wide><Input defaultValue={o.closed_message ?? ""} maxLength={300} placeholder="Form này đã đóng." aria-label="Câu hiện khi form đóng" onBlur={(e) => setOpt({ closed_message: e.target.value.trim() || null })} /></Row>
-            <Row label={WATCH_LABEL} testid="notify-new-response"><WatchToggle formId={form.id} /></Row>
+            {form.table_id ? <Row label={WATCH_LABEL} testid="notify-new-response"><WatchToggle formId={form.id} /></Row> : <NoTableNote text="Cần có nơi lưu phản hồi để nhận thông báo phản hồi mới." onChoose={onChooseTarget} />}
             <ErrorText error={upd.error} />
           </Pane>
         )}
 
         {section === "quiz" && (
           <Pane title="Bài kiểm tra" sub="Chấm điểm tự động, số lần làm và người chấm." testid="settings-quiz"
-            action={<Toggle checked={quiz.enabled} label="Chế độ Bài kiểm tra" testid="quiz-enabled" disabled={quizLocked} onChange={(on) => setQuiz({ enabled: on, ...(on ? { scale: quiz.scale || "100" } : {}) })} />}>
+            action={<Toggle checked={quiz.enabled} label="Chế độ Bài kiểm tra" testid="quiz-enabled" disabled={quizLocked || (!form.table_id && !quiz.enabled)} onChange={(on) => setQuiz({ enabled: on, ...(on ? { scale: quiz.scale || "100" } : {}) })} />}>
+            {!form.table_id && <NoTableNote text="Cần có nơi lưu phản hồi để chấm bài kiểm tra." onChoose={onChooseTarget} />}
             {isPublic && (
               <div className="my-1 flex items-start gap-2 rounded-lg bg-warn-bg px-3 py-2 text-sm text-warn" role="note" data-testid="quiz-locked">
                 <Lock size={14} aria-hidden className="mt-0.5 shrink-0" />
@@ -255,7 +267,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
           </Pane>
         )}
 
-        {section === "tasks" && <TaskPane form={form} cfg={cfg} save={(t) => upd.mutate({ options: { ...form.options, tasks: t } })} error={upd.error} />}
+        {section === "tasks" && <TaskPane form={form} cfg={cfg} save={(t) => upd.mutate({ options: { ...form.options, tasks: t } })} error={upd.error} onChooseTarget={onChooseTarget} />}
 
         {section === "advanced" && (
           <Pane title="Nâng cao" sub="Xuất cấu trúc form ra JSON, hoặc dán JSON để nhập vào bản nháp." testid="settings-advanced">

@@ -5,7 +5,7 @@ import { formatRelative } from "@soe/shared";
 import { ArrowLeft, ClipboardCheck, Copy, FilePlus2, FileText, ChevronDown, Globe, LayoutGrid, List, MoreHorizontal, Pin, PinOff, RotateCcw, Star, Table2, Trash2, type LucideIcon } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
-import { Button, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle, Select } from "@/components/ui/form";
+import { Button, ConfirmDialog, ErrorText, errorMessage, Field, Input, Modal, PageTitle } from "@/components/ui/form";
 import { Menu, MenuCheckItem, MenuItem } from "@/components/ui/dropdown";
 import { StatStrip, type StatItem } from "@/components/ui/v2";
 import { FilterCard, FilterDivider, FilterSearch, FilterSpacer } from "@/components/ui/filter-bar";
@@ -22,44 +22,20 @@ import { type FormBrief, type FormListStats, formKeys, listForms } from "./model
 export const STATUS_LABEL: Record<string, string> = { draft: "Nháp", open: "Đang nhận", paused: "Tạm dừng", closed: "Đã đóng", not_started: "Chưa mở" };
 /** Colors by meaning: green = receiving, amber = paused, blue = not open yet, grey = draft or closed. */
 export const STATUS_TONE: Record<string, "ok" | "warn" | "info" | "muted"> = { open: "ok", paused: "warn", not_started: "info", draft: "muted", closed: "muted" };
-interface Targets { datahub_id: string; datahub_name: string; tables: { id: string; name: string }[] }
-
-/** Create: a new table in a datahub (default), or an existing table. The list is made by the server and has no table a form may not write to. */
+/** Create: the name only. The place for the answers is chosen later, in the editor. */
 function CreateDialog({ onClose }: { onClose: () => void }) {
   const nav = useNavigate();
-  const targets = useQuery({ queryKey: formKeys.targets, queryFn: () => api<Targets[]>("GET", "/forms/target-tables") });
   const [name, setName] = useState("");
-  const [mode, setMode] = useState<"new" | "existing">("new");
-  const [dh, setDh] = useState("");
-  const [table, setTable] = useState("");
-  const dhId = dh || targets.data?.[0]?.datahub_id || "";
-  const allTables = (targets.data ?? []).flatMap((d) => d.tables.map((t) => ({ ...t, dh: d.datahub_name })));
-  const tableId = table || allTables[0]?.id || "";
   const m = useMutation({
-    mutationFn: () => api<FormBrief>("POST", "/forms", { name: name.trim(), ...(mode === "new" ? { datahub_id: dhId } : { table_id: tableId }) }),
+    mutationFn: () => api<FormBrief>("POST", "/forms", { name: name.trim() }),
     onSuccess: (f) => { onClose(); void nav({ to: "/form/$id", params: { id: f.id } }); },
   });
-  const ready = name.trim() && (mode === "new" ? dhId : tableId);
   return (
     <Modal title="Tạo form" open onClose={onClose}>
-      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (ready) m.mutate(); }}>
+      <form className="flex flex-col gap-3" onSubmit={(e) => { e.preventDefault(); if (name.trim() && !m.isPending) m.mutate(); }}>
         <Field label="Tên form" required><Input value={name} maxLength={200} onChange={(e) => setName(e.target.value)} data-testid="form-name" autoFocus /></Field>
-        <Field label="Phản hồi ghi vào">
-          <Select value={mode} onChange={(e) => setMode(e.target.value as "new" | "existing")} data-testid="form-target-mode">
-            <option value="new">Bảng mới trong datahub</option>
-            <option value="existing" disabled={allTables.length === 0}>Bảng có sẵn</option>
-          </Select>
-        </Field>
-        {mode === "new" ? (
-          <Field label="Datahub" hint="Bảng mới lấy tên của form.">
-            <Select value={dhId} onChange={(e) => setDh(e.target.value)} data-testid="form-target-datahub">{(targets.data ?? []).map((d) => <option key={d.datahub_id} value={d.datahub_id}>{d.datahub_name}</option>)}</Select>
-          </Field>
-        ) : (
-          <Field label="Bảng"><Select value={tableId} onChange={(e) => setTable(e.target.value)}>{allTables.map((t) => <option key={t.id} value={t.id}>{t.dh} / {t.name}</option>)}</Select></Field>
-        )}
-        {targets.data?.length === 0 && <p className="text-sm text-muted-foreground">Bạn chưa có datahub nào. Tạo datahub ở mục Datahub trước.</p>}
-        <ErrorText error={m.error ?? targets.error} />
-        <div><Button type="submit" loading={m.isPending} disabled={!ready} data-testid="form-create-submit">Tạo form</Button></div>
+        <ErrorText error={m.error} />
+        <div><Button type="submit" loading={m.isPending} disabled={!name.trim()} data-testid="form-create-submit">Tạo form</Button></div>
       </form>
     </Modal>
   );

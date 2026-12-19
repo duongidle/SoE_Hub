@@ -1,7 +1,7 @@
 // Step "Phản hồi" (design module7 7, 14; V1.2-F mockup): a header card (count, figures, "Mở bảng", the tabs), then Tóm tắt / Câu hỏi / Cá nhân.
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { Copy, Share2, Table2 } from "lucide-react";
+import { Copy, Database, Share2, Table2 } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { Button, buttonClass } from "@/components/ui/form";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -40,7 +40,7 @@ function Tile({ label, testid, children, warn }: { label: string; testid: string
 }
 
 /** `onShare` jumps to the Share step (the editor passes it). */
-export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: () => void; reload?: () => void }) {
+export function ResponsesTab({ form, onShare, onChooseTarget }: { form: FormDetail; onShare?: () => void; reload?: () => void; onChooseTarget?: () => void }) {
   const [{ muc, cau }, setUrl] = useUrlState(VIEWS);
   const view = (TABS.some((t) => t.value === muc) ? muc : "tom-tat") as View;
   const none = form.response_count === 0;
@@ -86,7 +86,16 @@ export function ResponsesTab({ form, onShare }: { form: FormDetail; onShare?: ()
   );
 
   let body: ReactNode;
-  if (none) {
+  if (!form.table_id && none) {
+    body = (
+      <div className="rounded-card bg-card px-4 py-12 text-center shadow-surface" data-testid="responses-no-table">
+        <div aria-hidden className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary"><Database size={26} /></div>
+        <h3 className="text-base font-semibold">Chưa có nơi lưu</h3>
+        <p className="mx-auto mt-1 max-w-sm text-xs text-muted-foreground">Chọn bảng để form nhận và lưu phản hồi.</p>
+        {onChooseTarget && <div className="mt-4 flex justify-center"><Button onClick={onChooseTarget} data-testid="responses-choose-target">Chọn nơi lưu</Button></div>}
+      </div>
+    );
+  } else if (none) {
     body = (
       <div className="rounded-card bg-card px-4 py-12 text-center shadow-surface" data-testid="responses-empty">
         <div aria-hidden className="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-primary-soft text-primary"><Share2 size={26} /></div>

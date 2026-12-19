@@ -197,7 +197,8 @@ function LinkSection({ formId, tableId, q, flush, reload }: { formId: string; ta
 /** The closed summary of "Ghi vào cột": the column name once the table is read (same query as `LinkSection`, so no second request). */
 function LinkSummary({ tableId, q }: { tableId: string | null; q: Question }) {
   const table = useQuery({ queryKey: ["form-table", tableId], queryFn: () => getTable(tableId!), enabled: !!tableId && !!q.column_id });
-  if (!tableId) return <>Không có bảng đích</>;
+  if (!tableId) return <></>;
+  if (q.param_only) return <>Không lưu</>;
   if (!q.column_id) return <>Chưa nối</>;
   const col = table.data?.columns.find((c) => c.key === q.column_id);
   return <>{col?.name ?? (table.data && !table.isFetching ? "Cột đã bị xoá" : "Đã nối cột")}</>;
@@ -368,7 +369,12 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
   const advSum = [!q.hidden && q.param ? `Mã link: ${q.param}` : "", canDefault ? `Mặc định: ${q.default === undefined || q.default === "" ? "trống" : String(q.default)}` : ""].filter(Boolean).join(", ") || "Mã trên link";
   return (
     <div className="flex flex-col" data-testid="props-question">
-      {!q.param_only && <PanelSection id="data" title="Ghi vào cột" summary={<LinkSummary tableId={tableId} q={q} />} folds={folds} testid="data-section"><LinkSection formId={formId} tableId={tableId} q={q} flush={flush} reload={reload} /></PanelSection>}
+      {tableId && (
+        <PanelSection id="data" title="Ghi vào cột" summary={<LinkSummary tableId={tableId} q={q} />} folds={folds} testid="data-section">
+          <Switch checked={!q.param_only} onChange={(v) => set({ param_only: v ? undefined : true })} label="Lưu vào bảng" testid="q-save" />
+          {!q.param_only && <LinkSection formId={formId} tableId={tableId} q={q} flush={flush} reload={reload} />}
+        </PanelSection>
+      )}
       <PanelSection id="content" title="Nội dung" summary={q.label || "Chưa có tiêu đề"} folds={folds}>
         <Fld label="Câu hỏi"><Textarea rows={2} value={q.label} maxLength={500} onChange={(e) => set({ label: e.target.value.replace(/\r?\n/g, " ") })} data-testid="q-label" /></Fld>
         <Fld label="Mô tả"><Input placeholder="Ghi chú nhỏ dưới câu hỏi" value={q.description ?? ""} onChange={(e) => set({ description: e.target.value || undefined })} /></Fld>
