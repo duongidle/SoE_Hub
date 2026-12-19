@@ -19,6 +19,8 @@ export interface RendererProps {
   onSubmit?: () => void;
   submitting?: boolean;
   submitLabel?: string;
+  /** The form has no place to save answers: no Send button at all. */
+  noSubmit?: boolean;
   /** Errors by question id (from the server), shown under the question. */
   errors?: Record<string, string>;
   /** Replaces the file box of an `attachment` question (7B2 uploads). */
@@ -420,7 +422,7 @@ export function FormRenderer(p: RendererProps) {
     <div className="flex items-center gap-2">
       {cur > 0 && <Button variant="secondary" className="rounded-[10px]" onClick={() => setPage(cur - 1)} data-testid="form-back">Quay lại</Button>}
       {last ? (
-        lookupOnly(config) ? null : <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={submit} loading={p.submitting} disabled={!p.onSubmit} style={{ background: accent }} data-testid="form-submit">{submitText}{fill && <ArrowRight size={16} aria-hidden />}</Button>
+        p.noSubmit || lookupOnly(config) ? null : <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={submit} loading={p.submitting} disabled={!p.onSubmit} style={{ background: accent }} data-testid="form-submit">{submitText}{fill && <ArrowRight size={16} aria-hidden />}</Button>
       ) : (
         <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={next} style={{ background: accent }} data-testid="form-next">Tiếp<ArrowRight size={16} aria-hidden /></Button>
       )}
@@ -449,7 +451,7 @@ export function FormRenderer(p: RendererProps) {
     </section>
   );
 
-  const onlyLookup = lookupOnly(config);
+  const onlyLookup = !!p.noSubmit || lookupOnly(config);
   const count = <>Đã trả lời <b className="font-semibold tabular-nums text-foreground" data-testid="form-foot-count">{done}/{qs.length}</b> câu hỏi.</>;
   const body = (
     <div className="flex min-w-0 flex-col gap-4">

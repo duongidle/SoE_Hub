@@ -27,6 +27,8 @@ interface FillView {
   form_updated?: boolean;
   already_submitted?: boolean;
   quiz?: { max_attempts: number; attempts_used: number; show: string } | null;
+  /** false: the form has no place to save answers (no table yet): the questions show, there is no Send button and no draft. */
+  accepts_responses?: boolean;
 }
 interface QuizOut { score: number; max: number; result: string | null; pending: boolean }
 interface Done { thank_you: { text?: string; redirect_url?: string; again?: boolean } | null; quiz: QuizOut | null; /** Quiz: how long the person took (ms), counted on their own device. */ took?: number }
@@ -227,13 +229,14 @@ export function FillPage() {
 function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const cfg = view.config;
   const internal = view.mode === "internal";
+  const accepts = view.accepts_responses !== false;
   const key = draftKey(view.code);
   const initial = useMemo(() => {
     if (!cfg) return {};
     const link = fromLink(cfg);
-    const saved = internal ? (view.draft ?? null) : readLocal(key);
+    const saved = !accepts ? null : internal ? (view.draft ?? null) : readLocal(key);
     return { ...link.all, ...(saved ?? {}), ...link.hidden };
-  }, [cfg, internal, key, view.draft]);
+  }, [accepts, cfg, internal, key, view.draft]);
   const [answers, setAnswers] = useState<Record<string, unknown>>(initial);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [banner, setBanner] = useState<string | null>(null);
@@ -247,7 +250,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const quizOn = !!view.quiz;
   const qlKey = quizKey(view.code, view.quiz?.attempts_used ?? 0);
   const ql = useQuizLocal(quizOn, qlKey);
-  const [restored] = useState(() => Object.keys(initial).length > 0 && (internal ? !!view.draft : readLocal(key) !== null));
+  const [restored] = useState(() => accepts && Object.keys(initial).length > 0 && (internal ? !!view.draft : readLocal(key) !== null));
 
   // Data sources (7S-3): the results of each source, the result the person chose (kept on this device with the draft), the questions typed into by hand.
   const picksKey = `soe-form-picks:${view.code}`;
@@ -265,25 +268,25 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
 
   // The draft: the browser keeps a public one, the server an internal one (after each change, a moment later).
   useEffect(() => {
-    if (!touched.current || done) return;
+    if (!touched.current || done || !accepts) return;
     if (!internal) return;
     const t = window.setTimeout(() => { void api("PUT", `/fill/${view.code}/draft`, { answers }).then(() => setSavedAt(new Date())).catch(() => undefined); }, 600);
     return () => window.clearTimeout(t);
-  }, [answers, done, internal, key, view.code]);
+  }, [accepts, answers, done, internal, key, view.code]);
 
   /** `byPerson`: the person typed it (a question filled from a result and then typed into keeps the typed text when another result is chosen). */
   const commit = useCallback((next: Record<string, unknown>, byPerson: boolean) => {
     touched.current = true;
     if (byPerson && cfg) for (const id of changedIds(answersRef.current, next)) if (flat(cfg.blocks).some((f) => f.block.id === id && (f.block as Question).autofill)) edited.current.add(id);
     answersRef.current = next;
-    if (!internal) {
+    if (!internal && accepts) {
       writeLocal(key, next);
       setSavedAt(new Date());
     }
     setAnswers(next);
     setErrors({});
     setBanner(null);
-  }, [cfg, internal, key]);
+  }, [accepts, cfg, internal, key]);
   const change = useCallback((next: Record<string, unknown>) => commit(next, true), [commit]);
   const onPick = useCallback((sid: string, item: LookupItem | null) => {
     if (!cfg) return;
@@ -291,9 +294,9 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
     if (item) next[sid] = item; else delete next[sid];
     picksRef.current = next;
     setPicks(next);
-    writeLocal(picksKey, Object.keys(next).length ? (next as unknown as Record<string, unknown>) : null);
+    if (accepts) writeLocal(picksKey, Object.keys(next).length ? (next as unknown as Record<string, unknown>) : null);
     commit(applyPick(cfg, sid, item, answersRef.current, edited.current), false);
-  }, [cfg, commit, picksKey]);
+  }, [accepts, cfg, commit, picksKey]);
   // The parameters changed and the chosen result is no longer there: the choice goes, and what it filled.
   useEffect(() => {
     for (const [sid, it] of Object.entries(picks)) { const st = runner.states[sid]; if (st && pickGone(st, it.id)) onPick(sid, null); }
@@ -416,6 +419,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
         filler={filler}
         draftNote={draftNote}
         submitLabel={quizOn ? "Nộp bài" : "Gửi"}
+        noSubmit={!accepts}
         config={cfg}
         answers={answers}
         onChange={change}
