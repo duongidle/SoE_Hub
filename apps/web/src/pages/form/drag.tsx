@@ -6,18 +6,22 @@ import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensor
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Block, childLists, columnable, type DropTarget, flat, type FormConfig, placeBlock } from "./model";
+import { parseFieldId, TEMP_ID, withTemp } from "./source-model";
 import { questionTitle } from "./names";
 import { BLOCK_NAME } from "./kinds";
 
 interface Mark { key: string; shape: "line" | "frame"; left: number; top: number; width: number; height: number }
-interface Hit { target: DropTarget; mark: Mark }
+/** Where a dragged field may land: where a block may, or onto a question or a result block of its own source ("onto"). */
+export type FieldTarget = DropTarget | { kind: "onto"; id: string };
+export interface DraggedField { source_id: string; key: string; label: string }
+interface Hit { target: FieldTarget; mark: Mark }
 
 const EDGE = 12; // px of a row, above and below its columns, that mean "before / after the row"
 const itemsOf = (list: Element) => [...list.querySelectorAll<HTMLElement>(":scope > [data-item]")];
 const inside = (r: DOMRect, x: number, y: number) => x >= r.left && x <= r.right && y >= r.top && y <= r.bottom;
 const item = (id: string) => document.querySelector<HTMLElement>(`[data-item="${CSS.escape(id)}"]`);
 
-function markOf(t: DropTarget): Mark | null {
+function markOf(t: FieldTarget): Mark | null {
   const el = t.kind === "into" ? document.querySelector<HTMLElement>(`[data-list="${CSS.escape(t.id)}"]`) : item(t.id);
   if (!el) return null;
   const r = el.getBoundingClientRect();
@@ -32,8 +36,8 @@ function markOf(t: DropTarget): Mark | null {
 }
 
 /** Where the pointer is, as a drop (or null): the deepest list under it, then the block under it, its edge or its upper or lower half. */
-function hitTest(cfg: FormConfig, activeId: string, x: number, y: number): Hit | null {
-  const hit = hitIn(cfg, activeId, x, y);
+function hitTest(cfg: FormConfig, activeId: string, x: number, y: number, field: DraggedField | null): Hit | null {
+  const hit = hitIn(cfg, activeId, x, y, field);
   if (hit) return hit;
   // a block that does not go into a column (a row, a group) over a column: next to the row that holds the column
   const col = [...document.querySelectorAll<HTMLElement>("[data-column]")].filter((c) => inside(c.getBoundingClientRect(), x, y) && !c.closest(`[data-item="${CSS.escape(activeId)}"]`)).at(-1);
@@ -42,12 +46,12 @@ function hitTest(cfg: FormConfig, activeId: string, x: number, y: number): Hit |
   const r = rowEl.getBoundingClientRect();
   const id = rowEl.dataset.item!;
   for (const t of y < r.top + r.height / 2 ? ["before", "after"] as const : ["after", "before"] as const) {
-    if (placeBlock(cfg, activeId, { kind: t, id })) { const target: DropTarget = { kind: t, id }; const mark = markOf(target); if (mark) return { target, mark }; }
+    if (placeBlock(cfg, activeId, { kind: t, id }, !!field)) { const target: DropTarget = { kind: t, id }; const mark = markOf(target); if (mark) return { target, mark }; }
   }
   return null;
 }
-function hitIn(cfg: FormConfig, activeId: string, x: number, y: number): Hit | null {
-  const ok = (t: DropTarget) => placeBlock(cfg, activeId, t) !== null;
+function hitIn(cfg: FormConfig, activeId: string, x: number, y: number, field: DraggedField | null): Hit | null {
+  const ok = (t: DropTarget) => placeBlock(cfg, activeId, t, !!field) !== null;
   const lists = [...document.querySelectorAll<HTMLElement>("[data-list]")].filter((l) => !l.closest(`[data-item="${CSS.escape(activeId)}"]`));
   let best: HTMLElement | null = null;
   let area = Infinity;
@@ -62,7 +66,12 @@ function hitIn(cfg: FormConfig, activeId: string, x: number, y: number): Hit | n
     for (const t of cands) if (ok(t)) { const mark = markOf(t); if (mark) return { target: t, mark }; }
     return null;
   };
-  if (items.length === 0) return list.dataset.group ? pick([{ kind: "into", id: list.dataset.group }]) : null;
+  if (items.length === 0) {
+    if (list.dataset.group) return pick([{ kind: "into", id: list.dataset.group }]);
+    // an empty form takes the first block of results
+    if (field && list.dataset.list === "root") { const t: DropTarget = { kind: "into", id: "root" }; const mark = markOf(t); return mark ? { target: t, mark } : null; }
+    return null;
+  }
   const vertical = (i: HTMLElement): DropTarget[] => {
     const r = i.getBoundingClientRect();
     return y < r.top + r.height / 2 ? [{ kind: "before", id: i.dataset.item! }, { kind: "after", id: i.dataset.item! }] : [{ kind: "after", id: i.dataset.item! }, { kind: "before", id: i.dataset.item! }];
@@ -87,6 +96,15 @@ function hitIn(cfg: FormConfig, activeId: string, x: number, y: number): Hit | n
   }
   const id = over.dataset.item!;
   const zone = Math.min(56, Math.max(24, r.width * 0.25));
+  // a field over the middle of a question (its choices, its answer) or of a result block of its own source (one more field)
+  if (field && (over.dataset.kind === "question" || (over.dataset.kind === "result" && over.dataset.source === field.source_id))) {
+    const band = r.height * 0.25;
+    if (y > r.top + band && y < r.bottom - band && x > r.left + zone && x < r.right - zone) {
+      const t: FieldTarget = { kind: "onto", id };
+      const mark = markOf(t);
+      if (mark) return { target: t, mark };
+    }
+  }
   const side: DropTarget[] = columnable({ type: over.dataset.kind } as Block) ? (x < r.left + zone ? [{ kind: "left", id }] : x > r.right - zone ? [{ kind: "right", id }] : []) : [];
   return pick([...side, ...vertical(over)]);
 }
@@ -100,12 +118,14 @@ const xy = (e: Event | null): { x: number; y: number } | null => {
 };
 
 /** Wraps the sheet: drag a block by its handle; `onMove` gets the id and the place when the pointer is let go on a place that is allowed. */
-export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (id: string, target: DropTarget) => void; children: React.ReactNode }) {
+export function FormDnd({ cfg, onMove, onField, children }: { cfg: FormConfig; onMove: (id: string, target: DropTarget) => void; /** A field of a source was let go at `target`. */ onField?: (f: DraggedField, target: FieldTarget) => void; children: React.ReactNode }) {
   const sensors = useSensors(useSensor(MouseSensor, { activationConstraint: { distance: 5 } }), useSensor(TouchSensor, { activationConstraint: { delay: 160, tolerance: 8 } }));
   const [active, setActive] = useState<Block | null>(null);
   const [mark, setMark] = useState<Mark | null>(null);
   const last = useRef<{ x: number; y: number } | null>(null);
-  const target = useRef<DropTarget | null>(null);
+  const target = useRef<FieldTarget | null>(null);
+  const fieldRef = useRef<DraggedField | null>(null);
+  const [ghost, setGhost] = useState<string | null>(null);
   const activeId = useRef<string | null>(null);
   const cfgRef = useRef(cfg);
   useEffect(() => { cfgRef.current = cfg; });
@@ -113,14 +133,15 @@ export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (i
   const refresh = useCallback(() => {
     const id = activeId.current;
     if (!id || !last.current) return;
-    const hit = hitTest(cfgRef.current, id, last.current.x, last.current.y);
+    const f = fieldRef.current;
+    const hit = hitTest(f ? withTemp(cfgRef.current, f.source_id, f.key) : cfgRef.current, id, last.current.x, last.current.y, f);
     target.current = hit?.target ?? null;
     setMark((p) => {
       const n = hit?.mark ?? null;
       return p && n && p.key === n.key && p.left === n.left && p.top === n.top && p.width === n.width && p.height === n.height ? p : n;
     });
   }, []);
-  const stop = useCallback(() => { activeId.current = null; target.current = null; last.current = null; setActive(null); setMark(null); }, []);
+  const stop = useCallback(() => { activeId.current = null; target.current = null; last.current = null; fieldRef.current = null; setActive(null); setGhost(null); setMark(null); }, []);
 
   // The pointer is read from the events themselves: dnd-kit's `delta` also counts what the page scrolled, so start + delta is not where the pointer is once the
   // page scrolls by itself near its edge. When it scrolls under a still pointer the place is worked out again.
@@ -136,8 +157,17 @@ export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (i
 
   const dragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
-    activeId.current = id;
+    const fid = parseFieldId(id);
     last.current = xy(e.activatorEvent);
+    if (fid) {
+      // a field of a source: it is not a block yet, the sheet asks about a temporary block at its end
+      fieldRef.current = { ...fid, label: String((e.active.data.current as { label?: string } | undefined)?.label ?? fid.key) };
+      activeId.current = TEMP_ID;
+      setGhost(fieldRef.current.label);
+      refresh();
+      return;
+    }
+    activeId.current = id;
     setActive(flat(cfgRef.current.blocks).find((f) => f.block.id === id)?.block ?? null);
     refresh();
   };
@@ -145,15 +175,17 @@ export function FormDnd({ cfg, onMove, children }: { cfg: FormConfig; onMove: (i
   const dragEnd = () => {
     const id = activeId.current;
     const t = target.current;
+    const f = fieldRef.current;
     stop();
-    if (id && t) onMove(id, t);
+    if (f && t) onField?.(f, t);
+    else if (id && t && t.kind !== "onto") onMove(id, t);
   };
   const title = active ? (active.type === "row" ? `Hàng ${childLists(active).length} cột` : active.type === "question" ? questionTitle(active as unknown as { label?: string }) : String(active.title ?? active.text ?? "") || BLOCK_NAME[active.type] || "Khối") : "";
 
   return (
     <DndContext sensors={sensors} onDragStart={dragStart} onDragMove={dragMove} onDragEnd={dragEnd} onDragCancel={stop}>
       {children}
-      <DragOverlay dropAnimation={null}>{active ? <div className="w-max max-w-64 truncate rounded-lg border border-primary-border bg-card px-3 py-1.5 text-sm font-medium shadow-lg" data-testid="drag-ghost">{title}</div> : null}</DragOverlay>
+      <DragOverlay dropAnimation={null}>{active || ghost ? <div className="w-max max-w-64 truncate rounded-lg border border-primary-border bg-card px-3 py-1.5 text-sm font-medium shadow-lg" data-testid="drag-ghost">{ghost ?? title}</div> : null}</DragOverlay>
       {mark && createPortal(
         <div aria-hidden data-testid="drop-mark" data-mark={mark.key} className={mark.shape === "line" ? "pointer-events-none fixed z-[70] rounded-full bg-primary" : "pointer-events-none fixed z-[70] rounded-xl border-2 border-dashed border-primary bg-primary/5"} style={{ left: mark.left, top: mark.top, width: mark.width, height: mark.height }} />,
         document.body,

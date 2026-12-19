@@ -233,7 +233,16 @@ export function FormListPage() {
   const liveQ = useQuery({ queryKey: formKeys.list(false), queryFn: () => listForms(false) });
   const pinsQ = useQuery({ queryKey: homeKeys.formPins, queryFn: () => listPins("form.pins") });
   const refresh = () => void qc.invalidateQueries({ queryKey: ["forms"] });
-  const clone = useMutation({ mutationFn: (f: FormBrief) => api("POST", `/forms/${f.id}/clone`, {}), onSuccess: () => { notify.ok("Đã nhân bản form"); refresh(); } });
+  const nav = useNavigate();
+  const clone = useMutation({
+    mutationFn: (f: FormBrief) => api<{ form_id: string; source_issues?: { source_id: string }[] }>("POST", `/forms/${f.id}/clone`, {}),
+    onSuccess: (r) => {
+      notify.ok("Đã nhân bản form");
+      refresh();
+      const first = r.source_issues?.[0];
+      if (first) { notify.info("Chọn lại bảng cho nguồn dữ liệu."); void nav({ to: "/form/$id", params: { id: r.form_id }, search: { nguon: first.source_id } as never }); }
+    },
+  });
   const rm = useMutation({ mutationFn: (f: FormBrief) => api("DELETE", `/forms/${f.id}`), onSuccess: () => { setDel(null); notify.ok("Đã chuyển vào thùng rác"); refresh(); } });
   const restore = useMutation({ mutationFn: (f: FormBrief) => api("POST", `/forms/${f.id}/restore`, {}), onSuccess: () => { notify.ok("Đã khôi phục form"); refresh(); } });
 

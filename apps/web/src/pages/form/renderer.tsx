@@ -6,8 +6,10 @@ import { Drawer } from "@/components/ui/drawer";
 import { Button, Input, Select, Textarea } from "@/components/ui/form";
 import { Tip } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
-import { ACCENTS, type Block, childLists, type FormConfig, isEmptyAnswer, isSelect, type Question, ratioOf, rowColumns, rowTemplate, visibleIds } from "./model";
+import { ACCENTS, type Block, childLists, type FormConfig, type ResultBlock, isEmptyAnswer, isSelect, type Question, ratioOf, rowColumns, rowTemplate, visibleIds } from "./model";
 import { NO_TITLE } from "./names";
+import { ResultView, SourceChoice, type SourceCtx, SourcesContext } from "./result-block";
+import { lookupOnly } from "./source-model";
 
 export interface RendererProps {
   config: FormConfig;
@@ -39,6 +41,8 @@ export interface RendererProps {
   startedAt?: number;
   flags?: ReadonlySet<string>;
   onFlag?: (id: string) => void;
+  /** The lookups of the data sources (7S-3): their results, the chosen ones. Without it a block of results shows nothing. */
+  sources?: SourceCtx | null;
 }
 
 /** `mm:ss` (or `h:mm:ss`) of a time span. */
@@ -108,6 +112,9 @@ function DateText({ value, onChange, withTime, id }: { value: unknown; onChange:
 function QuestionInput({ q, value, set, renderAttachment }: { q: Question; value: unknown; set: (v: unknown) => void; renderAttachment?: RendererProps["renderAttachment"] }) {
   const id = `q-${q.id}`;
   const opts = q.options ?? [];
+  // a question the chosen result fills and nobody may change
+  if (q.autofill?.locked) return <Input id={id} readOnly data-testid={"locked-" + q.id} className="bg-muted" value={value === undefined || value === null ? "" : Array.isArray(value) ? value.join(", ") : String(value)} placeholder="Tự điền khi chọn kết quả" />;
+  if (q.options_from) return <SourceChoice id={id} value={value} set={set} sid={q.options_from.source_id} fieldKey={q.options_from.key} label={q.label || NO_TITLE} />;
   switch (q.input) {
     case "long_text": return <Textarea id={id} rows={4} className="rounded-[12px] border-border bg-sidebar p-3.5 text-[13px] leading-relaxed focus:bg-card" value={(value as string) ?? ""} placeholder={q.hint} onChange={(e) => set(e.target.value)} />;
     case "number": case "currency": case "percent":
@@ -181,7 +188,7 @@ function shows(b: Block, visible: Set<string>): boolean {
   switch (b.type) {
     case "question": return !(b as Question).hidden;
     case "image": return !!b.url;
-    case "heading": case "text": case "divider": case "group": return true;
+    case "heading": case "text": case "divider": case "group": case "result": return true;
     case "row": return childLists(b).some((l) => l.some((x) => shows(x, visible)));
     default: return false;
   }
@@ -198,6 +205,7 @@ function Render({ b, p, visible }: { b: Block; p: Ctx; visible: Set<string> }) {
     case "text": return <p className="whitespace-pre-line px-1 text-sm text-muted-foreground [overflow-wrap:anywhere]">{String(b.text ?? "")}</p>;
     case "image": return b.url ? <img src={String(b.url)} alt={String(b.alt ?? "")} className="max-h-72 w-full rounded-card object-contain" /> : null;
     case "divider": return <hr className="border-border" />;
+    case "result": return <ResultView block={b as ResultBlock} />;
     case "row": {
       // A column with nothing to show goes, the others fill its place: two columns keep their ratio, a lone column is a plain stack.
       const all = rowColumns(b);
@@ -412,7 +420,7 @@ export function FormRenderer(p: RendererProps) {
     <div className="flex items-center gap-2">
       {cur > 0 && <Button variant="secondary" className="rounded-[10px]" onClick={() => setPage(cur - 1)} data-testid="form-back">Quay lại</Button>}
       {last ? (
-        <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={submit} loading={p.submitting} disabled={!p.onSubmit} style={{ background: accent }} data-testid="form-submit">{submitText}{fill && <ArrowRight size={16} aria-hidden />}</Button>
+        lookupOnly(config) ? null : <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={submit} loading={p.submitting} disabled={!p.onSubmit} style={{ background: accent }} data-testid="form-submit">{submitText}{fill && <ArrowRight size={16} aria-hidden />}</Button>
       ) : (
         <Button className="flex-1 rounded-[10px] font-semibold lg:flex-none" onClick={next} style={{ background: accent }} data-testid="form-next">Tiếp<ArrowRight size={16} aria-hidden /></Button>
       )}
@@ -441,6 +449,7 @@ export function FormRenderer(p: RendererProps) {
     </section>
   );
 
+  const onlyLookup = lookupOnly(config);
   const count = <>Đã trả lời <b className="font-semibold tabular-nums text-foreground" data-testid="form-foot-count">{done}/{qs.length}</b> câu hỏi.</>;
   const body = (
     <div className="flex min-w-0 flex-col gap-4">
@@ -452,7 +461,7 @@ export function FormRenderer(p: RendererProps) {
         </div>
       )}
       <div className="flex flex-col gap-4">{pages[cur]!.map((b) => <Render key={b.id} b={b} p={ctx} visible={visible} />)}</div>
-      {!fill ? <div className="flex justify-end">{actions}</div> : (
+      {onlyLookup && last ? null : !fill ? <div className="flex justify-end">{actions}</div> : (
         // the submit card: pinned to the bottom on a phone, the last card of the stream from lg
         <aside className={cn("fixed inset-x-0 bottom-0 z-20 border-t border-border bg-card/90 px-3 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] backdrop-blur", "lg:static lg:rounded-[16px] lg:border lg:border-border lg:bg-card lg:p-5 lg:shadow-card lg:backdrop-blur-none")} data-testid="form-aside">
           <div className="flex items-center gap-3">
@@ -470,11 +479,12 @@ export function FormRenderer(p: RendererProps) {
 
   if (!fill) {
     return (
-      <div className={cn("mx-auto w-full", PREVIEW_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">{body}</div>
+      <SourcesContext.Provider value={p.sources ?? null}><div className={cn("mx-auto w-full", PREVIEW_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">{body}</div></SourcesContext.Provider>
     );
   }
   const map = <QuestionMap qs={qs} answers={p.answers} active={active} flags={p.flags} onGo={(id) => { setMapOpen(false); goTo(id); }} />;
   return (
+    <SourcesContext.Provider value={p.sources ?? null}>
     <div className={cn("mx-auto grid w-full items-start gap-6 pb-28 lg:pb-8", quiz ? ["lg:grid-cols-[minmax(0,1fr)_240px]", FILL_WIDTHS[ap.width ?? "medium"]] : PLAIN_WIDTHS[ap.width ?? "medium"])} style={{ ["--form-accent" as string]: accent }} data-testid="form-renderer">
       {body}
       {quiz && (
@@ -496,6 +506,7 @@ export function FormRenderer(p: RendererProps) {
         </>
       )}
     </div>
+    </SourcesContext.Provider>
   );
 }
 export { isSelect };

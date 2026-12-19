@@ -29,7 +29,7 @@ function readCookie(name: string): string | null {
 }
 
 /** Calls the REST API with the session cookie. Writes send the CSRF header (double submit). Returns `data`. */
-export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, extraHeaders?: Record<string, string>): Promise<T> {
+export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, body?: unknown, extraHeaders?: Record<string, string>, signal?: AbortSignal): Promise<T> {
   const headers: Record<string, string> = { accept: "application/json", ...extraHeaders };
   if (method !== "GET") {
     // A caller that holds its own token (a player without an account) sends it; otherwise the session's.
@@ -37,7 +37,7 @@ export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" 
     if (csrf) headers["x-csrf-token"] = csrf;
   }
   if (body !== undefined) headers["content-type"] = "application/json";
-  const res = await fetch(`/api/v1${path}`, { method, headers, credentials: "same-origin", body: body !== undefined ? JSON.stringify(body) : undefined });
+  const res = await fetch(`/api/v1${path}`, { method, headers, credentials: "same-origin", body: body !== undefined ? JSON.stringify(body) : undefined, signal });
   const json = await res.json().catch(() => null);
   if (!res.ok) throw new ApiError(res.status, json as ErrorBody | null);
   return (json as { data: T }).data;

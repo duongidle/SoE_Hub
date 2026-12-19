@@ -7,7 +7,7 @@ export interface Opt { id?: string; label: string }
 export interface Rubric { id: string; label: string; min: number; max: number; weight: number; floor?: number }
 export interface Block {
   id: string;
-  type: "question" | "heading" | "text" | "image" | "divider" | "page_break" | "group" | "row";
+  type: "question" | "heading" | "text" | "image" | "divider" | "page_break" | "group" | "row" | "result";
   [k: string]: unknown;
 }
 /** A row (7S-1): 2 or 3 columns side by side, each a list of blocks. `ratio` only for two columns; none means equal. */
@@ -33,12 +33,40 @@ export interface Question extends Block {
   partial?: boolean;
   match_accents?: boolean;
   rubric?: Rubric[];
+  /** Data sources (7S-3): the choices come from field `key` of a source; the answer is filled from the result the person chose; the question only feeds a source and is not saved. */
+  options_from?: { source_id: string; key: string };
+  autofill?: { source_id: string; key: string; locked?: boolean };
+  param_only?: boolean;
 }
 export interface Quiz { enabled: boolean; scale: "100" | "raw"; pass?: { type: "points" | "percent"; value: number } | null; max_attempts: number; show: "none" | "score" | "score_answers" }
 export interface Appearance { cover?: string; logo?: string; accent?: string; width?: "narrow" | "medium" | "wide"; thank_you?: { text?: string; redirect_url?: string; again?: boolean } }
 /** A game only: the look and the background music (apps/web/src/pages/game/music.ts). */
 export interface GameConfig { theme?: string; music?: Record<string, unknown>; access?: string; fields?: { key: string; label?: string; required: boolean }[] }
-export interface FormConfig { schema?: string; title: string; description: string; appearance: Appearance; quiz?: Quiz; game?: GameConfig; blocks: Block[] }
+export interface FormConfig { schema?: string; title: string; description: string; appearance: Appearance; quiz?: Quiz; game?: GameConfig; blocks: Block[]; sources?: SourceDef[] }
+
+// ---------- data sources (7S-2 server, 7S-3 web) ----------
+export type SourceRunMode = "auto" | "button";
+export interface SourceFieldDef { key: string; label: string; /** datahub: the key of the column (the editor only) */ column_id?: string; /** internal: the path of the API field (the editor only) */ path?: string }
+export interface SourceParam { question_id?: string; column_id?: string; op?: string; name?: string; value?: string | number | boolean; required?: boolean }
+export interface SourceDef {
+  id: string; name: string; kind: "datahub" | "internal"; limit?: number; run?: SourceRunMode;
+  table_id?: string | null; fixed?: unknown; params: SourceParam[]; sort?: { column_id: string; dir: "asc" | "desc" }[]; operation?: string; fields: SourceFieldDef[];
+}
+/** A block of results of a source (design module7 7S). Display and mode are the four kinds the person picks: table, cards, list, one result. */
+export interface ResultBlock extends Block {
+  type: "result";
+  source_id: string;
+  mode?: "repeat" | "single";
+  display?: "table" | "cards" | "list";
+  fields?: { key: string; label?: string; hide_empty?: boolean }[];
+  title_key?: string;
+  per_row?: number;
+  select?: boolean;
+  detail_keys?: string[];
+  idle_text?: string;
+  empty_text?: string;
+  variants?: { key: string; items: { value: string; bg?: string; border?: string; color?: string }[] };
+}
 
 export const ACCENTS: Record<string, { label: string; hex: string }> = {
   blue: { label: "Xanh dương", hex: "#2563eb" },
@@ -127,7 +155,7 @@ export function mapBlocks(blocks: Block[], fn: (b: Block) => Block | null): Bloc
 
 // ---------- rows (7S-1) ----------
 /** What a row may hold: not a row, a group or a page break (server: `ColumnChild`). */
-export const COLUMN_TYPES: readonly string[] = ["question", "heading", "text", "image", "divider"];
+export const COLUMN_TYPES: readonly string[] = ["question", "heading", "text", "image", "divider", "result"];
 export const columnable = (b: Block) => COLUMN_TYPES.includes(b.type);
 export const MAX_COLUMNS = 3;
 /** The three steps of the bar between two columns, from the left column narrow to wide: 1/3 - 2/3, equal, 2/3 - 1/3. */
@@ -229,9 +257,9 @@ function insertSide(blocks: Block[], id: string, moved: Block, side: "left" | "r
  * Moves `activeId` to `target` and tidies the rows; null when the move is not allowed or changes nothing (the editor then shows no mark and the block stays).
  * Rules: a group goes only between blocks of the top level; a row goes between blocks of the top level or of a group, never beside a block or in a column;
  * a column takes questions and plain blocks (no group, row or page break); a page break stays on the top level; a row takes at most three columns (counted
- * after the moved block has left); nothing goes into itself.
+ * after the moved block has left); nothing goes into itself. `fresh`: the block is new (a field dragged from the sources), so landing "in the same place" is a change.
  */
-export function placeBlock(cfg: FormConfig, activeId: string, target: DropTarget): FormConfig | null {
+export function placeBlock(cfg: FormConfig, activeId: string, target: DropTarget, fresh = false): FormConfig | null {
   const all = flat(cfg.blocks);
   const a = all.find((x) => x.block.id === activeId);
   const t = all.find((x) => x.block.id === target.id);
@@ -256,7 +284,7 @@ export function placeBlock(cfg: FormConfig, activeId: string, target: DropTarget
   }
   const out = normalizeRows(blocks);
   // the same place (new ids of a column or a row do not count): nothing to do
-  return JSON.stringify(structure(out)) === JSON.stringify(structure(cfg.blocks)) ? null : { ...cfg, blocks: out };
+  return !fresh && JSON.stringify(structure(out)) === JSON.stringify(structure(cfg.blocks)) ? null : { ...cfg, blocks: out };
 }
 const structure = (blocks: Block[]): unknown[] => blocks.map((b) => (b.type === "row" ? ["row", ratioOf(b), rowColumns(b).map((c) => structure(c.blocks))] : b.type === "group" ? [b.id, structure(childLists(b)[0]!)] : b.id));
 /** The target of "Đưa vào cạnh khối trên": the block just above joins it as a new column (or a new column of the row above); null when nothing allows it. */
@@ -368,7 +396,7 @@ export interface FormBrief {
   link_enabled: boolean; last_nudge_at: string | null;
 }
 export interface FormDetail extends FormBrief { draft: FormConfig; published: FormConfig | null; disabled_question_ids: string[]; max_columns: number | null }
-export interface PublishIssue { code: string; message: string; block_id?: string; column?: string }
+export interface PublishIssue { code: string; message: string; block_id?: string; column?: string; source_id?: string }
 export const formKeys = { list: (trashed: boolean) => ["forms", trashed] as const, one: (id: string) => ["form", id] as const, targets: ["form-targets"] as const };
 /** Figures of the strip on top of the list, over ALL forms of the scope (server: `listStats`). */
 export interface FormListStats { open: number; responses_7d: number; responses_total: number; drafts: number; quiz_forms: number; pending_grade: number }

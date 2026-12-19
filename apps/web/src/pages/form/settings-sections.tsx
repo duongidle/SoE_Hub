@@ -141,7 +141,7 @@ function readSection(formId: string): SectionId {
 /** Where a pane sends the user: the editor passes its step switch; without it the link is not shown. */
 export type GoToStep = (step: "design" | "share") => void;
 
-export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goTo }: { form: FormDetail; cfg: FormConfig; change: (c: FormConfig) => void; reload: () => void; reloadDraft: () => Promise<void>; flush: () => Promise<void>; goTo?: GoToStep }) {
+export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goTo, onSource }: { onSource?: (sid: string) => void; form: FormDetail; cfg: FormConfig; change: (c: FormConfig) => void; reload: () => void; reloadDraft: () => Promise<void>; flush: () => Promise<void>; goTo?: GoToStep }) {
   const o = form.options;
   const [section, setSectionState] = useState<SectionId>(() => readSection(form.id));
   const setSection = (s: SectionId) => { setSectionState(s); try { sessionStorage.setItem(sectionKey(form.id), s); } catch { /* storage off: the choice lives until the step changes */ } };
@@ -162,7 +162,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
   const graders = useMutation({ mutationFn: (ids: string[]) => api("PATCH", `/forms/${form.id}`, { options: { ...form.options, graders: ids } }), onSuccess: reload });
   const [json, setJson] = useState("");
   const exp = useMutation({ mutationFn: async () => { await flush(); return api<unknown>("GET", `/forms/export?form_id=${form.id}`); }, onSuccess: (r) => setJson(JSON.stringify(r, null, 2)) });
-  const imp = useMutation({ mutationFn: async () => { let parsed: unknown; try { parsed = JSON.parse(json); } catch { throw new Error("JSON không hợp lệ."); } return api("PUT", `/forms/${form.id}/json`, { json: parsed }); }, onSuccess: async () => { notify.ok("Đã nhập JSON vào bản nháp"); await reloadDraft(); } });
+  const imp = useMutation({ mutationFn: async () => { let parsed: unknown; try { parsed = JSON.parse(json); } catch { throw new Error("JSON không hợp lệ."); } return api<{ source_issues?: { source_id: string }[] }>("PUT", `/forms/${form.id}/json`, { json: parsed }); }, onSuccess: async (r) => { notify.ok("Đã nhập JSON vào bản nháp"); const first = r.source_issues?.[0]; if (first) { notify.info("Chọn lại bảng cho nguồn dữ liệu."); onSource?.(first.source_id); } await reloadDraft(); } });
   const isPublic = form.access === "public";
   // The server refuses a quiz on a public form (quiz_public); a quiz already on can still be turned off.
   const quizLocked = isPublic && !quiz.enabled;

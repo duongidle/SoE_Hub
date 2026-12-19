@@ -1,5 +1,6 @@
 // Step "Chia sẻ" of the form editor (design module7 3.1, 3.2; V1.2-F mockup): who may fill (three cards), the link with its QR code,
 // link on/off and a new link, and "Ai đã điền" (who has filled, who has not, a reminder). Every number comes from the server.
+import { ExposureDialog, type ExposureDetails, exposureOf } from "./exposure-dialog";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { formatDate } from "@soe/shared";
 import qrcode from "qrcode-generator";
@@ -210,7 +211,13 @@ function OwnerShareTab({ form, reload }: { form: FormDetail; reload: () => void 
   const [qr, setQr] = useState(false);
   const whyId = useId();
   const link = `${window.location.origin}/f/${form.code}`;
-  const upd = useMutation({ mutationFn: (b: Record<string, unknown>) => api("PATCH", `/forms/${form.id}`, b), onSuccess: reload });
+  // Opening a form that shows data from a source to everyone: the owner confirms what will be shown first (7S-3).
+  const [exposure, setExposure] = useState<{ details: ExposureDetails; body: Record<string, unknown> } | null>(null);
+  const upd = useMutation({
+    mutationFn: (b: Record<string, unknown>) => api("PATCH", `/forms/${form.id}`, b),
+    onSuccess: () => { setExposure(null); reload(); },
+    onError: (e, body) => { const ex = exposureOf(e); if (ex) setExposure({ details: ex, body }); },
+  });
   const rot = useMutation({ mutationFn: () => api("POST", `/forms/${form.id}/rotate-link`), onSuccess: () => { setRotate(false); notify.ok("Đã tạo link mới, link cũ không dùng được nữa"); reload(); }, onError: (e) => notify.error(errorMessage(e)) });
   const setLink = useMutation({ mutationFn: (enabled: boolean) => api("POST", `/forms/${form.id}/link`, { enabled }), onSuccess: (_r, enabled) => { notify.ok(enabled ? "Đã bật lại link" : "Đã tắt link"); reload(); }, onError: (e) => notify.error(errorMessage(e)) });
   const aud = form.audience;
@@ -249,7 +256,8 @@ function OwnerShareTab({ form, reload }: { form: FormDetail; reload: () => void 
             <span>{ACCESS_EFFECT[form.access]}</span>
           </p>
           {form.access === "selected" && <div className="mt-3"><AudiencePicker value={aud} onChange={setAud} /></div>}
-          <ErrorText error={upd.error} />
+          <ErrorText error={exposureOf(upd.error) ? null : upd.error} />
+          {exposure && <ExposureDialog details={exposure.details} action="Xác nhận và mở cho mọi người" busy={upd.isPending} onConfirm={(h) => upd.mutate({ ...exposure.body, confirm_exposure: h })} onClose={() => setExposure(null)} />}
         </Card>
         <Card title="Link" testid="link-card">
           <div className="flex flex-col gap-2 sm:flex-row">

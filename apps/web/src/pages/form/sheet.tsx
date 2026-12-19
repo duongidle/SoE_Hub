@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
 import { BLOCK_NAME, DOT_CLS, metaOf, PICKER_GROUPS, TONE_CLS } from "./kinds";
 import { type Block, type DropTarget, kindLabel, type Question } from "./model";
 import { NO_TITLE } from "./names";
+import { ResultFace } from "./result-face";
 
 const FAKE = "rounded-[9px] border border-border bg-card px-3 py-2 text-sm text-faint";
 const TILE_CLS = "inline-flex size-8 shrink-0 items-center justify-center rounded-lg";
@@ -16,6 +17,7 @@ const TILE_CLS = "inline-flex size-8 shrink-0 items-center justify-center rounde
 /** A control of a question, drawn but not usable. */
 function FakeInput({ q }: { q: Question }) {
   const opts = q.options ?? [];
+  if (q.options_from) return <div className={FAKE}>Chọn từ nguồn dữ liệu</div>;
   switch (q.input) {
     case "long_text": return <div className={cn(FAKE, "h-20")}>{q.hint || "Nhập câu trả lời"}</div>;
     case "single_select": case "multi_select":
@@ -68,7 +70,9 @@ function Face({ b }: { b: Block }) {
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
           <span className="font-medium text-muted-foreground">{kindLabel(q.input)}</span>
           {q.hidden && <span className="rounded border border-warn-border bg-warn-bg px-1.5 text-xs font-medium text-warn">Trường ẩn</span>}
-          {!q.column_id && <span className="rounded bg-warn-bg px-1.5 text-xs font-medium text-warn">Chưa nối cột</span>}
+          {!q.column_id && !q.param_only && <span className="rounded bg-warn-bg px-1.5 text-xs font-medium text-warn">Chưa nối cột</span>}
+          {q.param_only && <span className="rounded bg-muted px-1.5 text-xs font-medium text-muted-foreground">Chỉ tra cứu</span>}
+          {q.autofill && <span className="rounded bg-ai-bg px-1.5 text-xs font-medium text-ai">Tự điền</span>}
         </div>
         <p className="pr-24 text-base font-semibold leading-snug [overflow-wrap:anywhere]"><span data-testid="block-title" className={q.label ? undefined : "text-faint"}>{q.label || NO_TITLE}</span>{q.required && <span className="ml-1 font-medium text-bad" aria-label="bắt buộc">*</span>}</p>
         {q.description && <p className="text-sm text-muted-foreground [overflow-wrap:anywhere]">{q.description}</p>}
@@ -76,6 +80,7 @@ function Face({ b }: { b: Block }) {
       </div>
     );
   }
+  if (b.type === "result") return <ResultFace b={b} />;
   if (b.type === "heading") return <p className="text-xl font-semibold [overflow-wrap:anywhere]" data-testid="block-title">{String(b.text ?? "") || BLOCK_NAME.heading}</p>;
   if (b.type === "text") return <p className="whitespace-pre-line text-sm text-muted-foreground [overflow-wrap:anywhere]" data-testid="block-title">{String(b.text ?? "") || BLOCK_NAME.text}</p>;
   if (b.type === "image") return b.url ? <img src={String(b.url)} alt={String(b.alt ?? "")} className="max-h-60 rounded-lg object-contain" /> : <div className="rounded-lg border border-dashed border-border px-3 py-6 text-center text-sm text-faint" data-testid="block-title">Ảnh (chưa có địa chỉ)</div>;
@@ -99,7 +104,7 @@ export function BlockCard({ b, selected, issue, canUp, canDown, compact, menu, o
 }) {
   const { attributes, listeners, setNodeRef, isDragging } = useDraggable({ id: b.id });
   return (
-    <div data-block={b.id} data-item={b.id} data-kind={b.type} data-testid="canvas-block" className={cn("group/card relative rounded-[14px] border transition-colors", compact ? "px-3 py-3" : "px-5 py-4", isDragging && "opacity-40", selected ? "border-primary bg-primary-soft/40 shadow-sm" : issue ? "border-bad" : "border-transparent [&:hover:not(:has([data-block]:hover))]:border-border", "[&:hover:not(:has([data-block]:hover))>[data-handle]]:opacity-100")}>
+    <div data-block={b.id} data-item={b.id} data-kind={b.type} data-source={b.type === "result" ? String(b.source_id ?? "") : undefined} data-testid="canvas-block" className={cn("group/card relative rounded-[14px] border transition-colors", compact ? "px-3 py-3" : "px-5 py-4", isDragging && "opacity-40", selected ? "border-primary bg-primary-soft/40 shadow-sm" : issue ? "border-bad" : "border-transparent [&:hover:not(:has([data-block]:hover))]:border-border", "[&:hover:not(:has([data-block]:hover))>[data-handle]]:opacity-100")}>
       <button type="button" ref={setNodeRef} {...attributes} {...listeners} aria-label="Kéo để đổi chỗ khối" data-testid="block-drag" data-handle
         className={cn("absolute -top-2.5 left-3 z-10 inline-flex h-5 w-8 cursor-grab touch-none items-center justify-center rounded-md border border-border bg-card text-muted-foreground shadow-xs transition-opacity hover:text-primary focus-visible:opacity-100 active:cursor-grabbing [@media(hover:none)]:h-8 [@media(hover:none)]:w-11 [@media(hover:none)]:opacity-100", selected ? "opacity-100" : "opacity-0")}>
         <GripHorizontal size={14} aria-hidden />

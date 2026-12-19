@@ -16,6 +16,9 @@ import { BLOCK_NAME, metaOf, TONE_CLS } from "./kinds";
 import { type Block, type Cond, flat, isNumeric, isSelect, kindLabel, opsFor, patchBlock, QUESTION_KINDS, type Question, type FormConfig, type Rubric, rid } from "./model";
 import { pickerNames, questionTitle } from "./names";
 import { AddLink, Fld, Hint, PanelSection, SubLabel, useFolds } from "./panel-parts";
+import { QuestionSourceSection } from "./question-source";
+import { ResultProps } from "./result-props";
+import type { ResultBlock } from "./model";
 
 type Patch = (patch: Record<string, unknown>) => void;
 
@@ -335,6 +338,7 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
   const folds = useFolds({ adv: true, logic: conds === 0 && rules === 0 });
   const logicSum = [conds ? `${conds} điều kiện` : "Luôn hiện", rules ? `${rules} quy tắc` : ""].filter(Boolean).join(", ");
 
+  if (block.type === "result") return <ResultProps cfg={cfg} block={block as ResultBlock} change={change} />;
   if (block.type === "divider" || block.type === "page_break") return <Hint className="px-5 py-4 text-sm">{block.type === "divider" ? "Đường kẻ ngăn các phần của form." : "Ngắt trang: từ đây là trang kế tiếp."}</Hint>;
   if (block.type === "heading" || block.type === "text") {
     return <PanelSection id="content" title="Nội dung" summary={String(block.text ?? "")} folds={folds}><Fld label={block.type === "heading" ? "Tiêu đề" : "Đoạn chữ"}><Textarea rows={block.type === "heading" ? 2 : 5} value={String(block.text ?? "")} onChange={(e) => set({ text: e.target.value })} data-testid="block-text" /></Fld></PanelSection>;
@@ -364,13 +368,14 @@ function PropsBody({ cfg, block, change, formId, tableId, flush, reload }: { cfg
   const advSum = [!q.hidden && q.param ? `Mã link: ${q.param}` : "", canDefault ? `Mặc định: ${q.default === undefined || q.default === "" ? "trống" : String(q.default)}` : ""].filter(Boolean).join(", ") || "Mã trên link";
   return (
     <div className="flex flex-col" data-testid="props-question">
-      <PanelSection id="data" title="Ghi vào cột" summary={<LinkSummary tableId={tableId} q={q} />} folds={folds} testid="data-section"><LinkSection formId={formId} tableId={tableId} q={q} flush={flush} reload={reload} /></PanelSection>
+      {!q.param_only && <PanelSection id="data" title="Ghi vào cột" summary={<LinkSummary tableId={tableId} q={q} />} folds={folds} testid="data-section"><LinkSection formId={formId} tableId={tableId} q={q} flush={flush} reload={reload} /></PanelSection>}
       <PanelSection id="content" title="Nội dung" summary={q.label || "Chưa có tiêu đề"} folds={folds}>
         <Fld label="Câu hỏi"><Textarea rows={2} value={q.label} maxLength={500} onChange={(e) => set({ label: e.target.value.replace(/\r?\n/g, " ") })} data-testid="q-label" /></Fld>
         <Fld label="Mô tả"><Input placeholder="Ghi chú nhỏ dưới câu hỏi" value={q.description ?? ""} onChange={(e) => set({ description: e.target.value || undefined })} /></Fld>
         {!isSelect(q.input) && <Fld label="Gợi ý trong ô"><Input placeholder="Ví dụ: Nhập câu trả lời" value={q.hint ?? ""} onChange={(e) => set({ hint: e.target.value || undefined })} /></Fld>}
       </PanelSection>
-      {isSelect(q.input) && <PanelSection id="opts" title="Lựa chọn" summary={`${(q.options ?? []).length} lựa chọn`} folds={folds}><OptionsEditor q={q} set={set} quiz={quiz} /></PanelSection>}
+      {(cfg.sources ?? []).length > 0 && <QuestionSourceSection cfg={cfg} q={q} change={change} folds={folds} />}
+      {isSelect(q.input) && !q.options_from && <PanelSection id="opts" title="Lựa chọn" summary={`${(q.options ?? []).length} lựa chọn`} folds={folds}><OptionsEditor q={q} set={set} quiz={quiz} /></PanelSection>}
       {q.input === "scale" && (
         <PanelSection id="scale" title="Thang đo" summary={`${sc.min} – ${sc.max}`} folds={folds}>
           <div className="grid grid-cols-2 gap-2">

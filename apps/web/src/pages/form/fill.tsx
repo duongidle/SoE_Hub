@@ -9,7 +9,10 @@ import { Button, buttonClass } from "@/components/ui/form";
 import { ApiError, api } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { accentOf, Elapsed, fmtElapsed, FormRenderer, formProgress } from "./renderer";
-import { flat, type FormConfig, isSelect, type Question } from "./model";
+import { flat, type FormConfig, isSelect, type Question, visibleIds } from "./model";
+import type { SourceCtx } from "./result-block";
+import { applyPick, changedIds, type LookupItem, missingRequired, pickGone } from "./source-model";
+import { runsByButton, useSourceRunner } from "./use-source";
 
 interface FillView {
   mode: "public" | "internal";
@@ -246,6 +249,20 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const ql = useQuizLocal(quizOn, qlKey);
   const [restored] = useState(() => Object.keys(initial).length > 0 && (internal ? !!view.draft : readLocal(key) !== null));
 
+  // Data sources (7S-3): the results of each source, the result the person chose (kept on this device with the draft), the questions typed into by hand.
+  const picksKey = `soe-form-picks:${view.code}`;
+  const [picks, setPicks] = useState<Record<string, LookupItem>>(() => {
+    const saved = readLocal(picksKey) as Record<string, LookupItem> | null;
+    return saved && typeof saved === "object" ? Object.fromEntries(Object.entries(saved).filter(([, v]) => v && typeof v.id === "string" && v.values && typeof v.values === "object")) : {};
+  });
+  const answersRef = useRef(answers);
+  const picksRef = useRef(picks);
+  const edited = useRef(new Set<string>());
+  useEffect(() => { answersRef.current = answers; picksRef.current = picks; });
+  const lookupOn = view.state === "open" && !!cfg && !closed && !done && !(internal && view.already_submitted);
+  const runner = useSourceRunner(cfg, answers, lookupOn ? (internal ? { kind: "internal", code: view.code } : { kind: "public", code: view.code, token: view.fill_token ?? "" }) : null);
+  const visible = useMemo(() => (cfg ? visibleIds(cfg, answers) : new Set<string>()), [cfg, answers]);
+
   // The draft: the browser keeps a public one, the server an internal one (after each change, a moment later).
   useEffect(() => {
     if (!touched.current || done) return;
@@ -254,8 +271,11 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
     return () => window.clearTimeout(t);
   }, [answers, done, internal, key, view.code]);
 
-  const change = useCallback((next: Record<string, unknown>) => {
+  /** `byPerson`: the person typed it (a question filled from a result and then typed into keeps the typed text when another result is chosen). */
+  const commit = useCallback((next: Record<string, unknown>, byPerson: boolean) => {
     touched.current = true;
+    if (byPerson && cfg) for (const id of changedIds(answersRef.current, next)) if (flat(cfg.blocks).some((f) => f.block.id === id && (f.block as Question).autofill)) edited.current.add(id);
+    answersRef.current = next;
     if (!internal) {
       writeLocal(key, next);
       setSavedAt(new Date());
@@ -263,7 +283,21 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
     setAnswers(next);
     setErrors({});
     setBanner(null);
-  }, [internal, key]);
+  }, [cfg, internal, key]);
+  const change = useCallback((next: Record<string, unknown>) => commit(next, true), [commit]);
+  const onPick = useCallback((sid: string, item: LookupItem | null) => {
+    if (!cfg) return;
+    const next = { ...picksRef.current };
+    if (item) next[sid] = item; else delete next[sid];
+    picksRef.current = next;
+    setPicks(next);
+    writeLocal(picksKey, Object.keys(next).length ? (next as unknown as Record<string, unknown>) : null);
+    commit(applyPick(cfg, sid, item, answersRef.current, edited.current), false);
+  }, [cfg, commit, picksKey]);
+  // The parameters changed and the chosen result is no longer there: the choice goes, and what it filled.
+  useEffect(() => {
+    for (const [sid, it] of Object.entries(picks)) { const st = runner.states[sid]; if (st && pickGone(st, it.id)) onPick(sid, null); }
+  }, [runner.states, picks, onPick]);
 
   if (view.state !== "open" || !cfg) {
     const text = closed ?? view.message ?? "Form này hiện không nhận phản hồi.";
@@ -283,12 +317,14 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
     setErrors({});
     setBanner(null);
     try {
-      const body = { answers, attempt_id: view.attempt_id };
+      const chosen = Object.fromEntries(Object.entries(picks).map(([sid, it]) => [sid, it.id]));
+      const body = { answers, attempt_id: view.attempt_id, ...(Object.keys(chosen).length ? { picks: chosen } : {}) };
       const out = internal
         ? await api<{ thank_you: Done["thank_you"]; quiz: QuizOut | null }>("POST", `/fill/${view.code}/submit`, body)
         : await api<{ thank_you: Done["thank_you"]; quiz: QuizOut | null }>("POST", `/public/forms/${view.code}/submit`, { ...body, fill_token: view.fill_token, website: trap.current?.value ?? "" });
       if (internal) await api("DELETE", `/fill/${view.code}/draft`).catch(() => undefined);
       else writeLocal(key, null);
+      writeLocal(picksKey, null);
       if (quizOn) writeLocal(qlKey, null);
       const url = out.thank_you?.redirect_url;
       if (url && /^https?:\/\//i.test(url)) {
@@ -353,6 +389,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const today = new Date().toLocaleDateString("vi-VN");
   const progress = formProgress(cfg, answers);
   const accent = accentOf(cfg);
+  const sourceCtx: SourceCtx | null = cfg.sources?.length ? { ...runner, sources: cfg.sources, picks, onPick, blocked: (sid) => { const s = cfg.sources!.find((x) => x.id === sid); return !!s && missingRequired(s, answers, visible); }, button: (sid) => runsByButton(cfg, sid) } : null;
   const draftNote = savedAt ? "Đã lưu nháp lúc " + savedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : restored ? "Đã khôi phục bản nháp" : null;
   const initials = (me?.full_name ?? "").split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]!.toUpperCase()).join("");
   // Only a signed-in person is named; a guest on a public form is not shown a row.
@@ -382,6 +419,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
         config={cfg}
         answers={answers}
         onChange={change}
+        sources={sourceCtx}
         onSubmit={() => void submit()}
         submitting={submitting}
         errors={errors}

@@ -11,8 +11,13 @@ import { questionTitle } from "./names";
 import { Hint } from "./panel-parts";
 import { PropsPanel } from "./props";
 import { Dot, FormToc, unlinkedIds } from "./toc";
+import { SourcesPanel } from "./sources-panel";
+import { useFieldTypes } from "./source-api";
 
-export type SideTab = "props" | "toc" | "look";
+export type SideTab = "props" | "toc" | "look" | "sources";
+
+/** What the "Nguồn" tab needs from the editor. */
+export interface SourcesActions { owner: boolean; issues: Set<string>; onAdd: () => void; onEdit: (id: string) => void; onRemove: (id: string) => void; onAddField: (sid: string, key: string) => void }
 
 /** What is left to do: one line per question and problem, in the order of the form. */
 function TodoList({ cfg, unlinked, onJump }: { cfg: FormConfig; unlinked: Set<string>; onJump: (id: string) => void }) {
@@ -50,10 +55,11 @@ function NothingChosen(p: { cfg: FormConfig; unlinked: Set<string>; onJump: (id:
   );
 }
 
-export function FormSidebar({ d, cfg, change, side, setSide, selected, count, onJump, flush, reload, className }: {
+export function FormSidebar({ d, cfg, change, side, setSide, selected, count, onJump, flush, reload, sources, className }: {
   d: FormDetail; cfg: FormConfig; change: (c: FormConfig) => void; side: SideTab; setSide: (t: SideTab) => void; selected: string | null;
-  count: number; onJump: (id: string) => void; flush: () => Promise<void>; reload: () => Promise<void>; className?: string;
+  count: number; onJump: (id: string) => void; flush: () => Promise<void>; reload: () => Promise<void>; sources: SourcesActions; className?: string;
 }) {
+  const types = useFieldTypes(cfg);
   const chosen = flat(cfg.blocks).find((f) => f.block.id === selected)?.block ?? null;
   const unlinked = unlinkedIds(cfg, d.table_id, d.disabled_question_ids ?? []);
   return (
@@ -64,10 +70,12 @@ export function FormSidebar({ d, cfg, change, side, setSide, selected, count, on
             { value: "props", label: "Câu hỏi", testid: "side-props" },
             { value: "toc", label: "Mục lục", count, testid: "side-toc" },
             { value: "look", label: "Giao diện", testid: "side-look" },
+            { value: "sources", label: "Nguồn", count: (cfg.sources ?? []).length || undefined, testid: "side-sources" },
           ]} />
       </div>
       <div className="min-h-0 flex-1 lg:overflow-y-auto">
-        {side === "look" ? <AppearancePanel cfg={cfg} change={change} />
+        {side === "sources" ? <SourcesPanel cfg={cfg} types={types} {...sources} />
+          : side === "look" ? <AppearancePanel cfg={cfg} change={change} />
           : side === "toc" ? <FormToc cfg={cfg} count={count} selected={selected} unlinked={unlinked} onJump={onJump} />
           : chosen ? <PropsPanel key={chosen.id} cfg={cfg} block={chosen} change={change} formId={d.id} tableId={d.table_id} flush={flush} reload={reload} />
           : <NothingChosen cfg={cfg} unlinked={unlinked} onJump={onJump} />}

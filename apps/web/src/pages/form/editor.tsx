@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useReportSave } from "@/lib/save-status";
 import { useParams, useSearch } from "@tanstack/react-router";
 import { ArrowDown, ArrowLeftToLine, ArrowRightToLine, ArrowUp, Check, Columns2, MessageSquareText, Monitor, Plus, Smartphone, Settings2, Share2, SquarePen, Unlink } from "lucide-react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Segmented } from "@/components/ui/segmented";
 import { FilterCard } from "@/components/ui/filter-bar";
 import { Stepper } from "@/components/ui/stepper";
@@ -15,8 +15,15 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { type Block, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, shiftTarget, WIDTHS, ACCENTS } from "./model";
-import { FormDnd } from "./drag";
+import { type Block, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, shiftTarget, type SourceDef, visibleIds, WIDTHS, ACCENTS } from "./model";
+import { type DraggedField, FormDnd, type FieldTarget } from "./drag";
+import { ExposureDialog, type ExposureDetails, exposureOf } from "./exposure-dialog";
+import { FieldAsk } from "./sources-panel";
+import { SourceEditor, blankSource } from "./source-editor";
+import { SourceDefsContext, type SourceCtx } from "./result-block";
+import { fieldType, useFieldTypes } from "./source-api";
+import { addFieldToResult, appendResult, cleanParams, dropField, applyPick, type LookupItem, missingRequired, newResultBlock, newSourceId, pruneFieldRefs, removeSource, setAutofill, setChoiceFrom, sourceOf } from "./source-model";
+import { runsByButton, useSourceRunner } from "./use-source";
 import { EditorRow } from "./row-view";
 import { editorKeys, type EditorList } from "./co-editors";
 import { FormRenderer } from "./renderer";
@@ -70,6 +77,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   // The notice of a new response opens the Phản hồi step (`?buoc=phan-hoi`), for the owner, the only one who has that step.
   const wanted = (useSearch({ strict: false }) as { buoc?: unknown }).buoc;
   const wantResponses = owner && wanted === "phan-hoi";
+  const wantSource = (useSearch({ strict: false }) as { nguon?: unknown }).nguon;
   const [step, setStep] = useState<Step>(wantResponses ? "responses" : "design");
   // Already in the editor when the notice is clicked: the page stays mounted, the link only changes the address. The step follows the address when it changes (compared at render), and the person can leave the tab afterwards.
   const [lastWant, setLastWant] = useState(wantResponses);
@@ -82,7 +90,11 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   const [cfg, setCfg] = useState<FormConfig>(d.draft);
   const [selected, setSelected] = useState<string | null>(null);
   const [save, setSave] = useState<Save>("idle");
-  const [side, setSide] = useState<SideTab>("props");
+  const [side, setSide] = useState<SideTab>(d.draft.sources?.length ? "sources" : "props");
+  const [editSource, setEditSource] = useState<string | null>(owner && typeof wantSource === "string" && d.draft.sources?.some((s) => s.id === wantSource) ? wantSource : null);
+  const [ask, setAsk] = useState<{ qid: string; field: DraggedField } | null>(null);
+  const [exposure, setExposure] = useState<ExposureDetails | null>(null);
+  const [previewPicks, setPreviewPicks] = useState<Record<string, LookupItem>>({});
   useReportSave(`form-${id}`, save === "saved" ? "saved" : save, { prefix: "Đã lưu nháp lúc" });
   const [hasUnpub, setHasUnpub] = useState(d.has_unpublished);
   const [issues, setIssues] = useState<PublishIssue[]>([]);
@@ -112,6 +124,23 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
     timer.current = setTimeout(() => { timer.current = null; void doSave(); }, 600);
   }, [doSave]);
   useEffect(() => () => { if (timer.current) clearTimeout(timer.current); void doSave(); }, [doSave]);
+  /** Saves `c` now and tells the caller why it failed (the window that sets up a source shows it in place); the form takes `c` only when the server did. */
+  const saveNow = useCallback(async (c: FormConfig) => {
+    if (timer.current) { clearTimeout(timer.current); timer.current = null; }
+    const before = pending.current;
+    pending.current = null;
+    setSave("saving");
+    try {
+      const r = await api<{ has_unpublished: boolean }>("PUT", `/forms/${id}/draft`, { config: c });
+      setHasUnpub(r.has_unpublished);
+      setCfg(c);
+      setSave("saved");
+    } catch (e) {
+      pending.current = before;
+      setSave(before ? "saving" : "error");
+      throw e;
+    }
+  }, [id]);
   /** Take the draft the server holds (after a command that changed it: link, create columns, JSON). */
   const reload = useCallback(async () => {
     pending.current = null;
@@ -123,9 +152,15 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   }, [id, qc]);
 
   const publish = useMutation({
-    mutationFn: async () => { await flush(); return api("POST", `/forms/${id}/publish`); },
-    onSuccess: async () => { setIssues([]); notify.ok("Đã xuất bản"); await reload(); void qc.invalidateQueries({ queryKey: ["forms"] }); },
-    onError: (e) => { setIssues(e instanceof ApiError ? ((e.details?.issues as PublishIssue[] | undefined) ?? []) : []); setStep("design"); },
+    mutationFn: async (confirm: string | undefined) => { await flush(); return api("POST", `/forms/${id}/publish`, confirm ? { confirm_exposure: confirm } : undefined); },
+    onSuccess: async () => { setExposure(null); setIssues([]); notify.ok("Đã xuất bản"); await reload(); void qc.invalidateQueries({ queryKey: ["forms"] }); },
+    onError: (e) => {
+      const ex = exposureOf(e);
+      if (ex) { setExposure(ex); return; }
+      setExposure(null);
+      setIssues(e instanceof ApiError ? ((e.details?.issues as PublishIssue[] | undefined) ?? []) : []);
+      setStep("design");
+    },
   });
   const makeColumns = useMutation({ mutationFn: async () => { await flush(); return api("POST", `/forms/${id}/create-columns`, {}); }, onSuccess: async () => { setIssues([]); await reload(); notify.ok("Đã tạo cột"); } });
   const dropDraft = useMutation({ mutationFn: () => api("POST", `/forms/${id}/discard-draft`), onSuccess: async () => { setDiscard(false); setIssues([]); await reload(); } });
@@ -139,7 +174,9 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
     requestAnimationFrame(() => sheetRef.current?.querySelector(`[data-block="${blockId}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" }));
   };
   const addAt = (type: string, parentId: string | null, index: number) => {
-    const b = newBlock(type);
+    if (type === "result" && !(cfg.sources ?? []).length) { setSide("sources"); notify.info("Thêm nguồn dữ liệu trước."); return; }
+    const first = (cfg.sources ?? [])[0];
+    const b = type === "result" && first ? newResultBlock(first.id, first.fields.slice(0, 3).map((f) => f.key)) : newBlock(type);
     change(insertAt(cfg, b, parentId, index));
     jump(b.id);
   };
@@ -196,6 +233,55 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
     </>
   );
 
+  // ---- data sources (7S-3) ----
+  const types = useFieldTypes(cfg);
+  const sourceRows = cfg.sources ?? [];
+  const issueSources = new Set(issues.map((i) => i.source_id).filter((x): x is string => !!x));
+  const openSource = (sid: string) => { setStep("design"); setSide("sources"); if (owner) setEditSource(sid); };
+  const saveSource = async (s: SourceDef) => {
+    const clean = cleanParams(s, cfg);
+    const exists = sourceRows.some((x) => x.id === s.id);
+    const next = pruneFieldRefs({ ...cfg, sources: exists ? sourceRows.map((x) => (x.id === s.id ? clean : x)) : [...sourceRows, clean] }, s.id);
+    await saveNow(next);
+    setEditSource(null);
+  };
+  /** A field, by Enter or a double click: one more field in the chosen block of results of its source, or a new block after the chosen block. */
+  const addField = (sid: string, key: string) => {
+    const sel = flat(cfg.blocks).find((f) => f.block.id === selected)?.block;
+    if (sel?.type === "result" && (sel as { source_id?: string }).source_id === sid) { change(addFieldToResult(cfg, sel.id, key)); return; }
+    const r = appendResult(cfg, sid, [key], sel?.id ?? null);
+    change(r.cfg);
+    jump(r.id);
+    setSide("props");
+  };
+  const onField = (f: DraggedField, t: FieldTarget) => {
+    if (t.kind === "onto") {
+      const blk = flat(cfg.blocks).find((x) => x.block.id === t.id)?.block;
+      if (blk?.type === "result") { change(addFieldToResult(cfg, blk.id, f.key)); setSelected(blk.id); setSide("props"); }
+      else if (blk?.type === "question") setAsk({ qid: blk.id, field: f });
+      return;
+    }
+    if (t.kind === "into" && t.id === "root") { const r = appendResult(cfg, f.source_id, [f.key]); change(r.cfg); jump(r.id); setSide("props"); return; }
+    const r = dropField(cfg, f.source_id, f.key, t);
+    if (!r) return;
+    change(r.cfg);
+    jump(r.id);
+    setSide("props");
+  };
+  const sourcesActions = { owner, issues: issueSources, onAdd: () => setEditSource("new"), onEdit: setEditSource, onRemove: (sid: string) => { change(removeSource(cfg, sid)); setSelected(null); }, onAddField: addField };
+  const askQ = ask ? flat(cfg.blocks).find((x) => x.block.id === ask.qid)?.block as Question | undefined : undefined;
+  const editing = editSource === "new" ? blankSource("datahub", newSourceId(), "") : sourceOf(cfg, editSource ?? "");
+
+  // The preview of the form runs the sources of the saved draft; the result chosen there fills the questions like on the real page.
+  const previewVisible = useMemo(() => visibleIds(cfg, preview), [cfg, preview]);
+  const previewRun = useSourceRunner(previewOpen ? cfg : null, preview, previewOpen ? { kind: "preview", formId: id, before: flush } : null);
+  const previewCtx: SourceCtx | null = previewOpen && sourceRows.length ? {
+    ...previewRun, sources: sourceRows, picks: previewPicks, preview: true,
+    onPick: (sid, item) => { setPreviewPicks((p) => { const n = { ...p }; if (item) n[sid] = item; else delete n[sid]; return n; }); setPreview((a) => applyPick(cfg, sid, item, a, new Set())); },
+    blocked: (sid) => { const s = sourceOf(cfg, sid); return !!s && missingRequired(s, preview, previewVisible); },
+    button: (sid) => runsByButton(cfg, sid),
+  } : null;
+
   const showUnpub = published && hasUnpub;
   const bar = (
     <FilterCard testid="publish-bar">
@@ -209,7 +295,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
       {showUnpub && <span className="inline-flex shrink-0 items-center gap-1.5 text-xs font-medium text-warn" data-testid="unpublished-note" title="Có thay đổi chưa xuất bản"><span className="size-1.5 rounded-full bg-warn min-[1400px]:hidden" aria-hidden /><span className="lg:max-[1399px]:sr-only">Có thay đổi chưa xuất bản</span></span>}
       {showUnpub && <TopAction op="discard" onClick={() => setDiscard(true)} testid="discard-draft" />}
       <TopAction op="preview" hint="Xem trước form" onClick={() => { setStep("design"); setPreviewOpen(true); }} testid="preview-toggle" />
-      <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate()} loading={publish.isPending} disabled={published && !hasUnpub} title={published && !hasUnpub ? "Không có thay đổi nào chưa xuất bản" : undefined} data-testid="publish"><Check size={14} aria-hidden />{published && !hasUnpub ? "Đã xuất bản" : "Xuất bản"}</Button>
+      <Button variant={published && !hasUnpub ? "secondary" : "primary"} onClick={() => publish.mutate(undefined)} loading={publish.isPending} disabled={published && !hasUnpub} title={published && !hasUnpub ? "Không có thay đổi nào chưa xuất bản" : undefined} data-testid="publish"><Check size={14} aria-hidden />{published && !hasUnpub ? "Đã xuất bản" : "Xuất bản"}</Button>
     </>
   );
 
@@ -224,7 +310,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
           <p className="font-medium text-bad">Chưa xuất bản được:</p>
           <ul className="mt-1 flex flex-col gap-1">
             {issues.filter((i) => i.code !== "unlinked_question_item").map((i, n) => (
-              <li key={n}>{i.block_id ? <button type="button" className="text-left underline" onClick={() => { setStep("design"); jump(i.block_id!); }}>{i.message}</button> : i.message}</li>
+              <li key={n}>{i.source_id ? <button type="button" className="text-left underline" onClick={() => openSource(i.source_id!)} data-testid="issue-source">{i.message}</button> : i.block_id ? <button type="button" className="text-left underline" onClick={() => { setStep("design"); jump(i.block_id!); }}>{i.message}</button> : i.message}</li>
             ))}
           </ul>
           {owner && unlinked > 0 && <Button className="mt-2" onClick={() => makeColumns.mutate()} loading={makeColumns.isPending} data-testid="create-columns">Tạo cột mới cho {unlinked} câu</Button>}
@@ -232,7 +318,8 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
       )}
       <ErrorText error={makeColumns.error ?? dropDraft.error} />
       {step === "design" && (
-        <FormDnd cfg={cfg} onMove={moveTo}>
+        <FormDnd cfg={cfg} onMove={moveTo} onField={onField}>
+        <SourceDefsContext.Provider value={sourceRows}>
         <div className="flex min-h-0 flex-col lg:flex-1 lg:flex-row">
           <section ref={sheetRef} className={cn(scroller, "min-w-0 flex-1 bg-workspace px-4 py-5 lg:px-8")} aria-label="Form" data-testid="canvas">
               <div className={cn("mx-auto w-full pb-24", WIDTHS[cfg.appearance?.width ?? "medium"])}>
@@ -258,15 +345,16 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
                 </div>
               </div>
           </section>
-          <FormSidebar d={d} cfg={cfg} change={change} side={side} setSide={setSide} selected={selected} count={questionCount} onJump={jump} flush={flush} reload={reload} />
+          <FormSidebar d={d} cfg={cfg} change={change} side={side} setSide={setSide} selected={selected} count={questionCount} onJump={jump} flush={flush} reload={reload} sources={sourcesActions} />
         </div>
+        </SourceDefsContext.Provider>
         </FormDnd>
       )}
       {step !== "design" && (
         <div className="min-h-0 bg-workspace px-4 py-4 pb-6 sm:px-6 lg:flex-1 lg:overflow-y-auto">
           <div className="mx-auto w-full max-w-[1120px]">
             {step === "share" && <ShareTab form={d} reload={refetch} />}
-            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} goTo={setStep} />}
+            {step === "settings" && <SettingsTab form={d} cfg={cfg} change={change} reload={refetch} reloadDraft={reload} flush={flush} goTo={setStep} onSource={openSource} />}
             {step === "responses" && <ResponsesTab form={d} onShare={() => setStep("share")} reload={refetch} />}
           </div>
         </div>
@@ -280,9 +368,16 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
             ]} />
         </div>
         <div className="max-h-[70dvh] overflow-y-auto rounded-xl bg-workspace px-4 py-6">
-          <div className={view === "phone" ? "mx-auto w-[375px] max-w-full" : ""} data-testid="preview-frame"><FormRenderer config={cfg} answers={preview} onChange={setPreview} fallbackTitle={d.name} stack={view === "phone"} /></div>
+          <div className={view === "phone" ? "mx-auto w-[375px] max-w-full" : ""} data-testid="preview-frame"><FormRenderer config={cfg} answers={preview} onChange={setPreview} fallbackTitle={d.name} stack={view === "phone"} sources={previewCtx} /></div>
         </div>
       </Modal>
+      {owner && editing && editSource && <SourceEditor key={editSource} cfg={cfg} source={editing} formId={id} tableIssue={editing.kind === "datahub" && !editing.table_id} onSave={saveSource} onClose={() => setEditSource(null)} />}
+      {ask && askQ && (
+        <FieldAsk q={askQ} label={ask.field.label} type={fieldType(types, sourceOf(cfg, ask.field.source_id) ?? ({ id: ask.field.source_id } as SourceDef), ask.field.key)} onClose={() => setAsk(null)}
+          onChoice={() => { change(setChoiceFrom(cfg, askQ.id, ask.field.source_id, ask.field.key)); setAsk(null); setSelected(askQ.id); setSide("props"); }}
+          onFill={() => { change(setAutofill(cfg, askQ.id, ask.field.source_id, ask.field.key, false)); setAsk(null); setSelected(askQ.id); setSide("props"); }} />
+      )}
+      {exposure && <ExposureDialog details={exposure} action="Xác nhận và xuất bản" busy={publish.isPending} onConfirm={(h) => publish.mutate(h)} onClose={() => setExposure(null)} />}
       {discard && <ConfirmDialog title="Bỏ thay đổi" message="Bản nháp quay về bản đang chạy. Thay đổi chưa xuất bản sẽ mất." confirmLabel="Bỏ thay đổi" busy={dropDraft.isPending} onConfirm={() => dropDraft.mutate()} onClose={() => setDiscard(false)} />}
     </div>
   );

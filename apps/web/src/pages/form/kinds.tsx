@@ -1,5 +1,5 @@
 // What the editor shows for each kind of question and block: icon, color group (the type picker), and the groups themselves.
-import { AlignLeft, Banknote, Calendar, CalendarClock, CircleDot, FolderTree, Heading, Hash, Image, Link as LinkIcon, Link2, ListChecks, Mail, Minus, Paperclip, Percent, Phone, Pilcrow, Scissors, SlidersHorizontal, SquareCheck, Star, Type, UserRound } from "lucide-react";
+import { AlignLeft, Banknote, TableProperties, Calendar, CalendarClock, CircleDot, FolderTree, Heading, Hash, Image, Link as LinkIcon, Link2, ListChecks, Mail, Minus, Paperclip, Percent, Phone, Pilcrow, Scissors, SlidersHorizontal, SquareCheck, Star, Type, UserRound } from "lucide-react";
 import type * as React from "react";
 
 export type KindTone = "info" | "warn" | "ok" | "primary" | "ai" | "muted";
@@ -42,6 +42,7 @@ export const KIND_META: Record<string, KindMeta> = {
   divider: { icon: Minus, tone: "muted" },
   page_break: { icon: Scissors, tone: "muted" },
   group: { icon: FolderTree, tone: "muted" },
+  result: { icon: TableProperties, tone: "ai" },
 };
 
 /** The groups of the type picker. `items` are question inputs, or `block:<type>` for the other blocks. */
@@ -50,9 +51,9 @@ export const PICKER_GROUPS: { title: string; tone: KindTone; items: string[] }[]
   { title: "Số", tone: "warn", items: ["number", "currency", "percent", "rating", "scale"] },
   { title: "Lựa chọn", tone: "ok", items: ["single_select", "multi_select", "checkbox"] },
   { title: "Ngày", tone: "primary", items: ["date", "datetime"] },
-  { title: "Dữ liệu", tone: "ai", items: ["attachment", "user", "relation"] },
+  { title: "Dữ liệu", tone: "ai", items: ["attachment", "user", "relation", "block:result"] },
   { title: "Bố cục", tone: "muted", items: ["block:heading", "block:text", "block:image", "block:divider", "block:page_break", "block:group"] },
 ];
-export const BLOCK_NAME: Record<string, string> = { heading: "Tiêu đề", text: "Đoạn chữ", image: "Ảnh", divider: "Đường kẻ", page_break: "Ngắt trang", group: "Nhóm câu" };
+export const BLOCK_NAME: Record<string, string> = { heading: "Tiêu đề", text: "Đoạn chữ", image: "Ảnh", divider: "Đường kẻ", page_break: "Ngắt trang", group: "Nhóm câu", result: "Khối kết quả" };
 /** The icon of a block in the table of contents and the picker. */
 export const metaOf = (type: string, input?: string): KindMeta => (type === "question" ? KIND_META[input ?? ""] : KIND_META[type === "text" ? "plain_text" : type]) ?? KIND_META.text!;

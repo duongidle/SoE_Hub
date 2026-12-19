@@ -10,7 +10,7 @@ import { NO_TITLE } from "./names";
 export function unlinkedIds(cfg: FormConfig, tableId: string | null, disabled: string[]): Set<string> {
   if (!tableId) return new Set();
   const off = new Set(disabled);
-  return new Set(flat(cfg.blocks).map((f) => f.block).filter((b): b is Question => b.type === "question" && !(b as Question).column_id && !off.has(b.id)).map((b) => b.id));
+  return new Set(flat(cfg.blocks).map((f) => f.block).filter((b): b is Question => b.type === "question" && !(b as Question).column_id && !(b as Question).param_only && !off.has(b.id)).map((b) => b.id));
 }
 
 const hasLogic = (b: Block) => !!b.show_if || Object.keys((b as Question).reveal ?? {}).length > 0;
@@ -19,6 +19,7 @@ export const Dot = ({ className, title }: { className?: string; title?: string }
 function blockText(b: Block): string {
   if (b.type === "question") return (b as Question).label || NO_TITLE;
   if (b.type === "group") return String(b.title ?? "") || BLOCK_NAME.group!;
+  if (b.type === "result") return BLOCK_NAME.result!;
   if (b.type === "heading" || b.type === "text") return String(b.text ?? "") || BLOCK_NAME[b.type]!;
   return BLOCK_NAME[b.type] ?? b.type;
 }
