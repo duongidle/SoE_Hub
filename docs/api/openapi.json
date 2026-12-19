@@ -29940,7 +29940,7 @@
           "form"
         ],
         "x-command-name": "form.source.columns",
-        "x-ai-allowed": true,
+        "x-ai-allowed": false,
         "x-permission": "form:form:create",
         "parameters": [
           {
@@ -30337,7 +30337,7 @@
           "form"
         ],
         "x-command-name": "form.source.preview",
-        "x-ai-allowed": true,
+        "x-ai-allowed": false,
         "x-permission": "form:form:create",
         "parameters": [
           {

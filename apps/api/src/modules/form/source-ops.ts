@@ -30,6 +30,7 @@ export const formSourceOperations = [
     summary: "Cột của một bảng nguồn: tên, kiểu, dùng được không, phép so sánh hợp lệ cho điều kiện cố định và cho từng kiểu câu hỏi tham số, lựa chọn của cột chọn.",
     description: "Chỉ bảng của chính tôi (cùng luật với khi lưu nguồn). `key` là mã cột dùng trong `fixed`, `params[].column_id`, `fields[].column_id`. `param_ops` là { kiểu câu hỏi: [phép so sánh] }; kiểu không có trong đó thì không làm tham số cho cột này.",
     ...MANAGE,
+    aiAllowed: false, // reads rows or columns of any table of the owner: closed to connections (Module 5 3.5)
     input: z.object({ table_id: Id }),
     output: z.object({
       table_id: Id,
@@ -102,6 +103,7 @@ export const formSourceOperations = [
     summary: "Chạy thử một nguồn của bản nháp với câu trả lời thử, thấy mọi trường (không chỉ trường form dùng) và lý do khi lỗi.",
     description: "Chủ form và đồng tổ chức. Đồng tổ chức chỉ chạy thử nguồn đã lưu trong bản nháp. Chủ form có thể gửi thêm `source` chưa lưu (thay nguồn cùng mã, hoặc thêm mới) để thử trước khi lưu. Không ghi dữ liệu. Chạy bằng quyền của chủ form, cùng luật bảng như khi lưu.",
     ...MANAGE,
+    aiAllowed: false, // reads rows or columns of any table of the owner: closed to connections (Module 5 3.5)
     audit: "none",
     input: z.object({ form_id: Id, source_id: z.string().max(60), answers: z.record(z.string().max(60), z.unknown()).default({}), source: SourceSchema.optional(), cursor: z.string().max(10).optional() }),
     output: z.object({

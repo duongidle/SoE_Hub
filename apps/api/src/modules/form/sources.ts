@@ -638,10 +638,13 @@ export async function exposureGate(ctx: Db & { actor: Actor }, f: FormRow, targe
   if (!pending.length) return [];
   const token = hashOf(pending.map((p) => p.hash).sort());
   const viaAi = ctx.actor.via === "mcp" || ctx.actor.via === "automation" || ctx.actor.connectionId !== null;
-  if (viaAi || confirm !== token) {
-    throw new AppError("validation_error", viaAi ? EXPOSURE_MESSAGE + " Kết nối AI không tự xác nhận được, nhờ chủ form xác nhận trên web." : EXPOSURE_MESSAGE, {
+  // Only the OWNER confirms: the data is the owner's, a co-organiser could otherwise publish it to strangers.
+  const notOwner = ctx.actor.userId !== f.ownerId;
+  if (viaAi || notOwner || confirm !== token) {
+    throw new AppError("validation_error", notOwner ? "Chờ chủ form xác nhận dữ liệu sẽ lộ ra." : viaAi ? EXPOSURE_MESSAGE + " Kết nối AI không tự xác nhận được, nhờ chủ form xác nhận trên web." : EXPOSURE_MESSAGE, {
       reason: "exposure_confirm",
       confirm_on_web: viaAi,
+      owner_only: notOwner,
       hash: token,
       exposure: pending.map((p) => ({ scope: p.scope, items: p.items })),
     });

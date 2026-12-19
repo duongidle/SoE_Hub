@@ -507,6 +507,40 @@ describe("form sources: import, clone, export", () => {
   });
 });
 
+describe("form sources: holes closed after review", () => {
+  it("only the owner confirms the box: a co-organiser with the right hash is told to wait; after the owner confirmed, the co-organiser publishes", async () => {
+    const x = await setup({ blocks: [q("free", "text")], sources: [] });
+    await a("form.form.update", { form_id: x.id, access: "public" });
+    await a("form.editor.add", { form_id: x.id, user_id: org.userA2.id });
+    const cur = (await a("form.form.get", { form_id: x.id })).draft as any;
+    await a("form.form.save_draft", { form_id: x.id, config: cfgOf([...BLOCKS()], [S1()]) });
+    await a("form.question.create_columns", { form_id: x.id });
+    const err = await fails(other("form.form.publish", { form_id: x.id }));
+    expect(err.details).toMatchObject({ reason: "exposure_confirm", owner_only: true });
+    expect(err.message).toBe("Chờ chủ form xác nhận dữ liệu sẽ lộ ra.");
+    const again = await fails(other("form.form.publish", { form_id: x.id, confirm_exposure: err.details.hash }));
+    expect(again.details.owner_only).toBe(true);
+    await a("form.form.publish", { form_id: x.id, confirm_exposure: err.details.hash });
+    await other("form.form.publish", { form_id: x.id });
+    expect(cur).toBeTruthy();
+  });
+
+  it("an AI connection (form menu only) cannot preview, read columns or look up a source", async () => {
+    const ai = await aiCall(org.userA1.id);
+    const forbidden = async (p: Promise<unknown>) => expect((await fails(p)).code).toBe("ai_not_allowed");
+    await forbidden(ai("form.source.preview", { form_id: F.id, source_id: "s1", answers: {}, source: S1() }));
+    await forbidden(ai("form.source.columns", { table_id: src.tableId }));
+    await forbidden(ai("form.fill.lookup", { code: F.code, source_id: "s1", answers: {} }));
+  });
+
+  it("the check at submit counts against 30 a minute, so values cannot be probed in bulk", async () => {
+    const x = await setup();
+    const go = () => a("form.response.submit", { code: x.code, answers: { who: "Gamma" }, attempt_id: randomUUID() });
+    for (let n = 0; n < 30; n++) await go();
+    expect((await fails(go())).code).toBe("rate_limited");
+  });
+});
+
 describe("form sources: speed on a big table", () => {
   it("a source on 10,000 rows, filtered by one question", async () => {
     const big = await makeTable(a, { columns: [{ name: "Tên", type: "text" }, { name: "Mã", type: "text" }] });

@@ -185,6 +185,8 @@ async function submitResponse(ctx: AnyCtx, f: FormRow, input: Submit, publicMode
   const questions = questionsOf(cfg);
   // Data sources (7S-2): a choice must be one the source offers, a locked autofill takes the server's value, a chosen result is read again under the conditions of the source.
   // All of it against the PUBLISHED version, with the rights of the owner of the form.
+  // The check at submit reads the owner's data (a wrong value is told apart from a right one): it counts against the same 30 a minute as a lookup, per person or IP.
+  if (cfg.sources?.length && questions.some((q) => q.options_from || q.autofill) && !lookupAllowed("sub:" + (filler?.userId ?? ctx.client?.ip ?? "unknown") + ":" + f.code)) throw spamError("ip_rate", { form: f.code });
   const sv = cfg.sources?.length ? await verifySources(ctx, f, cfg, answers, (q) => visible.has(q.id) && !disabled.has(q.id), input.picks ?? {}) : { set: new Map<string, unknown>(), clear: new Set<string>(), issues: [] };
   issues.push(...sv.issues);
   const sourceBad = new Set(sv.issues.map((x) => x.question_id));
