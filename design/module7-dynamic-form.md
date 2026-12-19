@@ -536,3 +536,19 @@ Làm theo thiết kế đã chốt 19/11 (mục 2.1, 2.5–2.8), kéo về v1.2 
 - Nguồn lỗi thì form vẫn gửi được, trừ khi có câu bắt buộc lấy từ nguồn đó.
 
 **Dời, ghi ở `update_v1.2.md`:** ảnh từ cột Đính kèm và từ API ngoài, chèn `{trường}` vào khối chữ, cột "Mã kết quả đã chọn", thống kê số lần tra cứu. Bản này khối kết quả dựng bằng danh sách trường, chưa dựng tự do.
+
+### 7S-5: tạo form không cần bảng, chọn nơi lưu sau (Dương chốt 19/12/2026)
+
+Thay mục 1.1 "Tạo form mới thì chọn bảng". Lý do: luồng cũ bắt mọi form gắn bảng, nên form tra cứu cũng phải có bảng và câu nào cũng bị đòi nối cột.
+
+- **Tạo form chỉ cần tên.** Form mới chưa có bảng; không câu nào bị báo "Chưa nối cột".
+- **Nơi lưu** chọn lúc nào cũng được, ở trình soạn: tạo bảng mới (trong datahub có sẵn hoặc datahub mới tạo tại chỗ), hoặc dùng bảng có sẵn. Luật bảng đích giữ nguyên (bảng của chủ form; không Quản lý Deal, bảng được chia sẻ, bảng gộp).
+  - Bảng mới: tự tạo cột cho mọi câu cần lưu.
+  - Bảng có sẵn: tự ghép câu với cột cùng tên, hợp kiểu; câu còn lại hiện trong danh sách để chọn cột hoặc tạo cột.
+- **Đổi hoặc bỏ nơi lưu** được khi form chưa có phản hồi. Có phản hồi rồi thì không, để phản hồi cũ không bị tách khỏi bảng.
+- **Mỗi câu có công tắc "Lưu vào bảng"**, mặc định bật, chỉ hiện khi form đã có nơi lưu. Tắt đi thì câu không cần cột và không được lưu (`param_only`). Thay công tắc "Chỉ để tra cứu".
+- **Xuất bản khi chưa có nơi lưu:** hỏi "Câu trả lời sẽ không được lưu", có "Chọn nơi lưu" và "Vẫn xuất bản". Form đó không có nút Gửi ở trang điền và không nhận phản hồi. Form không có câu hỏi nào, hoặc mọi câu đều đang làm điều kiện lọc của nguồn, thì không hỏi.
+- **Câu chưa có cột lúc xuất bản** (form đã có nơi lưu): hộp xuất bản liệt kê và cho "Tạo cột và xuất bản" một lần bấm.
+- **Cần nơi lưu mới dùng được:** bài kiểm tra, tạo việc từ phản hồi, nhận thông báo phản hồi, Phản hồi, form gắn vào Onboarding hay Workhub như điều kiện hoàn thành. Bật khi chưa có thì dẫn tới "Chọn nơi lưu".
+- Đồng tổ chức không chọn được nơi lưu (bảng của chủ form).
+- Form đang có bảng chạy như cũ.
