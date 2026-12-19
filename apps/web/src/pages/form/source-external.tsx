@@ -5,6 +5,7 @@ import { Plus, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { Button, ConfirmDialog, Input, Select, Textarea } from "@/components/ui/form";
 import { ApiError, api } from "@/lib/api";
+import { MultiSelect } from "@/components/ui/multi-select";
 import { Segmented } from "@/components/ui/segmented";
 import { Tip } from "@/components/ui/tooltip";
 import { COMPACT_COND_GRID } from "@/pages/datahub/filter-editor";
@@ -217,6 +218,7 @@ export function ExternalForm({ s, setS, formId, questions, bodyText, setBodyText
   const setField = (path: string, p: { label?: string; type?: string }) => setS((x) => ({ ...x, fields: x.fields.map((y) => (y.path === path ? { ...y, ...p } : y)) }));
   const rows: ProbeField[] = [...(probeData?.status === "ok" ? probeData.fields : []), ...s.fields.filter((f) => !probeData?.fields?.some((p) => p.path === f.path)).map((f) => ({ path: f.path ?? "", label: f.label, type: f.type ?? "text", samples: [] }))];
   const paths = rows.map((r) => r.path);
+  const many = rows.length > 10; // a long list: a box to pick from, the table below only has the chosen ones
   const noId = !s.id_path;
   const headers = s.headers ?? [];
   const toJson = () => { setJsonMode(true); };
@@ -295,8 +297,10 @@ export function ExternalForm({ s, setS, formId, questions, bodyText, setBodyText
       {rows.length > 0 && (
         <section className={SECTION} data-testid="ext-fields">
           <h3 className={H}>Trường dùng</h3>
+          {many && <MultiSelect label="Trường dùng" testid="ext-fields-pick" placeholder="Chọn trường…" items={rows.map((r) => ({ id: r.path, label: r.path }))} value={s.fields.map((f) => f.path ?? "")}
+            onChange={(ids) => { for (const r of rows) { const on = ids.includes(r.path); const has = s.fields.some((f) => f.path === r.path); if (on !== has) toggle(r, on); } }} />}
           <div className="flex flex-col gap-1.5">
-            {rows.map((r) => {
+            {(many ? rows.filter((r) => s.fields.some((x) => x.path === r.path)) : rows).map((r) => {
               const f = s.fields.find((x) => x.path === r.path);
               return (
                 <div key={r.path} className="grid items-center gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1.2fr)_7rem]" data-testid="ext-field">

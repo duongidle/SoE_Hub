@@ -99,9 +99,14 @@ test.describe("7S-3 nguồn dữ liệu", () => {
     await expect(ed).toBeVisible();
     await ed.getByTestId("source-name").fill("Khách hàng");
     await chooseOption(ed.getByTestId("source-table"), { label: "Khách hàng" });
-    await expect(ed.getByTestId(`source-col-${K["Tên khách"]}`)).toBeVisible();
-    // the first columns are ticked; tick one more
-    await ed.getByTestId(`source-col-${K["Hạng"]}`).click();
+    await expect(ed.getByTestId("source-fields")).toBeVisible();
+    // the first columns are ticked; pick one more from the list
+    await expect(ed.getByTestId("ms-tag")).toHaveCount(4);
+    await ed.getByTestId("source-fields").click();
+    await page.getByTestId("ms-search").fill("hang");
+    await page.getByTestId("ms-option").first().click();
+    await page.keyboard.press("Escape");
+    await expect(ed.getByTestId("ms-tag")).toHaveCount(5);
     await ed.getByTestId("param-add").click();
     await chooseOption(ed.getByTestId("param-question"), { label: "Ngành" });
     await chooseOption(ed.getByTestId("param-column"), { label: "Ngành" });

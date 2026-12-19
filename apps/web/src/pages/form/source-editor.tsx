@@ -10,6 +10,7 @@ import { Switch } from "@/components/ui/switch";
 import { ApiError, api } from "@/lib/api";
 import { COMPACT_COND_GRID, FilterEditor } from "@/pages/datahub/filter-editor";
 import { Tip } from "@/components/ui/tooltip";
+import { MultiSelect } from "@/components/ui/multi-select";
 import type { Column } from "@/lib/datahub/types";
 import { cn } from "@/lib/utils";
 import { metaOf } from "./kinds";
@@ -97,9 +98,6 @@ export function SourceEditor({ cfg, source, formId, tableIssue, keyIssue, onSave
       setS((x) => ({ ...x, fields: f }));
     }
   }
-  const tickColumn = (c: SrcColumn, on: boolean) => setS((x) => on
-    ? { ...x, fields: [...x.fields, { key: newFieldKey(x, c.name), label: c.name, column_id: c.key }] }
-    : { ...x, fields: x.fields.filter((f) => f.column_id !== c.key) });
   const setOperation = (op: string) => {
     const a = apis.data?.find((x) => x.operation === op);
     const f: SourceDef["fields"] = [];
@@ -150,11 +148,16 @@ export function SourceEditor({ cfg, source, formId, tableIssue, keyIssue, onSave
               <>
                 <section className={SECTION}>
                   <h3 className={H}>Trường hiển thị</h3>
-                  <div className="grid gap-x-3 gap-y-0.5 sm:grid-cols-2" data-testid="source-columns">
-                    {columns.map((c) => (
-                      <Check key={c.key} on={s.fields.some((f) => f.column_id === c.key)} disabled={!c.usable} onChange={(v) => tickColumn(c, v)} testid={"source-col-" + c.key}
-                        label={<span className="flex items-center gap-2"><span className="text-muted-foreground"><Icon type={c.type} /></span><span className="truncate">{c.name}</span></span>} sub={c.usable ? undefined : "không dùng được"} />
-                    ))}
+                  <div data-testid="source-columns">
+                    <MultiSelect label="Trường hiển thị" testid="source-fields" placeholder="Chọn trường…"
+                      items={[...columns].sort((a, b) => Number(!a.usable) - Number(!b.usable)).map((c) => ({ id: c.key, label: c.name, icon: <Icon type={c.type} />, disabled: !c.usable, reason: c.reason ?? "Không dùng được" }))}
+                      value={s.fields.map((f) => f.column_id ?? "")}
+                      onChange={(ids) => setS((x) => {
+                        const keep = x.fields.filter((f) => ids.includes(f.column_id ?? ""));
+                        const fresh: SourceDef["fields"] = [...keep];
+                        for (const id of ids) { const c = columns.find((y) => y.key === id); if (c && !fresh.some((f) => f.column_id === id)) fresh.push({ key: newFieldKey({ fields: fresh }, c.name), label: c.name, column_id: c.key }); }
+                        return { ...x, fields: fresh };
+                      })} />
                   </div>
                 </section>
 

@@ -61,7 +61,7 @@ export function Segmented<T extends string>({ items, value, onChange, role = "ra
   const base = React.useContext(FilterStripContext);
   const groupRole = role === "radio" ? "radiogroup" : role === "tab" ? "tablist" : "group";
   return (
-    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("no-scrollbar max-w-full items-center overflow-x-auto overflow-y-hidden", base ? "gap-1 shrink-0" : "gap-0.5 rounded-[10px] bg-track p-[3px]", fill ? "flex w-full" : "inline-flex", className)}>
+    <div role={groupRole} aria-label={label} data-testid={testid} className={cn("no-scrollbar max-w-full items-center overflow-x-auto overflow-y-hidden", base ? "gap-1 shrink-0" : "gap-0.5 rounded-[10px] bg-track p-[3px]", fill ? "flex w-full" : "inline-flex w-fit", className)}>
       {items.map((it) => {
         const on = value === it.value;
         const itemTone = it.tone ?? (tone === "accent" || base ? "accent" : undefined);
