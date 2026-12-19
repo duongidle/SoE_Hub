@@ -33,7 +33,9 @@ async function exportConfig(ctx: { db: Ctx["db"] }, cfg: FormConfig, tableId: st
     });
   // The sources (tables, columns, conditions) go only to the owner: a person filling the form gets neither them nor what they read.
   const { sources: _s, ...rest } = base;
-  return { ...(withAnswers ? base : rest), schema: FORM_SCHEMA, blocks: walk(base.blocks) };
+  // A key never leaves the server: a JSON carries no `credential_id` (the person enters the key again where the JSON is used).
+  const noKeys = base.sources ? { ...base, sources: base.sources.map((s) => (s.kind === "external" ? (({ credential_id: _k, ...r }) => r)(s) : s)) as FormConfig["sources"] } : base;
+  return { ...(withAnswers ? noKeys : rest), schema: FORM_SCHEMA, blocks: walk(base.blocks) };
 }
 
 /** Reads a JSON document as a form: a bad one gets a list of `{ path, message }` so a person (or an AI) can fix it. */
@@ -106,7 +108,7 @@ async function importInto(ctx: Ctx, raw: FormConfig, target: { name: string; dat
   // A source on a table the importer does not own keeps its settings but loses the table ("Chọn lại bảng"); nothing of the other person's data is reachable.
   const dropped = await dropForeignTables(ctx, ctx.actor.userId, raw);
   const cfg = dropped.cfg;
-  const source_issues = sourceIssuesOf(dropped.reset);
+  const source_issues = sourceIssuesOf(dropped.reset, dropped.keyReset);
   const id = await createFormIn(ctx, target, { ...cfg, blocks: stripColumns(cfg.blocks) });
   const f = await loadOwnForm(ctx.db, ctx.actor.userId, id);
   if (!f.tableId) return { id, created_columns: 0, unmatched: [], source_issues };
@@ -135,12 +137,15 @@ const Target = {
 export interface SourceIssue {
   source_id: string;
   name: string;
-  reason: "table_not_owned";
+  reason: "table_not_owned" | "key_needed";
   message: string;
 }
-const sourceIssuesOf = (reset: { source_id: string; name: string }[]): SourceIssue[] => reset.map((r) => ({ ...r, reason: "table_not_owned" as const, message: "Nguồn \"" + r.name + "\": chọn lại bảng của bạn." }));
-const SourceIssueOut = z.object({ source_id: z.string(), name: z.string(), reason: z.literal("table_not_owned"), message: z.string() });
-const ImportOut = z.object({ form_id: Id, created_columns: z.number().int(), unmatched: z.array(z.object({ question_id: z.string(), label: z.string(), reason: z.string(), column_name: z.string().optional() })), source_issues: z.array(SourceIssueOut).describe("Nguồn dữ liệu trỏ tới bảng không phải của bạn: bảng bị bỏ, cần chọn lại bảng (reason table_not_owned).") });
+const sourceIssuesOf = (reset: { source_id: string; name: string }[], keyReset: { source_id: string; name: string }[] = []): SourceIssue[] => [
+  ...reset.map((r) => ({ ...r, reason: "table_not_owned" as const, message: "Nguồn \"" + r.name + "\": chọn lại bảng của bạn." })),
+  ...keyReset.map((r) => ({ ...r, reason: "key_needed" as const, message: "Nguồn \"" + r.name + "\": nhập lại key của API (key không đi theo bản sao hay JSON)." })),
+];
+const SourceIssueOut = z.object({ source_id: z.string(), name: z.string(), reason: z.enum(["table_not_owned", "key_needed"]), message: z.string() });
+const ImportOut = z.object({ form_id: Id, created_columns: z.number().int(), unmatched: z.array(z.object({ question_id: z.string(), label: z.string(), reason: z.string(), column_name: z.string().optional() })), source_issues: z.array(SourceIssueOut).describe("Nguồn dữ liệu trỏ tới bảng không phải của bạn: bảng bị bỏ, cần chọn lại bảng (reason table_not_owned); nguồn API bên ngoài có key thì key không đi theo, cần nhập lại (reason key_needed).") });
 const MANAGE = { permission: "form:form:create" as const, aiAllowed: true, menu: "form" as const };
 
 /** The body of `form.form.clone` (the actor owns the form). Onboarding calls it when a plan of the actor is cloned. */
@@ -158,7 +163,9 @@ export async function cloneForm(ctx: Ctx, i: { form_id: string; name?: string; d
   const cfg = parseFormJson(await exportConfig(ctx, f.draft, f.tableId, true));
   const name = (i.name ?? `${f.name} (bản sao)`).slice(0, DH_NAME_MAX);
   const r = await importInto(ctx, { ...cfg, title: cfg.title }, { name, datahub_id: datahubId, table_id: i.table_id });
-  return { form_id: r.id, created_columns: r.created_columns, unmatched: r.unmatched, source_issues: r.source_issues };
+  // The copy comes from an export, which carries no key: say which sources need theirs again.
+  const keyed = (f.draft.sources ?? []).filter((s) => s.kind === "external" && s.credential_id).map((s) => ({ source_id: s.id, name: s.name }));
+  return { form_id: r.id, created_columns: r.created_columns, unmatched: r.unmatched, source_issues: [...r.source_issues, ...sourceIssuesOf([], keyed)] };
 }
 
 export const formIoOperations = [
@@ -222,14 +229,15 @@ export const formIoOperations = [
       if (f.tableId && f.ownerId !== ctx.actor.userId) throw new AppError("forbidden", "Form có bảng đích chỉ chủ form ghi JSON được.", { reason: "owner_only" });
       const cfg = parseFormJson(i.json);
       // The owner's JSON may carry sources: a table that is not theirs is dropped. A co-organiser may not change the sources at all (guardSourceChange).
-      const dropped = ctx.actor.userId === f.ownerId ? await dropForeignTables(ctx, f.ownerId, cfg) : { cfg, reset: [] };
+      const dropped = ctx.actor.userId === f.ownerId ? await dropForeignTables(ctx, f.ownerId, cfg) : { cfg, reset: [], keyReset: [] };
       await guardSourceChange(ctx, f, dropped.cfg);
       let next = { ...dropped.cfg, blocks: stripColumns(cfg.blocks) } as FormConfig;
       let unmatched: Unmatched[] = [];
       let created = 0;
       if (f.tableId) {
         await ownTable(ctx, f.tableId);
-        const m = await matchColumns(ctx, f.tableId, cfg);
+        // The sources come from the checked copy (foreign tables and keys dropped), never from the raw JSON.
+        const m = await matchColumns(ctx, f.tableId, { ...cfg, sources: dropped.cfg.sources } as FormConfig);
         next = m.cfg;
         unmatched = m.unmatched;
         if (i.create_columns) {
@@ -241,7 +249,7 @@ export const formIoOperations = [
       }
       await saveDraft(ctx, f, next);
       ctx.audit({ type: "form", id: f.id, details: { name: f.name, json: true } });
-      return { form_id: f.id, created_columns: created, unmatched, source_issues: sourceIssuesOf(dropped.reset), has_unpublished: true as const };
+      return { form_id: f.id, created_columns: created, unmatched, source_issues: sourceIssuesOf(dropped.reset, dropped.keyReset), has_unpublished: true as const };
     },
   }),
 

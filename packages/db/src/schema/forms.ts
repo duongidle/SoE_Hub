@@ -170,6 +170,34 @@ export const formEditors = pgTable(
 );
 
 /**
+ * The key of an "API bên ngoài" source of a form (design module7 2.5, 7S-4). The key is encrypted (`auth/crypto.ts`) and is never returned: `masked` holds only its last four characters.
+ * `host` is the domain the key was saved for; a source whose URL moves to another domain does not send it. No row history is kept for this table (it would copy the key).
+ */
+export const formSourceCredentials = pgTable(
+  "form_source_credentials",
+  {
+    id: uuid("id").primaryKey().$defaultFn(newId),
+    formId: uuid("form_id")
+      .notNull()
+      .references(() => forms.id, { onDelete: "cascade" }),
+    name: text("name").notNull().default(""),
+    host: text("host").notNull(),
+    /** `header` | `query` */
+    sendIn: text("send_in").notNull(),
+    /** The name of the header or of the URL parameter that carries the key. */
+    paramName: text("param_name").notNull(),
+    /** Written before the key (for example `Bearer `). */
+    prefix: text("prefix").notNull().default(""),
+    secretEnc: text("secret_enc").notNull(),
+    masked: text("masked").notNull(),
+    createdBy: uuid("created_by").references(() => users.id),
+    createdAt: timestamp("created_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true, mode: "date" }).notNull().defaultNow(),
+  },
+  (t) => [index("form_source_credentials_form_idx").on(t.formId)],
+);
+
+/**
  * "Nhận thông báo khi có phản hồi mới" (design module7, v1.2): one row per (form, person) who switched it on. `windowUntil` ends the quiet window
  * of the last notice (60 minutes); `pending` counts the responses that came inside it and are waiting for the next notice. `seenEvents` are the
  * outbox events already counted, so a retried event counts nothing twice.

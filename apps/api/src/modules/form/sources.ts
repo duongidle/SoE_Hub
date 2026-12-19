@@ -10,6 +10,9 @@ import { TableSchema } from "../datahub/table-schema";
 import type { DhColumn } from "../datahub/types";
 import { asOwner } from "./editors";
 import { internalApiOf, internalApiOn, type Scalar } from "./internal-apis";
+import { EXTERNAL_SETTING, loadCredential, runExternal, sentQuestionIds } from "./external";
+import { hostOf } from "./external-request";
+import { readSetting } from "../system/settings-catalog";
 import { flatten, isEmptyAnswer, questionsOf, usedSourceKeys, visibleBlocks, type DatahubSource, type FormConfig, type InternalSource, type Question, type ResultBlock, type Source } from "./config";
 import { ownTable, type FormIssue } from "./ops";
 import { liveColumns, stableJson, type FormRow } from "./shared";
@@ -204,6 +207,16 @@ export async function checkSources(ctx: Db, f: FormRow, cfg: FormConfig): Promis
       for (const fl of s.fields) if (!api.fields.some((d) => d.path === fl.path)) bad("source_field_unknown", "API không có trường \"" + fl.path + "\".");
       continue;
     }
+    if (s.kind === "external") {
+      if (!(await readSetting(ctx.db, EXTERNAL_SETTING))) bad("source_external_off", "Admin đã tắt việc gọi API bên ngoài.");
+      if (s.credential_id) {
+        const c = await loadCredential(ctx.db, f.id, s.credential_id);
+        if (!c) bad("source_credential_missing", "key đã bị xoá, nhập lại key.");
+        else if (c.host !== hostOf(s.url)) bad("source_credential_host", "địa chỉ đã đổi sang tên miền khác với tên miền của key nên key không được gửi, nhập lại key.");
+      }
+      if (!s.id_path && questionsOf(cfg).some((q) => q.autofill?.source_id === s.id && q.autofill.locked)) out.push({ ...issue("source_no_id_path", "Nguồn \"" + s.name + "\": chưa chọn trường mã nên câu \"Khoá\" chỉ khoá trên giao diện, server ghi theo giá trị gửi lên.", { source_id: s.id }), severity: "warning" });
+      continue;
+    }
     let acc: TableAccess;
     try {
       acc = await sourceTable(ctx, f, s.table_id);
@@ -287,6 +300,19 @@ const GENERIC: Record<string, string> = {
   source_api_off: "Nguồn dữ liệu đang tắt.",
   source_api_unknown: "Nguồn dữ liệu đang lỗi cấu hình. Báo chủ form.",
   param_invalid: "Giá trị tra cứu chưa hợp lệ.",
+  source_off: "Nguồn dữ liệu đang tắt.",
+  outbound_blocked: "Nguồn dữ liệu đang tắt.",
+  source_busy: "Nguồn dữ liệu đang bận, thử lại sau ít giây.",
+  credential_missing: "Nguồn dữ liệu chưa có key. Báo chủ form.",
+  credential_host: "Nguồn dữ liệu đang lỗi cấu hình. Báo chủ form.",
+  api_blocked: "Nguồn dữ liệu đang lỗi cấu hình. Báo chủ form.",
+  api_status: "Nguồn dữ liệu đang lỗi, thử lại sau.",
+  api_timeout: "Nguồn dữ liệu trả lời quá chậm, thử lại sau.",
+  api_network: "Không kết nối được nguồn dữ liệu, thử lại sau.",
+  api_too_large: "Nguồn dữ liệu trả về quá lớn.",
+  api_redirects: "Nguồn dữ liệu đang lỗi cấu hình. Báo chủ form.",
+  api_not_json: "Nguồn dữ liệu trả về nội dung không đọc được.",
+  api_list_missing: "Nguồn dữ liệu trả về nội dung không đọc được.",
   source_invalid: "Nguồn dữ liệu đang lỗi cấu hình. Báo chủ form.",
 };
 export const sourceErrorMessage = (reason: string): string => GENERIC[reason] ?? GENERIC.source_invalid!;
@@ -340,7 +366,7 @@ function cellShown(c: DhColumn, v: unknown, lk: Lookups): unknown {
 }
 const newLookups = (): Lookups => ({ users: new Map(), emails: new Map(), links: new Map(), files: new Map() });
 const colOf = (c: DhColumn): Col => ({ key: c.key, name: c.name, type: c.type, config: c.config as Raw });
-const offsetOf = (cursor: string | undefined): number => {
+export const offsetOf = (cursor: string | undefined): number => {
   const n = cursor === undefined ? 0 : /^\d{1,6}$/.test(cursor) ? Number(cursor) : -1;
   if (n < 0 || n > MAX_OFFSET) throw new AppError("validation_error", "Vị trí trang không hợp lệ.", { reason: "param_invalid" });
   return n;
@@ -482,7 +508,9 @@ export async function runSource(ctx: Db, f: FormRow, cfg: FormConfig, sourceId: 
   const { answers } = visibleBlocks(cfg, given);
   const keys = usedSourceKeys(cfg).get(s.id) ?? new Set<string>();
   try {
-    return s.kind === "datahub" ? await runDatahub(ctx, f, cfg, s, answers, o, keys) : await runInternal(ctx, f, cfg, s, answers, o, keys);
+    if (s.kind === "datahub") return await runDatahub(ctx, f, cfg, s, answers, o, keys);
+    if (s.kind === "internal") return await runInternal(ctx, f, cfg, s, answers, o, keys);
+    return await runExternal(ctx, f, s, { questions: new Map(questionsOf(cfg).map((q) => [q.id, q] as const)), answers, o, keys, offset: offsetOf(o.cursor) });
   } catch (e) {
     if (e instanceof AppError && ["validation_error", "invalid_filter", "forbidden", "not_found"].includes(e.code)) {
       const reason = (e.details as { reason?: string } | undefined)?.reason ?? "source_invalid";
@@ -527,6 +555,8 @@ export async function verifySources(
     if (!picked.has(sourceId)) picked.set(sourceId, await runSource(ctx, f, cfg, sourceId, answers, { only: picks[sourceId] }));
     return picked.get(sourceId)!;
   };
+  // An API outside without a field that identifies a result cannot be asked "is this the one that was chosen": a locked answer stays what the browser sent (checkSources warns the owner).
+  const unchecked = (sourceId: string): boolean => (cfg.sources ?? []).some((x) => x.id === sourceId && x.kind === "external" && !x.id_path);
   for (const q of questionsOf(cfg)) {
     if (!isShown(q)) continue;
     const name = q.label || q.id;
@@ -537,7 +567,7 @@ export async function verifySources(
         if (q.required) issues.push({ question_id: q.id, message: "Chưa lấy được danh sách lựa chọn, thử lại sau." });
       } else if (r.status !== "ok" || r.items.length === 0) issues.push({ question_id: q.id, message: "Lựa chọn của câu \"" + name + "\" không hợp lệ." });
     }
-    if (q.autofill) {
+    if (q.autofill && !unchecked(q.autofill.source_id)) {
       const pick = picks[q.autofill.source_id];
       if (pick) {
         const r = await pickOf(q.autofill.source_id);
@@ -564,8 +594,10 @@ export async function verifySources(
 export interface ExposureItem {
   source_id: string;
   name: string;
-  kind: "datahub" | "internal";
-  /** datahub: the name of the table. internal: what the API shows. */
+  kind: "datahub" | "internal" | "external";
+  /** Questions of the form whose answers are SENT to the domain (external only): the answers of the people leave the system. */
+  sent_questions?: string[];
+  /** datahub: the name of the table. internal: what the API shows. external: the domain. */
   table: string | null;
   columns: string[];
   conditions: { column: string; op: string; value?: unknown }[];
@@ -585,6 +617,23 @@ export async function exposureOf(ctx: Db, cfg: FormConfig): Promise<{ items: Exp
   for (const s of cfg.sources ?? []) {
     const keys = used.get(s.id);
     if (!keys) continue;
+    if (s.kind === "external") {
+      const fields = s.fields.filter((x) => keys.has(x.key));
+      const label = new Map(questionsOf(cfg).map((q) => [q.id, q.label || q.id] as const));
+      items.push({
+        source_id: s.id,
+        name: s.name,
+        kind: "external",
+        table: hostOf(s.url) ?? s.url,
+        columns: fields.map((x) => x.label || x.path),
+        conditions: [],
+        params: s.params.filter((p) => p.question_id).map((p) => ({ column: p.name, op: "eq", required: p.required === true })),
+        unfiltered: false,
+        sent_questions: sentQuestionIds(s).map((id) => label.get(id) ?? id),
+      });
+      structure.push({ id: s.id, k: "e", url: s.url, method: s.method, query: s.query, headers: s.headers, body: s.body ?? null, params: s.params, key: !!s.credential_id, fields: fields.map((x) => x.path).sort() });
+      continue;
+    }
     if (s.kind === "internal") {
       const fields = s.fields.filter((x) => keys.has(x.key));
       const api = internalApiOf(s.operation);
@@ -674,18 +723,33 @@ export async function guardSourceChange(ctx: Db & { actor: Actor }, f: FormRow, 
   if (stableJson(before) === stableJson(after)) return;
   if (ctx.actor.userId !== f.ownerId) throw new AppError("forbidden", "Chỉ chủ form mới thêm, sửa hay xoá nguồn dữ liệu.", { reason: "sources_owner_only" });
   const prior = new Map(before.map((s) => [s.id, stableJson(s)] as const));
-  for (const s of after) if (s.kind === "datahub" && s.table_id && prior.get(s.id) !== stableJson(s)) await sourceTable(ctx, f, s.table_id);
+  for (const s of after) {
+    if (prior.get(s.id) === stableJson(s)) continue;
+    if (s.kind === "datahub" && s.table_id) await sourceTable(ctx, f, s.table_id);
+    // A key belongs to ONE form: a JSON or a copy cannot point a source at the key of another form.
+    if (s.kind === "external" && s.credential_id && !(await loadCredential(ctx.db, f.id, s.credential_id))) throw new AppError("validation_error", "Key của nguồn \"" + s.name + "\" không có ở form này. Nhập lại key trên web.", { reason: "credential_not_found" });
+  }
 }
 
 /**
  * A config that comes from outside (a JSON, a copy) keeps its sources, but a table the person does not own is dropped ("Chọn lại bảng"): the column ids and conditions stay
  * so the person sees what was set, but the source cannot run until a table of theirs is chosen. Returns the sources that need it.
  */
-export async function dropForeignTables(ctx: Db, ownerId: string, cfg: FormConfig): Promise<{ cfg: FormConfig; reset: { source_id: string; name: string }[] }> {
+export async function dropForeignTables(ctx: Db, ownerId: string, cfg: FormConfig): Promise<{ cfg: FormConfig; reset: { source_id: string; name: string }[]; keyReset: { source_id: string; name: string }[] }> {
   const reset: { source_id: string; name: string }[] = [];
-  if (!cfg.sources?.length) return { cfg, reset };
+  const keyReset: { source_id: string; name: string }[] = [];
+  if (!cfg.sources?.length) return { cfg, reset, keyReset };
   const sources: Source[] = [];
   for (const s of cfg.sources) {
+    if (s.kind === "external") {
+      // A key never travels with a JSON or a copy: the person enters it again.
+      if (s.credential_id) {
+        keyReset.push({ source_id: s.id, name: s.name });
+        const { credential_id: _k, ...rest } = s;
+        sources.push(rest);
+      } else sources.push(s);
+      continue;
+    }
     if (s.kind !== "datahub" || !s.table_id) {
       sources.push(s);
       continue;
@@ -699,7 +763,7 @@ export async function dropForeignTables(ctx: Db, ownerId: string, cfg: FormConfi
       sources.push({ ...s, table_id: null });
     }
   }
-  return { cfg: { ...cfg, sources }, reset };
+  return { cfg: { ...cfg, sources }, reset, keyReset };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -710,11 +774,11 @@ export const LOOKUP = { perMinute: 30 };
 const lookupHits = new Map<string, number[]>();
 export const resetLookupState = () => lookupHits.clear();
 /** Counts one lookup of `key`; false when it is over the limit. */
-export function lookupAllowed(key: string): boolean {
+export function lookupAllowed(key: string, max: number = LOOKUP.perMinute): boolean {
   const now = Date.now();
   const list = (lookupHits.get(key) ?? []).filter((t) => now - t < 60_000);
   list.push(now);
   lookupHits.set(key, list);
   if (lookupHits.size > 5000) for (const [k, v] of lookupHits) if (v.every((t) => now - t >= 60_000)) lookupHits.delete(k);
-  return list.length <= LOOKUP.perMinute;
+  return list.length <= max;
 }

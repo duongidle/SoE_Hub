@@ -25,6 +25,12 @@ export interface SafeFetchOptions {
   timeoutMs?: number;
   maxBytes?: number;
   maxRedirects?: number;
+  /** Only https on port 443, checked again at every redirect (the "API bên ngoài" of Form). */
+  httpsOnly?: boolean;
+  /** Names (any case) of headers that carry a key: dropped when a redirect leaves the origin. */
+  secretHeaders?: readonly string[];
+  /** Name of a URL parameter that carries a key: dropped when a redirect leaves the origin. */
+  secretQuery?: string;
   /** Tests only: addresses that may be called although they are internal (a local test server, `127.0.0.1`). Never set by a feature. */
   allowAddresses?: readonly string[];
 }
@@ -43,7 +49,7 @@ for (const [net4, bits] of [
   ["0.0.0.0", 8], ["10.0.0.0", 8], ["100.64.0.0", 10], ["127.0.0.0", 8], ["169.254.0.0", 16], ["172.16.0.0", 12], ["192.0.0.0", 24], ["192.0.2.0", 24],
   ["192.168.0.0", 16], ["198.18.0.0", 15], ["198.51.100.0", 24], ["203.0.113.0", 24], ["224.0.0.0", 4], ["240.0.0.0", 4],
 ] as const) blocked.addSubnet(net4, bits, "ipv4");
-for (const [net6, bits] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8], ["2001:db8::", 32], ["64:ff9b::", 96], ["100::", 64]] as const) blocked.addSubnet(net6, bits, "ipv6");
+for (const [net6, bits] of [["::", 128], ["::1", 128], ["fc00::", 7], ["fe80::", 10], ["ff00::", 8], ["2001:db8::", 32], ["64:ff9b::", 96], ["100::", 64], ["::", 96], ["2002::", 16], ["2001::", 32]] as const) blocked.addSubnet(net6, bits, "ipv6");
 
 /** The IPv4 inside an IPv4-mapped IPv6 address (`::ffff:127.0.0.1` or `::ffff:7f00:1`), else null. */
 function mappedV4(address: string): string | null {
@@ -140,6 +146,8 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
   let body = options.body;
   for (let hop = 0; ; hop++) {
     if (url.protocol !== "http:" && url.protocol !== "https:") throw new SafeFetchError("invalid_url", "Chỉ gọi được địa chỉ http:// hoặc https://.");
+    if (options.httpsOnly && (url.protocol !== "https:" || (url.port !== "" && url.port !== "443"))) throw new SafeFetchError("invalid_url", "Chỉ gọi được địa chỉ https:// qua cổng 443.");
+    if (url.username || url.password) throw new SafeFetchError("invalid_url", "Địa chỉ không được chứa tên đăng nhập hay mật khẩu.");
     const left = deadline - Date.now();
     if (left <= 0) throw new SafeFetchError("timeout", "Hết thời gian gọi.");
     const res = await once(url, { method, headers, body, timeoutMs: left, maxBytes: options.maxBytes ?? 1024 * 1024, allow: options.allowAddresses ?? [] });
@@ -152,7 +160,11 @@ export async function safeFetch(rawUrl: string, options: SafeFetchOptions = {}):
     } catch {
       throw new SafeFetchError("invalid_url", "Địa chỉ chuyển hướng không hợp lệ.");
     }
-    if (next.origin !== url.origin) headers = Object.fromEntries(Object.entries(headers).filter(([k]) => !SENSITIVE_ON_REDIRECT.includes(k)));
+    if (next.origin !== url.origin) {
+      const secret = new Set([...SENSITIVE_ON_REDIRECT, ...(options.secretHeaders ?? []).map((h) => h.toLowerCase())]);
+      headers = Object.fromEntries(Object.entries(headers).filter(([k]) => !secret.has(k)));
+      if (options.secretQuery) next.searchParams.delete(options.secretQuery);
+    }
     if (res.status === 303 || ((res.status === 301 || res.status === 302) && method === "POST")) {
       method = "GET";
       body = undefined;

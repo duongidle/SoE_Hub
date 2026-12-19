@@ -31,6 +31,8 @@ export interface FormIssue {
   column?: string;
   /** The data source the problem is about (7S-2). */
   source_id?: string;
+  /** `warning`: shown to the owner, does not stop publishing. */
+  severity?: "warning";
 }
 
 export const FormOut = z.object({
@@ -392,7 +394,8 @@ export async function publishForm(ctx: Ctx, formId: string, o: { confirm_exposur
   const issues = checkPublish(f.draft, cols, !!f.tableId, f.access);
   // The sources against the database (tables of the owner, columns, operators): the same check as on save and on every run (design module7 7S-2).
   issues.push(...(await checkSources(ctx, f, f.draft)));
-  if (issues.length) throw new AppError("validation_error", `Chưa xuất bản được: ${issues[0]!.message}`, { issues });
+  const blocking = issues.filter((x) => x.severity !== "warning");
+  if (blocking.length) throw new AppError("validation_error", `Chưa xuất bản được: ${blocking[0]!.message}`, { issues: blocking });
   // A public form that shows data of a source to strangers needs the owner's confirmation of exactly what it shows.
   const confirmed = f.access === "public" ? await exposureGate(ctx, f, [{ scope: "draft", cfg: f.draft }], o.confirm_exposure) : [];
   if (f.tableId) {

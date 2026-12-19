@@ -1,0 +1,20 @@
+meta {
+  name: form.admin.source_settings.get
+  type: http
+  seq: 56
+}
+
+get {
+  url: {{baseUrl}}/api/v1/form-admin/source-settings
+  body: none
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+}
+
+docs {
+  Admin: công tắc API bên ngoài của toàn hệ thống và công tắc từng API nội bộ cho nguồn dữ liệu của form.
+  Quyền: `system:setting:read`.
+}

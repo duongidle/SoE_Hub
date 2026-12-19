@@ -1,0 +1,29 @@
+meta {
+  name: form.source.probe
+  type: http
+  seq: 55
+}
+
+post {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/sources/probe
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "source": {},
+    "samples": {}
+  }
+}
+
+docs {
+  Gọi thử một API bên ngoài với giá trị mẫu: tìm danh sách kết quả và liệt kê mọi trường (cả trường lồng nhau, dạng khach_hang.ten), đoán kiểu, trả vài giá trị mẫu.
+  Quyền: `form:form:create`.
+}

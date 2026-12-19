@@ -40,7 +40,7 @@
 
 | Việc | Thiết kế gốc | Lý do dời / khi nào cần |
 |---|---|---|
-| Nguồn dữ liệu, phần chưa làm sau 7S-2: **API bên ngoài** (key mã hoá, chặn địa chỉ nội bộ, 10 s, 1 MB, cache 60 s, 30 lần/phút) và công tắc tắt API ngoài; ảnh từ cột Đính kèm hoặc API ngoài qua server; chèn `{trường}` vào chữ; cột "Mã kết quả đã chọn" của bảng đích; thống kê số lần tra cứu; màu của giá trị chọn trong kết quả. (Đã làm ở 7S-2: nguồn Datahub, API nội bộ, khối kết quả, biến thể, tự điền, câu chỉ dùng cho nguồn, hộp xác nhận lộ dữ liệu.) | mục 2.5–2.8 | Bản đầu chỉ cần nguồn Datahub và API nội bộ |
+| Nguồn dữ liệu, phần chưa làm sau 7S-4A (server của API bên ngoài đã xong 19/12; còn web 7S-4B): ảnh từ cột Đính kèm hoặc API ngoài qua server; chèn `{trường}` vào chữ; cột "Mã kết quả đã chọn" của bảng đích; thống kê số lần tra cứu; màu của giá trị chọn trong kết quả. (Đã làm ở 7S-4A: API bên ngoài ở máy chủ, key mã hoá, chặn địa chỉ nội bộ, "Gọi thử", công tắc Admin. Kiểu `image` của trường API ngoài dời sang đây. Đã làm ở 7S-2: nguồn Datahub, API nội bộ, khối kết quả, biến thể, tự điền, câu chỉ dùng cho nguồn, hộp xác nhận lộ dữ liệu.) | mục 2.5–2.8 | Bản đầu chỉ cần nguồn Datahub và API nội bộ |
 | Bảng lựa chọn (mỗi tiêu chí một cột Một lựa chọn) | mục 2.3 | Khi cần phiếu dạng lưới trên form |
 | Nhảy trang theo câu trả lời; xem trước "đi thử từng nhánh" | mục 2.4 | Khi form dài nhiều nhánh |
 | Ô "Tạo link điền sẵn" trong trình soạn (điền sẵn qua link vẫn chạy) | mục 2.3b | Khi người dùng cần |

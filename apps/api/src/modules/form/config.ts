@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { FilterSchema, type FilterNode } from "@soe/shared";
+import { FIELD_TYPES, PARAM_NAME, PATH_PATH, templateProblems } from "./external-request";
 
 /** `soe-form/1`: the configuration of a form (design module7 8). One JSON document, kept as the draft and copied into `form_versions` on publish. */
 export const FORM_SCHEMA = "soe-form/1";
@@ -175,6 +176,21 @@ function sourceIdIssues(sources: Source[], ctx: z.RefinementCtx): void {
   sources.forEach((s, i) => {
     if (ids.has(s.id)) ctx.addIssue({ code: "custom", path: ["sources", i, "id"], message: `Mã nguồn "${s.id}" bị trùng.` });
     ids.add(s.id);
+    if (s.kind === "external") {
+      const bad = (path: (string | number)[], message: string) => ctx.addIssue({ code: "custom", path: ["sources", i, ...path], message });
+      for (const m of templateProblems(s)) bad(["url"], m);
+      const names = new Set<string>();
+      s.params.forEach((p, j) => {
+        if (!PARAM_NAME.test(p.name)) bad(["params", j, "name"], "Tên tham số gồm chữ thường, số và _, bắt đầu bằng chữ.");
+        if (names.has(p.name)) bad(["params", j, "name"], "Tên tham số \"" + p.name + "\" bị trùng.");
+        names.add(p.name);
+      });
+      if (s.list_path !== "" && !PATH_PATH.test(s.list_path)) bad(["list_path"], "Đường dẫn tới danh sách kết quả không hợp lệ (dạng data.items).");
+      if (s.id_path !== undefined && !PATH_PATH.test(s.id_path)) bad(["id_path"], "Đường dẫn tới trường mã không hợp lệ.");
+      s.fields.forEach((fl, j) => {
+        if (!PATH_PATH.test(fl.path)) bad(["fields", j, "path"], "Đường dẫn của trường không hợp lệ (dạng khach_hang.ten).");
+      });
+    }
     const keys = new Set<string>();
     s.fields.forEach((fl, j) => {
       if (keys.has(fl.key)) ctx.addIssue({ code: "custom", path: ["sources", i, "fields", j, "key"], message: `Khoá trường "${fl.key}" bị trùng trong nguồn.` });
@@ -221,7 +237,7 @@ export type Quiz = z.infer<typeof QuizSchema>;
 // data sources (design module7 2.5-2.8, 7S-2). The ONE schema of a source; what leaves the server is made by `publicConfig`.
 // ---------------------------------------------------------------------------------------------
 
-export const SOURCE_KINDS = ["datahub", "internal"] as const;
+export const SOURCE_KINDS = ["datahub", "internal", "external"] as const;
 export const SOURCE_RUNS = ["auto", "button"] as const;
 export const SOURCE_LIMIT_MAX = 500;
 /** Operators a question may drive (design module7 2.5): the filter DSL of Module 0 without the ones that need no value or two values (a range is two questions: `gte` and `lte`). */
@@ -255,10 +271,32 @@ const InternalSourceSchema = z.strictObject({
   params: z.array(InternalParam).max(10).default([]),
   fields: z.array(z.strictObject({ key: SourceKey, label: Label100.default(""), path: z.string().max(60) })).max(30).default([]),
 });
-export const SourceSchema = z.discriminatedUnion("kind", [DatahubSourceSchema, InternalSourceSchema]);
+/**
+ * An API outside (design module7 2.5, 7S-4): an https address, the parameters of the URL and the body as TEMPLATES where `{name}` is a parameter (an answer, or a fixed value).
+ * An answer only reaches a value of the URL query, a value inside the JSON body or one segment of the path; never the domain, a header, a name. The key of the API is not here:
+ * `credential_id` points at a key kept (encrypted) in `form_source_credentials`, set on the web only.
+ */
+const ExternalSourceSchema = z.strictObject({
+  ...SourceBase,
+  kind: z.literal("external"),
+  url: z.string().trim().min(1).max(500),
+  method: z.enum(["GET", "POST"]).default("GET"),
+  query: z.array(z.strictObject({ name: z.string().max(60), value: z.string().max(300) })).max(20).default([]),
+  headers: z.array(z.strictObject({ name: z.string().max(60), value: z.string().max(300) })).max(10).default([]),
+  body: z.union([z.record(z.string(), z.unknown()), z.array(z.unknown())]).optional(),
+  /** Where the list of results is in the JSON (`data.items`); empty = the JSON itself is the list. */
+  list_path: z.string().max(200).default(""),
+  /** The field that identifies a result. Without it a locked question cannot be checked by the server. */
+  id_path: z.string().max(200).optional(),
+  fields: z.array(z.strictObject({ key: SourceKey, label: Label100.default(""), path: z.string().max(200), type: z.enum(FIELD_TYPES).default("text") })).max(60).default([]),
+  params: z.array(InternalParam).max(10).default([]),
+  credential_id: z.uuid().optional(),
+});
+export const SourceSchema = z.discriminatedUnion("kind", [DatahubSourceSchema, InternalSourceSchema, ExternalSourceSchema]);
 export type Source = z.infer<typeof SourceSchema>;
 export type DatahubSource = z.infer<typeof DatahubSourceSchema>;
 export type InternalSource = z.infer<typeof InternalSourceSchema>;
+export type ExternalSource = z.infer<typeof ExternalSourceSchema>;
 
 export const FormConfigSchema = z
   .looseObject({

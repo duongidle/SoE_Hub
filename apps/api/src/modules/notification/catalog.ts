@@ -47,6 +47,7 @@ export const NOTIFICATION_TYPES = {
   formTaskPending: "form.task.pending",
   formTaskFailed: "form.task.failed",
   formQuestionOff: "form.question.off",
+  formSourceFailing: "form.source.failing",
   postPending: "post.pending",
   postApproved: "post.approved",
   postReturned: "post.returned",
@@ -588,6 +589,9 @@ defineNotification({ type: NOTIFICATION_TYPES.automationMessage, category: "auto
 defineNotification({ type: NOTIFICATION_TYPES.automationRunFailed, category: "automation", label: "Automation chạy lỗi", description: "Một lượt chạy của automation của bạn bị lỗi (tối đa một thông báo mỗi giờ cho mỗi automation).", listed: true, selfNotify: true, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.automationPaused, category: "automation", label: "Automation tự tạm dừng", description: "Automation vượt trần số lượt chạy mỗi giờ nên tự tạm dừng.", listed: true, mandatory: true, priority: "important", selfNotify: true, render: () => null });
 defineNotification({ type: NOTIFICATION_TYPES.feedbackUpdate, category: "feedback", label: "Góp ý của bạn có cập nhật", description: "Góp ý bạn gửi có trả lời mới hoặc đổi trạng thái.", listed: true, render: () => null });
+
+/** An "API bên ngoài" source of a form failed 5 times in a row (design module7 2.5, 7S-4); sent to the owner of the form, at most once a day for each source. */
+defineNotification({ type: NOTIFICATION_TYPES.formSourceFailing, category: "form", label: "API bên ngoài của form lỗi liên tiếp", description: "Nguồn dữ liệu \"API bên ngoài\" của form bạn lỗi nhiều lần liên tiếp (tối đa một thông báo mỗi ngày cho mỗi nguồn). Form vẫn gửi được.", priority: "important", render: () => null });
 
 /** A column a question writes to was deleted: the question is switched off and the owner must know (design module7 1.3, mandatory). */
 defineNotification({
