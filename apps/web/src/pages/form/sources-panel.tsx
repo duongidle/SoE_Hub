@@ -53,7 +53,7 @@ export function SourcesPanel({ cfg, owner, types, issues, onEdit, onAdd, onRemov
                 <ChevronDown size={14} aria-hidden className={cn("shrink-0 text-muted-foreground transition-transform", !on && "-rotate-90")} />
                 <span className="min-w-0 flex-1 truncate text-sm font-semibold" data-testid="source-name-label">{s.name}</span>
                 {issues.has(s.id) && <Badge tone="bad">Cần sửa</Badge>}
-                <Badge>{s.kind === "datahub" ? "Bảng" : "Bài"}</Badge>
+                <Badge>{s.kind === "datahub" ? "Bảng" : s.kind === "external" ? "API" : "Bài"}</Badge>
               </button>
               {owner && (
                 <>

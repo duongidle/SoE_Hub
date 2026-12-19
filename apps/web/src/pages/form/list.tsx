@@ -235,12 +235,12 @@ export function FormListPage() {
   const refresh = () => void qc.invalidateQueries({ queryKey: ["forms"] });
   const nav = useNavigate();
   const clone = useMutation({
-    mutationFn: (f: FormBrief) => api<{ form_id: string; source_issues?: { source_id: string }[] }>("POST", `/forms/${f.id}/clone`, {}),
+    mutationFn: (f: FormBrief) => api<{ form_id: string; source_issues?: { source_id: string; reason?: string }[] }>("POST", `/forms/${f.id}/clone`, {}),
     onSuccess: (r) => {
       notify.ok("Đã nhân bản form");
       refresh();
       const first = r.source_issues?.[0];
-      if (first) { notify.info("Chọn lại bảng cho nguồn dữ liệu."); void nav({ to: "/form/$id", params: { id: r.form_id }, search: { nguon: first.source_id } as never }); }
+      if (first) { notify.info(first.reason === "key_needed" ? "Nhập lại key cho nguồn dữ liệu." : "Chọn lại bảng cho nguồn dữ liệu."); void nav({ to: "/form/$id", params: { id: r.form_id }, search: { nguon: first.source_id } as never }); }
     },
   });
   const rm = useMutation({ mutationFn: (f: FormBrief) => api("DELETE", `/forms/${f.id}`), onSuccess: () => { setDel(null); notify.ok("Đã chuyển vào thùng rác"); refresh(); } });

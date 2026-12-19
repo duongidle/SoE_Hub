@@ -162,7 +162,7 @@ export function SettingsTab({ form, cfg, change, reload, reloadDraft, flush, goT
   const graders = useMutation({ mutationFn: (ids: string[]) => api("PATCH", `/forms/${form.id}`, { options: { ...form.options, graders: ids } }), onSuccess: reload });
   const [json, setJson] = useState("");
   const exp = useMutation({ mutationFn: async () => { await flush(); return api<unknown>("GET", `/forms/export?form_id=${form.id}`); }, onSuccess: (r) => setJson(JSON.stringify(r, null, 2)) });
-  const imp = useMutation({ mutationFn: async () => { let parsed: unknown; try { parsed = JSON.parse(json); } catch { throw new Error("JSON không hợp lệ."); } return api<{ source_issues?: { source_id: string }[] }>("PUT", `/forms/${form.id}/json`, { json: parsed }); }, onSuccess: async (r) => { notify.ok("Đã nhập JSON vào bản nháp"); const first = r.source_issues?.[0]; if (first) { notify.info("Chọn lại bảng cho nguồn dữ liệu."); onSource?.(first.source_id); } await reloadDraft(); } });
+  const imp = useMutation({ mutationFn: async () => { let parsed: unknown; try { parsed = JSON.parse(json); } catch { throw new Error("JSON không hợp lệ."); } return api<{ source_issues?: { source_id: string; reason?: string }[] }>("PUT", `/forms/${form.id}/json`, { json: parsed }); }, onSuccess: async (r) => { notify.ok("Đã nhập JSON vào bản nháp"); const first = r.source_issues?.[0]; if (first) { notify.info(first.reason === "key_needed" ? "Nhập lại key cho nguồn dữ liệu." : "Chọn lại bảng cho nguồn dữ liệu."); onSource?.(first.source_id); } await reloadDraft(); } });
   const isPublic = form.access === "public";
   // The server refuses a quiz on a public form (quiz_public); a quiz already on can still be turned off.
   const quizLocked = isPublic && !quiz.enabled;

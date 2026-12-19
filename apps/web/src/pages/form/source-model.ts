@@ -5,7 +5,7 @@ import { type Block, flat, type FormConfig, insertBlock, isEmptyAnswer, mapBlock
 export const TEMP_ID = "__field";
 export interface FieldMeta { key: string; label: string; type: string; options?: { name: string; color: string | null }[] }
 export interface LookupItem { id: string; values: Record<string, unknown> }
-export interface LookupResult { status: "ok" | "incomplete" | "error"; items: LookupItem[]; fields: FieldMeta[]; total: number | null; next_cursor: string | null; missing: string[]; message: string | null; detail?: string | null }
+export interface LookupResult { status: "ok" | "incomplete" | "error"; items: LookupItem[]; fields: FieldMeta[]; total: number | null; next_cursor: string | null; missing: string[]; message: string | null; detail?: string | null; reason?: string | null }
 
 /** The id of a field of a source while it is dragged (a dnd-kit id). */
 export const fieldId = (sid: string, key: string) => "field:" + sid + ":" + key;
@@ -30,7 +30,7 @@ export function kindOfField(type: string): string {
 const LISTS = new Set(["multi_select", "set", "tags", "user", "relation", "attachment"]);
 const NUMBERS = new Set(["number", "currency", "percent", "auto_number", "rating"]);
 const DATES = new Set(["date", "datetime"]);
-const TEXTS = new Set(["text", "long_text", "email", "phone", "url", "single_select", "enum"]);
+const TEXTS = new Set(["text", "long_text", "email", "phone", "url", "single_select", "enum", "label"]);
 /** A field may be the choices of a "Một lựa chọn" question: one plain value per result (text, a choice, a number). */
 export const choiceFits = (q: Question, type: string): boolean => q.input === "single_select" && !q.autofill && !q.options_from && !LISTS.has(type) && type !== "checkbox" && type !== "doc";
 /** A field may fill a question: the value must go into the kind of the answer. */

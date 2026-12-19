@@ -8,12 +8,15 @@ import { Button, Input, Modal, Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
 import { Switch } from "@/components/ui/switch";
 import { ApiError, api } from "@/lib/api";
-import { FilterEditor } from "@/pages/datahub/filter-editor";
+import { COMPACT_COND_GRID, FilterEditor } from "@/pages/datahub/filter-editor";
+import { Tip } from "@/components/ui/tooltip";
 import type { Column } from "@/lib/datahub/types";
 import { cn } from "@/lib/utils";
 import { metaOf } from "./kinds";
 import { type FormConfig, type SourceDef, type SourceParam } from "./model";
 import { Fld, Hint } from "./panel-parts";
+import { ExternalForm } from "./source-external";
+import { externalError, parseBody, tidyExternal } from "./external-model";
 import { valueText } from "./result-block";
 import { kindOfField, type LookupResult, newFieldKey, OP_LABEL, PARAM_INPUT_LIST, questionList } from "./source-model";
 import { type SrcApi, type SrcColumn, useInternalApis, useSourceColumns, useSourceTables } from "./source-api";
@@ -22,6 +25,12 @@ import { questionTitle } from "./names";
 /** A label above a group of buttons (a label element would press the first button when its text is clicked). */
 export const Group = ({ label, children }: { label: string; children: React.ReactNode }) => <div className="flex min-w-0 flex-col gap-1.5"><span className="text-xs font-medium text-muted-foreground">{label}</span>{children}</div>;
 const SECTION = "flex flex-col gap-2";
+const LINK = "flex min-h-9 cursor-pointer items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline";
+const ICON_BTN = "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted";
+const plain = (t: string) => t.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").trim().toLowerCase();
+const sameText = (a: string, b: string) => plain(a) === plain(b);
+/** The column with the same name as a question (no matter capitals or accents), if there is one. */
+const sameName = (cols: SrcColumn[], title: string): SrcColumn | undefined => cols.find((c) => sameText(c.name, title));
 const H = "m-0 text-sm font-semibold";
 const LIST_RESULTS = 5;
 
@@ -45,12 +54,13 @@ function Check({ on, label, sub, disabled, onChange, testid }: { on: boolean; la
   );
 }
 
-function blank(kind: "datahub" | "internal", id: string, name: string): SourceDef {
+function blank(kind: "datahub" | "internal" | "external", id: string, name: string): SourceDef {
+  if (kind === "external") return { id, name, kind, url: "", method: "GET", query: [], headers: [], list_path: "", params: [], fields: [], limit: 50, run: "auto" };
   return kind === "datahub" ? { id, name, kind, table_id: null, params: [], sort: [], fields: [], limit: 50, run: "auto" } : { id, name, kind, operation: "", params: [], fields: [], limit: 50, run: "auto" };
 }
 
-export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose }: {
-  cfg: FormConfig; source: SourceDef; formId: string; tableIssue?: boolean; onSave: (s: SourceDef) => Promise<void>; onClose: () => void;
+export function SourceEditor({ cfg, source, formId, tableIssue, keyIssue, onSave, onClose }: {
+  cfg: FormConfig; source: SourceDef; formId: string; tableIssue?: boolean; keyIssue?: boolean; onSave: (s: SourceDef) => Promise<void>; onClose: () => void;
 }) {
   const [s, setS] = useState<SourceDef>(source);
   const [sample, setSample] = useState<Record<string, unknown>>({});
@@ -62,14 +72,18 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
   const usable = columns.filter((c) => c.usable);
   const api_ = apis.data?.find((a) => a.operation === s.operation);
   const patch = (p: Partial<SourceDef>) => setS((x) => ({ ...x, ...p }));
-  const save = useMutation({ mutationFn: () => onSave({ ...s, name: s.name.trim() }) });
+  const [bodyText, setBodyText] = useState(() => (source.body === undefined ? "" : JSON.stringify(source.body, null, 2)));
+  /** What is saved or sent for a trial: an external source has its parameters tidied and its body read from the text. */
+  const made = (name: string): SourceDef => (s.kind === "external" ? { ...tidyExternal(s, bodyText), name, body: parseBody(bodyText) ?? undefined } : { ...s, name });
+  const save = useMutation({ mutationFn: () => onSave(made(s.name.trim())) });
   const preview = useMutation({
-    mutationFn: () => api<LookupResult>("POST", "/forms/" + formId + "/sources/preview", { source_id: s.id, answers: sample, source: { ...s, name: s.name.trim() || "Nguồn" } }),
+    mutationFn: () => api<LookupResult>("POST", "/forms/" + formId + "/sources/preview", { source_id: s.id, answers: sample, source: made(s.name.trim() || "Nguồn") }),
   });
+  const [tried, setTried] = useState(false); // an error about a field that is still empty shows only after Lưu or a trial
   const err = save.error ?? preview.error;
   const errText = err instanceof ApiError ? err.message : err ? "Không kết nối được máy chủ." : null;
 
-  const setKind = (k: "datahub" | "internal") => { if (k !== s.kind) setS(blank(k, s.id, s.name)); };
+  const setKind = (k: "datahub" | "internal" | "external") => { if (k !== s.kind) setS(blank(k, s.id, s.name)); };
   const setTable = (id: string) => {
     setS({ ...blank("datahub", s.id, s.name), table_id: id || null, limit: s.limit, run: s.run });
   };
@@ -98,17 +112,17 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
 
   const setParam = (i: number, p: Partial<SourceParam>) => setS((x) => ({ ...x, params: x.params.map((q, j) => (j === i ? { ...q, ...p } : q)) }));
   const colOf = (key?: string) => columns.find((c) => c.key === key);
-  const problem = !s.name.trim() ? "Đặt tên cho nguồn." : s.kind === "datahub" ? (!s.table_id ? "Chọn bảng." : s.fields.length === 0 ? "Tích ít nhất một trường." : null) : !s.operation ? "Chọn nguồn bài." : s.fields.length === 0 ? "Tích ít nhất một trường." : null;
+  const problem = !s.name.trim() ? "Đặt tên cho nguồn." : s.kind === "datahub" ? (!s.table_id ? "Chọn bảng." : s.fields.length === 0 ? "Tích ít nhất một trường." : null) : s.kind === "external" ? (!s.url?.trim() ? "Nhập địa chỉ API." : !/^https:\/\//i.test(s.url.trim()) ? "Địa chỉ phải bắt đầu bằng https://" : s.method === "POST" && parseBody(bodyText) === null ? "JSON chưa đúng." : s.fields.length === 0 ? "Gọi thử rồi tích ít nhất một trường." : null) : !s.operation ? "Chọn nguồn bài." : s.fields.length === 0 ? "Tích ít nhất một trường." : null;
   const needsSample = s.params.filter((p) => p.question_id);
 
   return (
     <Modal title={source.fields.length || source.table_id || source.operation ? "Sửa nguồn dữ liệu" : "Thêm nguồn dữ liệu"} open onClose={onClose} maxWidth="max-w-2xl" fixedHeader
       footer={
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span role="alert" className="min-w-0 flex-1 text-sm text-bad [overflow-wrap:anywhere]" data-testid="source-error">{errText}</span>
+          <span role="alert" className="min-w-0 flex-1 text-sm text-bad [overflow-wrap:anywhere]" data-testid="source-error">{errText ?? (tried ? problem : null)}</span>
           <div className="flex gap-2">
             <Button variant="secondary" onClick={onClose}>Huỷ</Button>
-            <Button onClick={() => save.mutate()} loading={save.isPending} disabled={!!problem} disabledReason={problem ?? undefined} data-testid="source-save">Lưu nguồn</Button>
+            <Button onClick={() => (problem ? setTried(true) : save.mutate())} loading={save.isPending} data-testid="source-save">Lưu nguồn</Button>
           </div>
         </div>
       }>
@@ -116,11 +130,13 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
         <div className="grid gap-3 sm:grid-cols-2">
           <Fld label="Tên nguồn"><Input value={s.name} maxLength={100} placeholder="Ví dụ: Khách hàng" onChange={(e) => patch({ name: e.target.value })} data-testid="source-name" /></Fld>
           <Group label="Lấy dữ liệu từ">
-            <Segmented label="Loại nguồn" value={s.kind} onChange={setKind} items={[{ value: "datahub", label: "Bảng Datahub", testid: "source-kind-datahub" }, { value: "internal", label: "Bài Knowledge", testid: "source-kind-internal" }]} />
+            <Segmented label="Loại nguồn" value={s.kind} onChange={setKind} items={[{ value: "datahub", label: "Bảng Datahub", testid: "source-kind-datahub" }, { value: "internal", label: "Bài Knowledge", testid: "source-kind-internal" }, { value: "external", label: "API bên ngoài", testid: "source-kind-external" }]} />
           </Group>
         </div>
 
-        {s.kind === "datahub" ? (
+        {s.kind === "external" ? (
+          <ExternalForm s={s} setS={setS} formId={formId} questions={questions} bodyText={bodyText} setBodyText={setBodyText} sample={sample} setSample={setSample} keyIssue={!!keyIssue} tried={tried} />
+        ) : s.kind === "datahub" ? (
           <>
             <Fld label="Bảng">
               <Select value={s.table_id ?? ""} onChange={(e) => setTable(e.target.value)} aria-label="Bảng" data-testid="source-table">
@@ -142,48 +158,63 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
                   </div>
                 </section>
 
-                <section className={SECTION}>
-                  <h3 className={H}>Lọc theo câu hỏi</h3>
+                <section className={SECTION} data-testid="source-params">
+                  <h3 className={H}>Lọc theo câu trả lời</h3>
+                  {s.params.length > 0 && (
+                    <div className={cn("hidden gap-2 text-xs font-medium text-muted-foreground sm:grid", COMPACT_COND_GRID)} aria-hidden>
+                      <span>Cột trong bảng</span><span>Điều kiện</span><span>Câu hỏi</span>
+                      <Tip label="Chưa trả lời câu này thì chưa hiện kết quả"><span className="cursor-help text-center underline decoration-dotted underline-offset-2">Bắt buộc</span></Tip>
+                      <span />
+                    </div>
+                  )}
                   {s.params.map((p, i) => {
                     const q = questions.find((x) => x.id === p.question_id);
                     const col = colOf(p.column_id);
                     const colsFor = usable.filter((c) => !q || (c.param_ops[q.input] ?? []).length > 0);
                     const ops = q && col ? col.param_ops[q.input] ?? [] : [];
+                    const pickQuestion = (id: string) => {
+                      const nq = questions.find((x) => x.id === id);
+                      const same = nq ? sameName(usable, questionTitle(nq)) : undefined;
+                      const c = col && nq && (col.param_ops[nq.input] ?? []).length > 0 ? col : same && (same.param_ops[nq!.input] ?? []).length > 0 ? same : undefined;
+                      setParam(i, { question_id: id, column_id: c?.key ?? "", op: c && nq ? ((c.param_ops[nq.input] ?? []).includes(p.op ?? "") ? p.op : c.param_ops[nq.input]![0]) : "" });
+                    };
+                    const pickColumn = (key: string) => {
+                      const c = colOf(key);
+                      const nq = q && c && (c.param_ops[q.input] ?? []).length > 0 ? q : undefined;
+                      const guess = nq ?? (c ? questions.find((x) => (c.param_ops[x.input] ?? []).length > 0 && sameText(questionTitle(x), c.name)) : undefined);
+                      setParam(i, { column_id: key, question_id: guess?.id ?? "", op: guess && c ? ((c.param_ops[guess.input] ?? []).includes(p.op ?? "") ? p.op : c.param_ops[guess.input]![0]) : "" });
+                    };
                     return (
-                      <div key={i} className="relative grid gap-2 rounded-xl border border-border-soft p-2.5 pr-10 sm:grid-cols-3" data-testid="source-param">
-                        <button type="button" aria-label="Bỏ điều kiện" onClick={() => setS((x) => ({ ...x, params: x.params.filter((_, j) => j !== i) }))} className="absolute right-1 top-1 inline-flex size-8 cursor-pointer items-center justify-center rounded-lg text-muted-foreground hover:bg-muted"><X size={14} aria-hidden /></button>
-                        <Fld label="Câu hỏi">
-                          <Select value={p.question_id ?? ""} aria-label="Câu hỏi" data-testid="param-question" onChange={(e) => { const nq = questions.find((x) => x.id === e.target.value); const ok = nq && col && (col.param_ops[nq.input] ?? []).length > 0; setParam(i, { question_id: e.target.value, ...(ok ? { op: (col!.param_ops[nq!.input] ?? []).includes(p.op ?? "") ? p.op : col!.param_ops[nq!.input]![0] } : { column_id: "", op: "" }) }); }}>
-                            <option value="">Chọn câu…</option>
-                            {questions.map((x) => <option key={x.id} value={x.id}>{questionTitle(x)}</option>)}
-                          </Select>
-                        </Fld>
-                        <Fld label="Cột">
-                          <Select value={p.column_id ?? ""} aria-label="Cột" data-testid="param-column" disabled={!q} onChange={(e) => { const c = colOf(e.target.value); const o = q && c ? c.param_ops[q.input] ?? [] : []; setParam(i, { column_id: e.target.value, op: o[0] ?? "" }); }}>
-                            <option value="">Chọn cột…</option>
-                            {colsFor.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
-                          </Select>
-                        </Fld>
-                        <Fld label="Phép so sánh">
-                          <Select value={p.op ?? ""} aria-label="Phép so sánh" data-testid="param-op" disabled={ops.length === 0} onChange={(e) => setParam(i, { op: e.target.value })}>
-                            {ops.length === 0 && <option value="">—</option>}
-                            {ops.map((o) => <option key={o} value={o}>{OP_LABEL[o] ?? o}</option>)}
-                          </Select>
-                        </Fld>
-                        <div className="sm:col-span-3"><Switch checked={!!p.required} onChange={(v) => setParam(i, { required: v })} label="Bắt buộc điền câu này mới tra cứu" testid="param-required" /></div>
+                      <div key={i} className={cn("grid gap-2 border-b border-border-soft pb-2 sm:items-center sm:border-0 sm:pb-0", COMPACT_COND_GRID)} data-testid="source-param">
+                        <Select value={p.column_id ?? ""} aria-label="Cột trong bảng" data-testid="param-column" onChange={(e) => pickColumn(e.target.value)}>
+                          <option value="">Chọn cột…</option>
+                          {colsFor.map((c) => <option key={c.key} value={c.key}>{c.name}</option>)}
+                        </Select>
+                        <Select value={p.op ?? ""} aria-label="Điều kiện" data-testid="param-op" disabled={ops.length === 0} onChange={(e) => setParam(i, { op: e.target.value })}>
+                          {ops.length === 0 && <option value="">—</option>}
+                          {ops.map((o) => <option key={o} value={o}>{OP_LABEL[o] ?? o}</option>)}
+                        </Select>
+                        <Select value={p.question_id ?? ""} aria-label="Câu hỏi" title={q ? questionTitle(q) : undefined} data-testid="param-question" onChange={(e) => pickQuestion(e.target.value)}>
+                          <option value="">Chọn câu hỏi…</option>
+                          {questions.map((x) => <option key={x.id} value={x.id}>{questionTitle(x)}</option>)}
+                        </Select>
+                        <label className="flex min-h-9 items-center gap-2 text-sm sm:justify-center"><input type="checkbox" className="size-4 accent-primary" checked={!!p.required} onChange={(e) => setParam(i, { required: e.target.checked })} data-testid="param-required" /><span className="sm:sr-only">Bắt buộc</span></label>
+                        <button type="button" aria-label="Bỏ điều kiện" onClick={() => setS((x) => ({ ...x, params: x.params.filter((_, j) => j !== i) }))} className={cn(ICON_BTN, "justify-self-end")}><X size={14} aria-hidden /></button>
                       </div>
                     );
                   })}
-                  {s.params.length < 10 && questions.length > 0 && (
-                    <button type="button" className="flex min-h-9 cursor-pointer items-center gap-1.5 self-start text-sm font-medium text-primary hover:underline" onClick={() => setS((x) => ({ ...x, params: [...x.params, { question_id: "", column_id: "", op: "" }] }))} data-testid="param-add"><Plus size={14} aria-hidden />Thêm điều kiện</button>
+                  {questions.length === 0 ? <Hint>Thêm câu hỏi vào form trước.</Hint> : s.params.length < 10 && (
+                    <button type="button" className={LINK} data-testid="param-add" onClick={() => setS((x) => {
+                      const used = new Set(x.params.map((p) => p.question_id));
+                      const hit = questions.filter((q) => !used.has(q.id)).map((q) => ({ q, c: sameName(usable, questionTitle(q)) })).find((m) => m.c && (m.c.param_ops[m.q.input] ?? []).length > 0);
+                      return { ...x, params: [...x.params, hit ? { question_id: hit.q.id, column_id: hit.c!.key, op: hit.c!.param_ops[hit.q.input]![0] } : { question_id: "", column_id: "", op: "" }] };
+                    })}><Plus size={14} aria-hidden />Thêm điều kiện</button>
                   )}
-                  {questions.length === 0 && <Hint>Thêm câu hỏi vào form để lọc theo câu trả lời.</Hint>}
                 </section>
 
                 <section className={SECTION}>
-                  <h3 className={H}>Luôn lọc</h3>
-                  <p className="m-0 text-xs text-muted-foreground">Chỉ lấy các dòng thoả điều kiện, người điền không đổi được.</p>
-                  <div data-testid="source-fixed"><FilterEditor key={s.table_id} columns={usable.map(asColumn)} value={s.fixed as FilterNode | undefined} onChange={(n) => patch({ fixed: n })} idPrefix="source-fixed" /></div>
+                  <h3 className={H}>Bộ lọc cố định</h3>
+                  <div data-testid="source-fixed"><FilterEditor key={s.table_id} columns={usable.map(asColumn)} value={s.fixed as FilterNode | undefined} onChange={(n) => patch({ fixed: n })} idPrefix="source-fixed" compact valueHeader="Giá trị" /></div>
                 </section>
 
                 <section className={SECTION}>
@@ -260,19 +291,23 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
           </>
         )}
 
-        <section className="grid gap-3 sm:grid-cols-2">
-          <Fld label="Số kết quả tối đa"><Input type="number" min={1} max={500} value={s.limit ?? 50} onChange={(e) => patch({ limit: Math.max(1, Math.min(500, Number(e.target.value) || 50)) })} data-testid="source-limit" /></Fld>
-          <Group label="Khi nào chạy">
-            <Segmented label="Khi nào chạy" value={s.run ?? "auto"} onChange={(v) => patch({ run: v })} items={[{ value: "auto", label: "Tự động", testid: "source-run-auto" }, { value: "button", label: "Bấm nút Tra cứu", testid: "source-run-button" }]} />
-          </Group>
-        </section>
+        <div className="grid gap-5 sm:grid-cols-2">
+          <section className={SECTION}>
+            <h3 className={H}>Số kết quả tối đa</h3>
+            <Input type="number" min={1} max={500} value={s.limit ?? 50} aria-label="Số kết quả tối đa" onChange={(e) => patch({ limit: Math.max(1, Math.min(500, Number(e.target.value) || 50)) })} data-testid="source-limit" />
+          </section>
+          <section className={SECTION}>
+            <h3 className={H}>Cập nhật kết quả</h3>
+            <Segmented label="Cập nhật kết quả" value={s.run ?? "auto"} onChange={(v) => patch({ run: v })} items={[{ value: "auto", label: "Tự động", testid: "source-run-auto" }, { value: "button", label: "Khi bấm Tra cứu", testid: "source-run-button" }]} />
+          </section>
+        </div>
 
         <section className={cn(SECTION, "rounded-xl bg-muted/50 p-3")} data-testid="source-preview">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h3 className={H}>Kết quả thử</h3>
-            <Button variant="secondary" onClick={() => preview.mutate()} loading={preview.isPending} disabled={!!problem} data-testid="source-preview-run">Chạy thử</Button>
+            <Button variant="secondary" onClick={() => (problem ? setTried(true) : preview.mutate())} loading={preview.isPending} data-testid="source-preview-run">Chạy thử</Button>
           </div>
-          {needsSample.length > 0 && (
+          {needsSample.length > 0 && s.kind !== "external" && (
             <div className="grid gap-2 sm:grid-cols-2">
               {needsSample.map((p) => { const q = questions.find((x) => x.id === p.question_id); if (!q) return null; return (
                 <Fld key={p.question_id} label={questionTitle(q)}>
@@ -283,7 +318,7 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
             </div>
           )}
           {preview.data?.status === "incomplete" && <Hint>Điền các giá trị bắt buộc ở trên để chạy thử.</Hint>}
-          {preview.data?.status === "error" && <p className="m-0 text-sm text-bad [overflow-wrap:anywhere]" role="alert" data-testid="preview-error">{preview.data.detail || preview.data.message}</p>}
+          {preview.data?.status === "error" && <p className="m-0 text-sm text-bad [overflow-wrap:anywhere]" role="alert" data-testid="preview-error">{s.kind === "external" ? externalError(preview.data.reason, preview.data.detail || preview.data.message || "") : preview.data.detail || preview.data.message}</p>}
           {preview.data?.status === "ok" && (
             preview.data.items.length === 0 ? <p className="m-0 text-sm text-muted-foreground" data-testid="preview-empty">Không có kết quả.</p> : (
               <div className="overflow-x-auto rounded-lg border border-border-soft bg-card">

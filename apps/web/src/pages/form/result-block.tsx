@@ -77,6 +77,7 @@ export function Value({ type, v, clamp = true, options }: { type: string; v: unk
   if (isEmptyValue(v)) return <span className="text-muted-foreground">{EMPTY}</span>;
   // a choice has the color of its column when the server sent it (the same chip as the Datahub)
   const chip = (x: string, i: number) => { const at = options?.findIndex((o) => o.name === x) ?? -1; return at >= 0 ? <OptionChip key={i} option={{ id: x, name: x, color: options![at]!.color ?? undefined }} index={at} /> : <Badge key={i} tone="muted" className="max-w-full truncate">{x}</Badge>; };
+  if (type === "label") return <span className="flex flex-wrap gap-1">{(Array.isArray(v) ? v : [v]).map((x, i) => <Badge key={i} tone="muted" className="max-w-full truncate">{String(x)}</Badge>)}</span>;
   if ((type === "single_select" || type === "enum") && typeof v === "string") return chip(v, 0);
   if ((type === "multi_select" || type === "set" || type === "tags") && Array.isArray(v)) return <span className="flex flex-wrap gap-1">{v.map((x, i) => chip(String(x), i))}</span>;
   if (type === "checkbox") return <Badge tone={v === true ? "ok" : "muted"}>{v === true ? "Có" : "Không"}</Badge>;

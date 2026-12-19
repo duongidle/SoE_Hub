@@ -40,8 +40,8 @@ export function ExposureDialog({ details, action, busy, onConfirm, onClose }: { 
           <section key={i.source_id + i.name} className="flex flex-col gap-1.5 rounded-xl border border-border-soft p-3 text-sm" data-testid="exposure-item">
             <h3 className="m-0 text-sm font-semibold">{i.name}{i.table ? " · " + (i.kind === "datahub" ? "bảng " : i.kind === "external" ? "tên miền " : "") + i.table : ""}</h3>
             <p className="m-0"><span className="font-medium">{i.kind === "external" ? "Trường hiện ra:" : "Cột hiện ra:"}</span> <span className="[overflow-wrap:anywhere]">{i.columns.join(", ") || "—"}</span></p>
-            {i.conditions.length > 0 && <p className="m-0" data-testid="exposure-fixed">Chỉ các dòng có {i.conditions.map(condText).join(" và ")}</p>}
-            {i.params.length > 0 && <p className="m-0" data-testid="exposure-params">Người điền lọc được theo: {[...new Set(i.params.map((p) => p.column))].join(", ")}</p>}
+            {i.conditions.length > 0 && <p className="m-0" data-testid="exposure-fixed"><span className="font-medium">Bộ lọc cố định:</span> chỉ các dòng có {i.conditions.map(condText).join(" và ")}</p>}
+            {i.params.length > 0 && <p className="m-0" data-testid="exposure-params"><span className="font-medium">Lọc theo câu trả lời:</span> người điền lọc được theo {[...new Set(i.params.map((p) => p.column))].join(", ")}</p>}
             {i.kind === "external" && (i.sent_questions?.length ?? 0) > 0 && <p className="m-0 [overflow-wrap:anywhere]" data-testid="exposure-sent">Câu trả lời gửi tới {i.table}: {i.sent_questions!.join(", ")}</p>}
             {i.unfiltered && <p className="m-0 flex items-start gap-2 rounded-lg bg-bad-bg px-2.5 py-2 font-semibold text-bad" data-testid="exposure-unfiltered"><TriangleAlert size={16} className="mt-px shrink-0" aria-hidden />Người mở form xem được mọi dòng của bảng.</p>}
           </section>

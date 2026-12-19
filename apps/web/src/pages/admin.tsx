@@ -16,6 +16,7 @@ import { useUrlState } from "@/lib/use-url-state";
 import { LEVELS, TokenTable, menusText, type TokenRow } from "./account";
 import { isWorkloadKey } from "./workhub/workload/settings-model";
 import { WorkloadSettings } from "./workhub/workload/settings-card";
+import { FORM_SOURCE_SETTING_KEYS, FormSourceSettings } from "./form/source-admin";
 
 /* ------------------------------------------------------------------ shared pieces */
 
@@ -870,8 +871,9 @@ export function SettingsPage() {
           <Link to="/quan-tri/template-deal" className="font-medium text-primary underline">Template Quản lý Deal</Link>
         </CardContent>
       </Card>
+      <FormSourceSettings />
       <WorkloadSettings catalog={catalog.data ?? []} rows={rows.data?.data ?? []} loaded={!!catalog.data && !!rows.data} />
-      {catalog.data?.filter((c) => c.key !== DEAL_DEFAULTS_KEY && !isWorkloadKey(c.key)).map((c) => (
+      {catalog.data?.filter((c) => c.key !== DEAL_DEFAULTS_KEY && !isWorkloadKey(c.key) && !FORM_SOURCE_SETTING_KEYS.includes(c.key)).map((c) => (
         <SettingEditor key={c.key} def={c} row={rows.data?.data.find((r) => r.key === c.key)} loaded={!!rows.data} />
       ))}
     </div>

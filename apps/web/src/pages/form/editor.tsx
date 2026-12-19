@@ -238,7 +238,8 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   const types = useFieldTypes(cfg, ownerKnown);
   const sourceRows = cfg.sources ?? [];
   const issueSources = new Set(issues.map((i) => i.source_id).filter((x): x is string => !!x));
-  const openSource = (sid: string) => { setStep("design"); setSide("sources"); if (owner) setEditSource(sid); };
+  const [flagged, setFlagged] = useState<string | null>(null); // a source opened after a JSON import or a publish check: an external one has lost its key
+  const openSource = (sid: string) => { setStep("design"); setSide("sources"); setFlagged(sid); if (owner) setEditSource(sid); };
   const saveSource = async (s: SourceDef) => {
     const clean = cleanParams(s, cfg);
     const exists = sourceRows.some((x) => x.id === s.id);
@@ -373,7 +374,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
           <div className={view === "phone" ? "mx-auto w-[375px] max-w-full" : ""} data-testid="preview-frame"><FormRenderer config={cfg} answers={preview} onChange={setPreview} fallbackTitle={d.name} stack={view === "phone"} sources={previewCtx} /></div>
         </div>
       </Modal>
-      {owner && editing && editSource && <SourceEditor key={editSource} cfg={cfg} source={editing} formId={id} tableIssue={editing.kind === "datahub" && !editing.table_id} onSave={saveSource} onClose={() => setEditSource(null)} />}
+      {owner && editing && editSource && <SourceEditor key={editSource} cfg={cfg} source={editing} formId={id} tableIssue={editing.kind === "datahub" && !editing.table_id} keyIssue={editing.kind === "external" && !editing.credential_id && (wantSource === editing.id || flagged === editing.id)} onSave={saveSource} onClose={() => setEditSource(null)} />}
       {ask && askQ && (
         <FieldAsk q={askQ} label={ask.field.label} type={fieldType(types, sourceOf(cfg, ask.field.source_id) ?? ({ id: ask.field.source_id } as SourceDef), ask.field.key)} onClose={() => setAsk(null)}
           onChoice={() => { change(setChoiceFrom(cfg, askQ.id, ask.field.source_id, ask.field.key)); setAsk(null); setSelected(askQ.id); setSide("props"); }}

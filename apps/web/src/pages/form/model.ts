@@ -46,10 +46,12 @@ export interface FormConfig { schema?: string; title: string; description: strin
 
 // ---------- data sources (7S-2 server, 7S-3 web) ----------
 export type SourceRunMode = "auto" | "button";
-export interface SourceFieldDef { key: string; label: string; /** datahub: the key of the column (the editor only) */ column_id?: string; /** internal: the path of the API field (the editor only) */ path?: string }
+export interface SourceFieldDef { key: string; label: string; /** datahub: the key of the column (the editor only) */ column_id?: string; /** internal: the path of the API field (the editor only) */ path?: string; /** external: the type of the value */ type?: string }
 export interface SourceParam { question_id?: string; column_id?: string; op?: string; name?: string; value?: string | number | boolean; required?: boolean }
 export interface SourceDef {
-  id: string; name: string; kind: "datahub" | "internal"; limit?: number; run?: SourceRunMode;
+  id: string; name: string; kind: "datahub" | "internal" | "external"; limit?: number; run?: SourceRunMode;
+  /** external: the address (https), GET or POST, the URL query and headers as rows, the JSON body, where the list is, which field identifies a result, the key kept by the server. */
+  url?: string; method?: "GET" | "POST"; query?: { name: string; value: string }[]; headers?: { name: string; value: string }[]; body?: Record<string, unknown> | unknown[]; list_path?: string; id_path?: string; credential_id?: string;
   table_id?: string | null; fixed?: unknown; params: SourceParam[]; sort?: { column_id: string; dir: "asc" | "desc" }[]; operation?: string; fields: SourceFieldDef[];
 }
 /** A block of results of a source (design module7 7S). Display and mode are the four kinds the person picks: table, cards, list, one result. */

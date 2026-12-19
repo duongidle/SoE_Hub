@@ -47,7 +47,8 @@ export function useFieldTypes(cfg: FormConfig, isOwner?: boolean): Map<string, s
       if (s.kind === "datahub") {
         const col = cols[tables.indexOf(s.table_id ?? "")]?.data?.columns.find((c) => c.key === f.column_id);
         if (col) type = COMPUTED.has(col.type) ? col.field_type ?? "text" : col.type;
-      } else type = apis.data?.find((a) => a.operation === s.operation)?.fields.find((x) => x.path === f.path)?.type ?? "text";
+      } else if (s.kind === "external") type = f.type ?? "text";
+      else type = apis.data?.find((a) => a.operation === s.operation)?.fields.find((x) => x.path === f.path)?.type ?? "text";
       out.set(s.id + ":" + f.key, type);
     }
   }
