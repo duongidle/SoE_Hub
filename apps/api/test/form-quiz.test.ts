@@ -281,7 +281,9 @@ describe("form JSON", () => {
     expect((await fails(a("form.form.import", { datahub_id: dh.id, json: { schema: "soe-form/9" } }))).details.issues[0].path).toBe("schema");
     const dup = await fails(a("form.form.import", { datahub_id: dh.id, json: { schema: "soe-form/1", blocks: [q("x", "text"), q("x", "text")] } }));
     expect(dup.details.issues[0].path).toBe("blocks[1].id");
-    expect((await fails(a("form.form.import", { json: { schema: "soe-form/1" } }))).code).toBe("validation_error");
+    // no table asked for: a form with no place to save (7S-5); both at once is still refused
+    expect((await a("form.form.import", { json: { schema: "soe-form/1" } })).created_columns).toBe(0);
+    expect((await fails(a("form.form.import", { datahub_id: dh.id, table_id: dh.id, json: { schema: "soe-form/1" } }))).code).toBe("validation_error");
 
     const doc = { schema: "soe-form/1", title: "Nhập", blocks: [q("a", "text", { label: "Họ tên", column_name: "Họ tên" }), q("b", "single_select", { label: "Loại", options: [{ label: "X" }, { label: "Y" }] })] };
     const fresh = await a("form.form.import", { datahub_id: dh.id, json: doc });

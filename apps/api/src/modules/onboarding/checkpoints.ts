@@ -66,6 +66,9 @@ export async function writeCheckpoints(ctx: Pick<Ctx, "db">, plan: PlanRow, list
   if (formIds.size) {
     const ok = await ctx.db.execute(sql`/*scope:system*/ SELECT id FROM forms WHERE id = ANY(${`{${[...formIds].join(",")}}`}::uuid[]) AND owner_id = ${plan.ownerId}::uuid AND deleted_at IS NULL`);
     if (ok.rows.length !== formIds.size) throw new AppError("validation_error", "Form của điều kiện phải là form của người tạo lộ trình.", { reason: "form_not_owned" });
+    // The condition reads the table of the form: no table, nothing to read (design module7 7S-5).
+    const bare = await ctx.db.execute(sql`/*scope:system*/ SELECT name FROM forms WHERE id = ANY(${`{${[...formIds].join(",")}}`}::uuid[]) AND table_id IS NULL ORDER BY name LIMIT 1`);
+    if (bare.rows.length) throw new AppError("validation_error", `Form "${(bare.rows[0] as { name: string }).name}" chưa có nơi lưu phản hồi, điều kiện không đọc được. Chọn nơi lưu cho form trước.`, { reason: "form_no_table" });
   }
   const ids = list.map((c) => c.id).filter((x): x is string => !!x);
   if (ids.length) {

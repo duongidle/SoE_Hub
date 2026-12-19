@@ -551,7 +551,7 @@ const formGet: ToolDef = {
 
 const formSave: ToolDef = {
   name: "form_save",
-  description: "Create or replace a form from JSON (soe-form/1). With form_id: replaces that form's draft (questions join the columns of the same column_name, new questions get new columns). Without: creates a form with a new table in datahub_id, or on your table table_id. publish:true publishes. A bad JSON returns issues[{path,message}].",
+  description: "Create or replace a form from JSON (soe-form/1). With form_id: replaces that form's draft (questions join the columns of the same column_name, new questions get new columns when the form has a table). Without: creates a form; datahub_id and table_id are both OPTIONAL: with datahub_id it gets a new table there, with table_id it joins your table, with neither it is created with no place to save (the owner chooses one later with the web or form.form.set_table). publish:true publishes; a form with no place to save asks first (error no_table_confirm, the answers would not be saved): send confirm_no_table:true to publish anyway, the form then shows its questions but takes no answer. A bad JSON returns issues[{path,message}].",
   inputSchema: OBJ(
     {
       form_id: { type: "string" },
@@ -560,6 +560,7 @@ const formSave: ToolDef = {
       datahub_id: { type: "string" },
       table_id: { type: "string" },
       publish: { type: "boolean" },
+      confirm_no_table: { type: "boolean", description: "With publish: publish even though the form has no place to save, so its answers are not saved." },
     },
     ["json"],
   ),
@@ -574,7 +575,7 @@ const formSave: ToolDef = {
       formId = String(report.form_id);
     }
     const out: Obj = { form_id: formId, created_columns: report.created_columns, unmatched: report.unmatched, source_issues: report.source_issues };
-    if (a.publish === true) out.published = await ctx.call("form.form.publish", { form_id: formId });
+    if (a.publish === true) out.published = await ctx.call("form.form.publish", { form_id: formId, ...(a.confirm_no_table === true ? { confirm_no_table: true } : {}) });
     return out;
   },
 };

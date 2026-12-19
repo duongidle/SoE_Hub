@@ -146,6 +146,7 @@ export const formWatchOperations = [
     handler: async (ctx, i) => {
       const f = await loadFormRow(ctx.db, sql`id = ${i.form_id}::uuid`);
       if (!f || !(await canViewResponses(ctx.db as never, f, ctx.actor.userId))) throw notFound();
+      if (i.enabled && !f.tableId) throw new AppError("validation_error", "Form chưa có nơi lưu nên chưa có phản hồi để báo. Chọn nơi lưu trước.", { reason: "needs_table" });
       if (i.enabled) await ctx.db.execute(sql`/*scope:system*/ INSERT INTO form_response_watches (form_id, user_id) VALUES (${f.id}::uuid, ${ctx.actor.userId}::uuid) ON CONFLICT DO NOTHING`);
       else await ctx.db.execute(sql`/*scope:system*/ DELETE FROM form_response_watches WHERE form_id = ${f.id}::uuid AND user_id = ${ctx.actor.userId}::uuid`);
       ctx.audit({ type: "form", id: f.id, details: { name: f.name, watch: i.enabled } });

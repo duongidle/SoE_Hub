@@ -57,6 +57,9 @@ async function writeStructure(ctx: Ctx, plan: PlanRow, s: Structure): Promise<vo
   if (formIds.size) {
     const ok = await ctx.db.execute(sql`/*scope:system*/ SELECT id FROM forms WHERE id = ANY(${`{${[...formIds].join(",")}}`}::uuid[]) AND owner_id = ${plan.ownerId}::uuid AND deleted_at IS NULL`);
     if (ok.rows.length !== formIds.size) throw new AppError("validation_error", "Form gắn vào việc phải là form của người tạo lộ trình.", { reason: "form_not_owned" });
+    // A form with no place to save takes no answer, so a task could never be handed in through it (design module7 7S-5).
+    const bare = await ctx.db.execute(sql`/*scope:system*/ SELECT name FROM forms WHERE id = ANY(${`{${[...formIds].join(",")}}`}::uuid[]) AND table_id IS NULL ORDER BY name LIMIT 1`);
+    if (bare.rows.length) throw new AppError("validation_error", `Form "${(bare.rows[0] as { name: string }).name}" chưa có nơi lưu phản hồi. Chọn nơi lưu cho form trước khi gắn vào lộ trình.`, { reason: "form_no_table" });
   }
   if (itemIds.size) {
     const have = await ctx.db.execute(sql`/*scope:system*/ SELECT id FROM onb_items WHERE plan_id = ${plan.id}::uuid AND id = ANY(${`{${[...itemIds].join(",")}}`}::uuid[])`);

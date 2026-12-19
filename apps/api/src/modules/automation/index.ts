@@ -18,6 +18,7 @@ import { checkFlow, FlowIssueSchema, parseFlowStructure, type CheckEnv, type Flo
 import { ensureWebhooks } from "./webhooks";
 import { SAMPLE_NAMES } from "./samples";
 import { assertSourcesInScope, sheetIssues } from "./sheet-check";
+import { formIssues } from "./form-check";
 import { resetSheetCursor } from "./sheet";
 import { nextScheduleRun, type ScheduleConfig } from "./maintenance";
 import { AUTOMATION_TEMPLATES, TEMPLATE_KEYS } from "./templates";
@@ -257,7 +258,7 @@ export const automationOperations = (registry: () => Registry, config: Config) =
   const allIssues = async (db: Executor, row: AutomationRow, e: CheckEnv): Promise<FlowIssue[]> => {
     const base = checkFlow(row.draft, e, row.kind as "tree" | "personal");
     const p = parseFlowStructure(row.draft);
-    return p.ok ? [...base, ...(await sheetIssues(db, config, row, p.flow))] : base;
+    return p.ok ? [...base, ...(await sheetIssues(db, config, row, p.flow)), ...(await formIssues(db, p.flow))] : base;
   };
   return [
     defineQuery({

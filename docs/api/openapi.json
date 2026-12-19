@@ -21747,6 +21747,14 @@
                     "description": "Mã băm của hộp xác nhận lộ dữ liệu (lỗi `exposure_confirm`): chỉ có tác dụng khi gọi từ web hoặc API, không phải kết nối AI.",
                     "type": "string",
                     "maxLength": 100
+                  },
+                  "confirm_no_table": {
+                    "description": "Xuất bản form chưa có nơi lưu: câu trả lời sẽ không được lưu (lỗi `no_table_confirm` kèm danh sách câu). Form chưa có nơi lưu không nhận phản hồi.",
+                    "type": "boolean"
+                  },
+                  "create_missing_columns": {
+                    "description": "Form đã có nơi lưu mà còn câu chưa có cột: tạo cột cho các câu đó rồi xuất bản, một lần (chỉ chủ form). Không gửi thì giữ lỗi `unlinked_question`.",
+                    "type": "boolean"
                   }
                 }
               }
@@ -22958,6 +22966,10 @@
                           "maximum": 9007199254740991
                         },
                         "config": {},
+                        "accepts_responses": {
+                          "type": "boolean",
+                          "description": "false: form chưa có nơi lưu (hoặc vừa đổi nơi lưu): hiện câu hỏi nhưng không có nút Gửi, gửi bài bị từ chối `no_table`."
+                        },
                         "fill_token": {
                           "type": [
                             "string",
@@ -22991,6 +23003,7 @@
                         "message",
                         "version",
                         "config",
+                        "accepts_responses",
                         "fill_token",
                         "attempt_id",
                         "draft",
@@ -23435,6 +23448,28 @@
                               },
                               "type": {
                                 "type": "string"
+                              },
+                              "options": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "color": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "color"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -23716,6 +23751,28 @@
                               },
                               "type": {
                                 "type": "string"
+                              },
+                              "options": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "color": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "color"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [
@@ -24231,6 +24288,9 @@
                           "maximum": 9007199254740991
                         },
                         "config": {},
+                        "accepts_responses": {
+                          "type": "boolean"
+                        },
                         "fill_token": {
                           "type": [
                             "string",
@@ -24248,6 +24308,7 @@
                         "message",
                         "version",
                         "config",
+                        "accepts_responses",
                         "fill_token",
                         "attempt_id"
                       ],
@@ -27433,8 +27494,8 @@
     "/api/v1/forms/import": {
       "post": {
         "operationId": "form.form.import",
-        "summary": "Nhập JSON `soe-form/1` thành form mới (nháp). Có `datahub_id`: tạo bảng mới, mỗi câu một cột. Có `table_id`: ghép câu vào cột cùng tên của bảng sẵn có; câu không ghép được nằm trong `unmatched` kèm lý do.",
-        "description": "JSON sai thì lỗi `validation_error` kèm `details.issues[{path, message}]` (đường dẫn trong JSON) để tự sửa. Cần `datahub_id` hoặc `table_id`.",
+        "summary": "Nhập JSON `soe-form/1` thành form mới (nháp). Có `datahub_id`: tạo bảng mới, mỗi câu một cột. Có `table_id`: ghép câu vào cột cùng tên của bảng sẵn có; câu không ghép được nằm trong `unmatched` kèm lý do. Không có cả hai: form chưa có nơi lưu (chọn sau bằng `form.form.set_table`).",
+        "description": "JSON sai thì lỗi `validation_error` kèm `details.issues[{path, message}]` (đường dẫn trong JSON) để tự sửa. `datahub_id` và `table_id` đều tuỳ chọn, không gửi cùng lúc.",
         "tags": [
           "form"
         ],
@@ -27914,7 +27975,7 @@
     "/api/v1/forms/{form_id}/clone": {
       "post": {
         "operationId": "form.form.clone",
-        "summary": "Nhân bản form của tôi (bản nháp, chưa xuất bản). Mặc định tạo bảng mới cùng cấu trúc trong datahub của bảng cũ; hoặc ghi vào bảng sẵn có (`table_id`, ghép theo tên cột).",
+        "summary": "Nhân bản form của tôi (bản nháp, chưa xuất bản). Mặc định tạo bảng mới cùng cấu trúc trong datahub của bảng cũ; hoặc ghi vào bảng sẵn có (`table_id`, ghép theo tên cột). Form chưa có nơi lưu thì bản sao cũng chưa có.",
         "description": "Nhân bản chép cả đáp án và phiếu chấm. Link và phản hồi không chép.",
         "tags": [
           "form"
@@ -28062,6 +28123,456 @@
                         "created_columns",
                         "unmatched",
                         "source_issues"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Dữ liệu gửi lên không hợp lệ.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "Chưa đăng nhập hoặc chưa xác định được người dùng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Thiếu hoặc sai mã chống giả mạo (CSRF). Tải lại trang rồi thử lại.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Không tìm thấy đối tượng.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Phiên bản đã cũ: bản ghi đã bị người khác sửa. Tải lại rồi sửa tiếp.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Idempotency-Key đã dùng cho một yêu cầu khác.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Gọi quá nhanh, thử lại sau.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Lỗi hệ thống.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          },
+          {
+            "sessionCookie": [],
+            "csrfHeader": []
+          }
+        ]
+      }
+    },
+    "/api/v1/forms/{form_id}/table": {
+      "put": {
+        "operationId": "form.form.set_table",
+        "summary": "Chọn, đổi hoặc bỏ nơi lưu của form (chỉ chủ form). Một trong: `datahub_id` (tạo bảng mới trong datahub của bạn, tên `table_name` hoặc tên form), `new_datahub_name` (tạo datahub mới kèm bảng), `table_id` (bảng sẵn có của bạn), `none: true` (bỏ nơi lưu).",
+        "description": "Bảng mới: tự tạo cột cho mọi câu cần lưu (trừ câu `param_only`). Bảng có sẵn: ghép câu với cột cùng tên và hợp kiểu, câu còn lại trong `unmatched`. Mã cột cũ của form được gỡ khi đổi bảng. Đã có phản hồi thì từ chối (`has_responses`). Form đã xuất bản: đổi nơi lưu đưa form về Nháp, xuất bản lại mới nhận bài. Không đổi được khi form gắn vào việc của lộ trình Onboarding (`form_in_use`). Luật bảng đích như lúc tạo form: bảng của chính chủ, không phải Quản lý Deal, bảng chia sẻ, bảng gộp, bảng template. Gửi `version` để biết có ai đổi trong lúc chờ (`stale_version`). Đồng tổ chức không đổi được (`table_owner_only`).",
+        "tags": [
+          "form"
+        ],
+        "x-command-name": "form.form.set_table",
+        "x-ai-allowed": true,
+        "x-permission": "form:form:create",
+        "parameters": [
+          {
+            "name": "form_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "description": "Gửi lại cùng khoá trong 24 giờ thì nhận lại kết quả cũ, không thực hiện lại.",
+            "schema": {
+              "type": "string",
+              "minLength": 8,
+              "maxLength": 200
+            }
+          }
+        ],
+        "requestBody": {
+          "required": false,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "datahub_id": {
+                    "description": "Tạo bảng mới trong datahub này.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "new_datahub_name": {
+                    "description": "Tạo datahub mới tên này, rồi tạo bảng trong đó.",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "table_name": {
+                    "description": "Tên bảng mới (mặc định: tên form, thêm số nếu trùng).",
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "table_id": {
+                    "description": "Dùng bảng sẵn có của bạn.",
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "none": {
+                    "description": "Bỏ nơi lưu.",
+                    "type": "boolean",
+                    "const": true
+                  },
+                  "version": {
+                    "description": "Phiên bản form đã tải (`version` của lần trả về trước).",
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 9007199254740991
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Thành công",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "data"
+                  ],
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "form": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "format": "uuid",
+                              "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                            },
+                            "name": {
+                              "type": "string"
+                            },
+                            "status": {
+                              "type": "string",
+                              "enum": [
+                                "draft",
+                                "open",
+                                "paused",
+                                "closed"
+                              ]
+                            },
+                            "state": {
+                              "type": "string",
+                              "enum": [
+                                "draft",
+                                "open",
+                                "paused",
+                                "closed",
+                                "not_started"
+                              ]
+                            },
+                            "state_reason": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "code": {
+                              "type": "string"
+                            },
+                            "link_path": {
+                              "type": "string"
+                            },
+                            "access": {
+                              "type": "string",
+                              "enum": [
+                                "public",
+                                "all_accounts",
+                                "selected"
+                              ]
+                            },
+                            "audience": {},
+                            "options": {},
+                            "notify_new_response": {
+                              "type": "boolean"
+                            },
+                            "table_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "table_name": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "datahub_id": {
+                              "anyOf": [
+                                {
+                                  "type": "string",
+                                  "format": "uuid",
+                                  "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "published_version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "has_unpublished": {
+                              "type": "boolean"
+                            },
+                            "is_quiz": {
+                              "type": "boolean"
+                            },
+                            "response_count": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "last_response_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "responses_7d": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "pending_grade": {
+                              "anyOf": [
+                                {
+                                  "type": "integer",
+                                  "minimum": -9007199254740991,
+                                  "maximum": 9007199254740991
+                                },
+                                {
+                                  "type": "null"
+                                }
+                              ]
+                            },
+                            "avg_score": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "avg_score_max": {
+                              "type": [
+                                "number",
+                                "null"
+                              ]
+                            },
+                            "link_enabled": {
+                              "type": "boolean"
+                            },
+                            "last_nudge_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            },
+                            "version": {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            "created_at": {
+                              "type": "string"
+                            },
+                            "deleted_at": {
+                              "type": [
+                                "string",
+                                "null"
+                              ]
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "status",
+                            "state",
+                            "state_reason",
+                            "code",
+                            "link_path",
+                            "access",
+                            "audience",
+                            "options",
+                            "notify_new_response",
+                            "table_id",
+                            "table_name",
+                            "datahub_id",
+                            "published_version",
+                            "has_unpublished",
+                            "is_quiz",
+                            "response_count",
+                            "last_response_at",
+                            "responses_7d",
+                            "pending_grade",
+                            "avg_score",
+                            "avg_score_max",
+                            "link_enabled",
+                            "last_nudge_at",
+                            "version",
+                            "created_at",
+                            "deleted_at"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "draft": {},
+                        "version": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Phiên bản của form sau khi đổi: gửi lại làm `version` ở lần đổi nơi lưu hoặc lưu nháp kế tiếp."
+                        },
+                        "changed": {
+                          "type": "boolean",
+                          "description": "false: form đã có đúng nơi lưu này, không làm gì."
+                        },
+                        "created_columns": {
+                          "type": "integer",
+                          "minimum": -9007199254740991,
+                          "maximum": 9007199254740991,
+                          "description": "Số cột đã tạo (bảng mới: một cột cho mỗi câu cần lưu)."
+                        },
+                        "unmatched": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "question_id": {
+                                "type": "string"
+                              },
+                              "label": {
+                                "type": "string"
+                              },
+                              "reason": {
+                                "type": "string",
+                                "enum": [
+                                  "no_column",
+                                  "type_mismatch",
+                                  "column_taken",
+                                  "option_missing"
+                                ]
+                              },
+                              "column_name": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "question_id",
+                              "label",
+                              "reason"
+                            ],
+                            "additionalProperties": false
+                          },
+                          "description": "Bảng có sẵn: các câu chưa ghép được với cột cùng tên, kèm lý do. Chọn cột hoặc tạo cột cho từng câu (`form.question.link`, `form.question.create_columns`)."
+                        },
+                        "republish_needed": {
+                          "type": "boolean",
+                          "description": "Form đã xuất bản trước đó: nơi lưu đã đổi nên form về trạng thái Nháp, xuất bản lại mới nhận phản hồi."
+                        }
+                      },
+                      "required": [
+                        "form",
+                        "draft",
+                        "version",
+                        "changed",
+                        "created_columns",
+                        "unmatched",
+                        "republish_needed"
                       ],
                       "additionalProperties": false
                     }
@@ -31139,6 +31650,28 @@
                               },
                               "type": {
                                 "type": "string"
+                              },
+                              "options": {
+                                "type": "array",
+                                "items": {
+                                  "type": "object",
+                                  "properties": {
+                                    "name": {
+                                      "type": "string"
+                                    },
+                                    "color": {
+                                      "type": [
+                                        "string",
+                                        "null"
+                                      ]
+                                    }
+                                  },
+                                  "required": [
+                                    "name",
+                                    "color"
+                                  ],
+                                  "additionalProperties": false
+                                }
                               }
                             },
                             "required": [

@@ -1,0 +1,33 @@
+meta {
+  name: form.form.set_table
+  type: http
+  seq: 58
+}
+
+put {
+  url: {{baseUrl}}/api/v1/forms/{{form_id}}/table
+  body: json
+  auth: none
+}
+
+headers {
+  Authorization: Bearer {{token}}
+  Content-Type: application/json
+  Idempotency-Key: {{$guid}}
+}
+
+body:json {
+  {
+    "datahub_id": "{{datahub_id}}",
+    "new_datahub_name": "new_datahub_name",
+    "table_name": "table_name",
+    "table_id": "{{table_id}}",
+    "none": false,
+    "version": 1
+  }
+}
+
+docs {
+  Chọn, đổi hoặc bỏ nơi lưu của form (chỉ chủ form). Một trong: `datahub_id` (tạo bảng mới trong datahub của bạn, tên `table_name` hoặc tên form), `new_datahub_name` (tạo datahub mới kèm bảng), `table_id` (bảng sẵn có của bạn), `none: true` (bỏ nơi lưu).
+  Quyền: `form:form:create`.
+}

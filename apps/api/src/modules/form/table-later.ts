@@ -64,6 +64,9 @@ export const formTableLaterOperations = [
       if (responses > 0) throw new AppError("conflict", "Form đã có phản hồi: không đổi hay bỏ nơi lưu được, để phản hồi cũ không bị tách khỏi bảng.", { reason: "has_responses", responses });
       const used = await ctx.db.execute(sql`/*scope:system*/ SELECT 1 FROM onb_items WHERE form_id = ${f.id}::uuid LIMIT 1`);
       if (used.rows.length) throw new AppError("conflict", "Form đang gắn vào một lộ trình Onboarding: gỡ form khỏi lộ trình trước khi đổi nơi lưu.", { reason: "form_in_use" });
+      // The conditions of a checkpoint read the table of the form (the id sits in the conditions JSON).
+      const cond = await ctx.db.execute(sql`/*scope:system*/ SELECT 1 FROM onb_checkpoints WHERE conditions @> ${JSON.stringify([{ form_id: f.id }])}::jsonb LIMIT 1`);
+      if (cond.rows.length) throw new AppError("conflict", "Form đang là điều kiện của một checkpoint Onboarding: gỡ điều kiện trước khi đổi nơi lưu.", { reason: "form_in_use" });
 
       let acc: TableAccess | null = null;
       let fresh = false;
