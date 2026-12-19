@@ -166,10 +166,8 @@ test.describe("7B1", () => {
     // publish: "Bạn thích gì" has no column yet (the 400 is the expected answer)
     mgr.allow(400, /\/publish$/);
     await page.getByTestId("publish").click();
-    await expect(page.getByTestId("publish-issues")).toContainText("chưa nối cột");
-    await page.getByTestId("create-columns").click();
-    await expect(page.getByTestId("publish-issues")).toHaveCount(0);
-    await page.getByTestId("publish").click();
+    await expect(page.getByTestId("unlinked-dialog")).toContainText("Bạn thích gì");
+    await page.getByTestId("create-columns").click(); // "Tạo cột và xuất bản": one step
     await expect(page.getByTestId("form-state")).toHaveText("Đang nhận");
     await expect(page.getByTestId("unpublished-note")).toHaveCount(0);
 

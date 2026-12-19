@@ -278,10 +278,12 @@ test.describe("7S-1 cả hàng", () => {
     await page.getByTestId("row-more").click();
     await page.getByTestId("row-menu-up").click();
     expect(await order(page)).toEqual(["top", "a", "b", "b2", "mid", "end"]);
+    await expect(page.getByRole("menu")).toHaveCount(0); // the menu is closed before the next one opens (two menus in the page = two "Xoá cả hàng")
     await rows(page).hover();
     await page.getByTestId("row-more").click();
     await page.getByTestId("row-menu-clone").click();
     await expect(rows(page)).toHaveCount(2);
+    await expect(page.getByRole("menu")).toHaveCount(0);
     await rows(page).last().hover();
     await page.getByTestId("row-more").last().click();
     await page.getByTestId("row-menu-delete").click();

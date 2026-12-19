@@ -533,7 +533,7 @@ test.describe("7S-4B", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const tag = "kn" + Math.random().toString(36).slice(2, 8);
     const title = "Quy trình " + tag;
-    const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Nội dung chính " + tag + ". " + BODY.repeat(2) }] }, { type: "image", attrs: { src: "http://localhost:5374/khong-co.png", alt: "ảnh" } }] };
+    const body = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Nội dung chính " + tag + ". " + BODY.repeat(2) }] }, { type: "image", attrs: { src: (process.env.E2E_WEB_URL ?? "http://localhost:5273") + "/khong-co.png", alt: "ảnh" } }] };
     const saved = await mgrApi.call<{ post_id: string }>("POST", "/knowledge/articles", { title, summary: "Các bước đối soát công nợ cuối tháng với khách hàng.", body, category: "business", type: "guide", tags: ["công nợ"] });
     await mgrApi.call("POST", "/knowledge/articles/submit", { id: saved.post_id });
     const f = await makeForm("Tra bài", [q("kw", "Từ khoá")], [], { publish: false });
