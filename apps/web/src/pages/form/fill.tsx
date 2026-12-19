@@ -390,13 +390,14 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const submitErr = banner ? <p role="alert" className="rounded-md border border-bad/40 px-3 py-2 text-sm text-bad" data-testid="fill-error">{banner}</p> : null;
   const me = meQ.data?.user;
   const today = new Date().toLocaleDateString("vi-VN");
-  const progress = formProgress(cfg, answers);
+  // Form chỉ tra cứu (không nhận phản hồi): không có "đang điền", bộ đếm câu hay thanh tiến độ.
+  const progress = accepts ? formProgress(cfg, answers) : null;
   const accent = accentOf(cfg);
   const sourceCtx: SourceCtx | null = cfg.sources?.length ? { ...runner, sources: cfg.sources, picks, onPick, pickable: (sid) => canPick(cfg, sid), blocked: (sid) => { const s = cfg.sources!.find((x) => x.id === sid); return !!s && missingRequired(s, answers, visible); }, button: (sid) => runsByButton(cfg, sid) } : null;
   const draftNote = savedAt ? "Đã lưu nháp lúc " + savedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : restored ? "Đã khôi phục bản nháp" : null;
   const initials = (me?.full_name ?? "").split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]!.toUpperCase()).join("");
   // Only a signed-in person is named; a guest on a public form is not shown a row.
-  const filler = internal && me ? (
+  const filler = accepts && internal && me ? (
     <div className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border border-border bg-sidebar p-3.5" data-testid="fill-who">
       <div className="flex min-w-0 items-center gap-3">
         <span className="grid size-9 shrink-0 place-items-center rounded-full text-[12.5px] font-bold text-white" style={{ background: accent }} aria-hidden>{initials}</span>
