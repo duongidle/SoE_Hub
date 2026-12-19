@@ -27,7 +27,7 @@ import { runsByButton, useSourceRunner } from "./use-source";
 import { EditorRow } from "./row-view";
 import { editorKeys, type EditorList } from "./co-editors";
 import { FormRenderer } from "./renderer";
-import { type FormRole, FormRoleContext } from "./role";
+import { type FormRole, FormRoleContext, FormRoleReadyContext, useOwnerKnown } from "./role";
 import { ResponsesTab } from "./responses";
 import { SettingsTab } from "./settings-sections";
 import { ShareTab } from "./share";
@@ -62,7 +62,7 @@ export function FormEditorPage() {
 function RoleGate({ id, d, refetch }: { id: string; d: FormDetail; refetch: () => void }) {
   const roleQ = useQuery({ queryKey: editorKeys.one(id), queryFn: () => api<EditorList>("GET", `/forms/${id}/editors`) });
   const role: FormRole = roleQ.data?.role === "editor" ? "editor" : "owner";
-  return <FormRoleContext.Provider value={role}><EditorInner id={id} d={d} refetch={refetch} owner={role === "owner"} /></FormRoleContext.Provider>;
+  return <FormRoleContext.Provider value={role}><FormRoleReadyContext.Provider value={!roleQ.isPending}><EditorInner id={id} d={d} refetch={refetch} owner={role === "owner"} /></FormRoleReadyContext.Provider></FormRoleContext.Provider>;
 }
 
 const STEPS: { value: Step; label: string; icon: React.ComponentType<{ size?: number; "aria-hidden"?: boolean }> }[] = [
@@ -234,7 +234,8 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   );
 
   // ---- data sources (7S-3) ----
-  const types = useFieldTypes(cfg);
+  const ownerKnown = useOwnerKnown();
+  const types = useFieldTypes(cfg, ownerKnown);
   const sourceRows = cfg.sources ?? [];
   const issueSources = new Set(issues.map((i) => i.source_id).filter((x): x is string => !!x));
   const openSource = (sid: string) => { setStep("design"); setSide("sources"); if (owner) setEditSource(sid); };

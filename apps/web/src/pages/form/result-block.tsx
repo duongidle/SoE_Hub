@@ -32,7 +32,6 @@ export const SourceDefsContext = createContext<SourceDef[]>([]);
 
 // ---------- values ----------
 const EMPTY = "—";
-const TONES = ["info", "ok", "warn", "ai", "primary", "muted"] as const;
 export type Tone = "ok" | "info" | "warn" | "bad" | "ai" | "primary" | "muted";
 /** Colors a block or a label may take by value: tokens of the system (one pair of background and text, read in both themes). */
 export const TONE_STYLE: Record<Tone, { bg: string; border: string; text: string; label: string }> = {
@@ -46,13 +45,6 @@ export const TONE_STYLE: Record<Tone, { bg: string; border: string; text: string
 };
 export const TONE_KEYS = Object.keys(TONE_STYLE) as Tone[];
 const toneOf = (t: string | undefined): Tone | null => (t && t in TONE_STYLE ? (t as Tone) : null);
-/** A tone for a value that has none set: the same word always gets the same one. */
-export function autoTone(v: string): Tone {
-  let h = 0;
-  for (const c of v) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  return TONES[h % TONES.length]!;
-}
-
 export const isEmptyValue = (v: unknown) => v === null || v === undefined || v === "" || (Array.isArray(v) && v.length === 0);
 const NUMERIC = new Set(["number", "currency", "percent", "auto_number", "rating"]);
 const NOWRAP = new Set(["number", "currency", "percent", "auto_number", "rating", "date", "datetime", "checkbox"]);
@@ -75,8 +67,8 @@ export function valueText(type: string, v: unknown): string {
 /** One value as the person sees it. `clamp`: at most two lines (long text), with the whole text in a tip. */
 export function Value({ type, v, clamp = true }: { type: string; v: unknown; clamp?: boolean }) {
   if (isEmptyValue(v)) return <span className="text-muted-foreground">{EMPTY}</span>;
-  if ((type === "single_select" || type === "enum") && typeof v === "string") return <Badge tone={autoTone(v)} className="max-w-full truncate">{v}</Badge>;
-  if ((type === "multi_select" || type === "set" || type === "tags") && Array.isArray(v)) return <span className="flex flex-wrap gap-1">{v.map((x, i) => <Badge key={i} tone={autoTone(String(x))} className="max-w-full truncate">{String(x)}</Badge>)}</span>;
+  if ((type === "single_select" || type === "enum") && typeof v === "string") return <Badge tone="muted" className="max-w-full truncate">{v}</Badge>;
+  if ((type === "multi_select" || type === "set" || type === "tags") && Array.isArray(v)) return <span className="flex flex-wrap gap-1">{v.map((x, i) => <Badge key={i} tone="muted" className="max-w-full truncate">{String(x)}</Badge>)}</span>;
   if (type === "checkbox") return <Badge tone={v === true ? "ok" : "muted"}>{v === true ? "Có" : "Không"}</Badge>;
   if (type === "url" && typeof v === "string" && /^https?:\/\//i.test(v)) return <a href={v} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} className="text-primary underline [overflow-wrap:anywhere]">{v}</a>;
   const text = valueText(type, v);

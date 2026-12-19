@@ -5,3 +5,10 @@ import { createContext, useContext } from "react";
 export type FormRole = "owner" | "editor";
 export const FormRoleContext = createContext<FormRole>("owner");
 export const useIsOwner = (): boolean => useContext(FormRoleContext) === "owner";
+/** True once the server has said who the person is for this form. Until then the owner's view is shown, but nothing only the owner may ask is asked. */
+export const FormRoleReadyContext = createContext<boolean>(true);
+export const useOwnerKnown = (): boolean => {
+  const role = useContext(FormRoleContext);
+  const ready = useContext(FormRoleReadyContext);
+  return role === "owner" && ready;
+};

@@ -220,7 +220,7 @@ test("Chấm bài và bảng chọn loại câu (máy tính)", async ({ browser 
     await expect(page.getByTestId("canvas-block").first()).toBeVisible();
     await page.getByTestId("insert-root-1").click();
     await expect(page.getByTestId("type-picker")).toBeVisible();
-    await expect(page.getByTestId("type-picker").getByRole("button")).toHaveCount(24);
+    await expect(page.getByTestId("type-picker").getByRole("button")).toHaveCount(25);
     const box = (await page.getByTestId("type-picker").boundingBox())!;
     expect(box.y + box.height + 12, `bảng chọn loại cao quá ${h}px`).toBeLessThanOrEqual(h);
     if (h === 900) await shot(mgr, "picker-1440");

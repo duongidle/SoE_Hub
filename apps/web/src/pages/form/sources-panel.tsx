@@ -32,9 +32,10 @@ export function SourcesPanel({ cfg, owner, types, issues, onEdit, onAdd, onRemov
   onEdit: (id: string) => void; onAdd: () => void; onRemove: (id: string) => void; onAddField: (sid: string, key: string) => void;
 }) {
   const sources = cfg.sources ?? [];
-  const [open, setOpen] = useState<Set<string>>(() => new Set(sources.slice(0, 1).map((s) => s.id)));
+  // A source is open until the person closes it, so a new one shows its fields at once.
+  const [closed, setClosed] = useState<Set<string>>(() => new Set(sources.slice(1).map((s) => s.id)));
   const [del, setDel] = useState<SourceDef | null>(null);
-  const toggle = (id: string) => setOpen((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
+  const toggle = (id: string) => setClosed((o) => { const n = new Set(o); if (n.has(id)) n.delete(id); else n.add(id); return n; });
   const used = del ? usage(cfg, del.id) : { blocks: 0, questions: 0 };
   return (
     <div className="flex flex-col gap-3 px-5 py-4" data-testid="sources-panel">
@@ -44,7 +45,7 @@ export function SourcesPanel({ cfg, owner, types, issues, onEdit, onAdd, onRemov
       </div>
       {sources.length === 0 && <p className="m-0 rounded-xl border border-dashed border-border p-4 text-center text-sm text-muted-foreground" data-testid="sources-empty">Chưa có nguồn dữ liệu.</p>}
       {sources.map((s) => {
-        const on = open.has(s.id);
+        const on = !closed.has(s.id);
         return (
           <section key={s.id} className="rounded-xl border border-border-soft" data-testid="source-item" data-source={s.id}>
             <div className="flex items-center gap-1 pr-1.5">

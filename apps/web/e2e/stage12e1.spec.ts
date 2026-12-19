@@ -108,7 +108,7 @@ for (const [w, h] of [[1440, 900], [1280, 800]] as const) {
     // "+" between two blocks opens the picker: groups by color, two columns
     await page.getByTestId("insert-root-2").click();
     await expect(page.getByTestId("type-picker")).toBeVisible();
-    await expect(page.getByTestId("type-picker").getByRole("button")).toHaveCount(24);
+    await expect(page.getByTestId("type-picker").getByRole("button")).toHaveCount(25);
     await shot(mgr, `picker-${w}`);
     await page.getByTestId("add-url").click();
     await expect(page.getByTestId("canvas-block").nth(2)).toContainText("Đường dẫn");

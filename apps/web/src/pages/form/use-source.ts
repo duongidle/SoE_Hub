@@ -98,11 +98,16 @@ export function useSourceRunner(cfg: FormConfig | null, answers: Record<string, 
         dispatch({ sid, e: { type: "reset", seq: seqs.current.get(sid)!, sig: x.sig } });
         continue;
       }
+      // From now on the list on screen is not the answer to these parameters: it is not choosable until the new one arrives.
+      const seq = (seqs.current.get(sid) ?? 0) + 1;
+      seqs.current.set(sid, seq);
+      dispatch({ sid, e: { type: "start", seq, sig: x.sig, append: false } });
       timers.current.set(sid, window.setTimeout(() => void exec(sid, x.sig), hadRun || !first ? DEBOUNCE_MS : 0));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, exec]);
-  useEffect(() => () => { for (const t of timers.current.values()) window.clearTimeout(t); for (const c of aborts.current.values()) c.abort(); }, []);
+  // The page leaves (or React runs the effects twice in development): nothing stays scheduled, and what was "done" is asked again.
+  useEffect(() => () => { for (const t of timers.current.values()) window.clearTimeout(t); for (const c of aborts.current.values()) c.abort(); done.current.clear(); }, []);
 
   const run = useCallback((sid: string) => { const x = sigs[sid]; if (x && !x.blocked) { window.clearTimeout(timers.current.get(sid)); void exec(sid, x.sig); } }, [sigs, exec]);
   const retry = useCallback((sid: string) => { const x = sigs[sid]; if (x && !x.blocked) { window.clearTimeout(timers.current.get(sid)); void exec(sid, x.sig); } }, [sigs, exec]);
