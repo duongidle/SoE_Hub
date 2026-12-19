@@ -286,7 +286,7 @@ export function FormListPage() {
             ) : liveQ.error ? (
               <ErrorState error={liveQ.error} onRetry={() => void liveQ.refetch()} />
             ) : all.length === 0 ? (
-              <EmptyState title="Chưa có form nào" hint="Tạo form đầu tiên để thu phản hồi vào một bảng Datahub." cta={{ label: "Tạo form", onClick: () => setCreating(true), icon: <FilePlus2 size={16} aria-hidden /> }} />
+              <EmptyState title="Chưa có form nào" hint="Tạo form đầu tiên để thu thập phản hồi." cta={{ label: "Tạo form", onClick: () => setCreating(true), icon: <FilePlus2 size={16} aria-hidden /> }} />
             ) : shown.length === 0 ? (
               <div className="flex items-center gap-3 rounded-card bg-card px-4 py-6 text-sm text-muted-foreground shadow-surface">
                 Không có form khớp

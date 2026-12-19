@@ -186,10 +186,10 @@ export function NoTableDialog({ questions, total, busy, onChoose, onPublish, onC
   return (
     <Modal title="Câu trả lời sẽ không được lưu" open onClose={onClose} maxWidth="max-w-lg">
       <div className="flex flex-col gap-4" data-testid="no-table-dialog">
-        <p className="m-0 text-sm">Form chưa có nơi lưu nên không nhận phản hồi. Người mở form chỉ xem được câu hỏi, không có nút Gửi.</p>
-        <ul className="m-0 flex max-h-48 list-disc flex-col gap-1 overflow-y-auto pl-5 text-sm text-muted-foreground">
+        <p className="m-0 text-sm">Form chưa có nơi lưu nên không nhận phản hồi. Người điền chỉ xem được câu hỏi, không có nút Gửi.</p>
+        <ul className="m-0 flex max-h-48 list-none flex-col gap-1 overflow-y-auto rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
           {questions.slice(0, 8).map((q) => <li key={q.id} className="truncate">{q.label.trim() || "Câu chưa có tiêu đề"}</li>)}
-          {total > 8 && <li className="list-none">và {total - 8} câu khác</li>}
+          {total > 8 && <li>và {total - 8} câu khác</li>}
         </ul>
         <div className="flex flex-wrap justify-end gap-2">
           <Button variant="ghost" onClick={onPublish} loading={busy} data-testid="no-table-publish">Vẫn xuất bản</Button>
@@ -206,7 +206,7 @@ export function UnlinkedDialog({ labels, busy, onPublish, onClose }: { labels: s
     <Modal title="Câu chưa có cột" open onClose={onClose} maxWidth="max-w-lg">
       <div className="flex flex-col gap-4" data-testid="unlinked-dialog">
         <p className="m-0 text-sm">{labels.length} câu chưa có cột trong bảng. Tạo cột cho các câu này để lưu câu trả lời.</p>
-        <ul className="m-0 flex max-h-48 list-disc flex-col gap-1 overflow-y-auto pl-5 text-sm text-muted-foreground">
+        <ul className="m-0 flex max-h-48 list-none flex-col gap-1 overflow-y-auto rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground">
           {labels.map((l, i) => <li key={i} className="truncate">{l}</li>)}
         </ul>
         <div className="flex justify-end gap-2">

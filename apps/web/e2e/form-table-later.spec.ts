@@ -113,6 +113,7 @@ test.describe("7S-5B nơi lưu", () => {
     await page.getByTestId("target-submit").click();
     await expect(page.getByTestId("unmatched-dialog")).toBeVisible();
     await expect(page.getByTestId("unmatched-row")).toHaveCount(2);
+    await page.waitForTimeout(400);
     await shot(page, "7s5-target-existing.png");
     await chooseOption(page.getByTestId("unmatched-pick").nth(0), "create");
     await chooseOption(page.getByTestId("unmatched-pick").nth(1), "skip");
@@ -149,6 +150,7 @@ test.describe("7S-5B nơi lưu", () => {
     await page.getByTestId("step-design").click();
     await page.getByTestId("publish").click();
     await expect(page.getByTestId("no-table-dialog")).toBeVisible();
+    await page.waitForTimeout(400);
     await shot(page, "7s5-publish.png");
     await page.getByTestId("no-table-publish").click();
     await expect(page.getByTestId("publish")).toContainText("Đã xuất bản");
@@ -183,9 +185,8 @@ test.describe("7S-5B sửa 7S-4B", () => {
     const f = await bareForm("Nguồn rộng", [q("a", "Cột số 1"), res], [src]);
     await page.goto(`/form/${f.id}`);
     await page.getByTestId("side-sources").click();
-    await page.getByTestId("source-edit").first().click().catch(() => undefined);
+    await page.getByTestId("source-edit").first().click();
     const ed = page.getByTestId("source-editor");
-    if (!(await ed.isVisible())) await page.getByText("Bảng rộng").first().click();
     await expect(ed).toBeVisible();
     await ed.getByTestId("source-fields").click();
     const list = page.getByTestId("ms-list");
@@ -194,12 +195,13 @@ test.describe("7S-5B sửa 7S-4B", () => {
     await expect(page.getByTestId("ms-all")).toBeInViewport({ ratio: 1 });
     await shot(page, "7s5-fields-list.png");
     await page.keyboard.press("Escape");
-    await ed.getByTestId("param-add").click().catch(() => undefined);
+    await ed.getByTestId("param-add").click();
+    await ed.getByTestId("source-fixed").getByRole("button", { name: "Thêm điều kiện" }).click();
     await ed.getByTestId("source-fixed").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(300);
     await shot(page, "7s5-filters.png");
     await page.keyboard.press("Escape");
     // fields of the block of results: "Ẩn khi trống" is in the menu of the field
-    await page.getByTestId("canvas-block").nth(1).getByTestId("block-select").click({ force: true }).catch(() => undefined);
     await page.locator('[data-block="res"]').click();
     await page.getByTestId("side-props").click();
     await expect(page.getByTestId("result-field-menu").first()).toBeVisible();
