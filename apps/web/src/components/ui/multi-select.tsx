@@ -1,6 +1,6 @@
 // A box that picks many of a long list (a table with 20 to 70 columns): the chosen ones are small tags in the box, a click opens a list with a search (no accents needed),
 // ticks, "Chọn tất cả" and "Bỏ chọn". The chosen come first when it opens; what cannot be used is dimmed, last, with the reason in a tip.
-import { Check, ChevronDown, Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Popover } from "@/components/ui/popover";
 import { Tip } from "@/components/ui/tooltip";
@@ -68,21 +68,21 @@ export function MultiSelect({ items, value, onChange, label, testid, placeholder
     </div>
   );
   return (
-    <Popover trigger={trigger} label={label} open={open} onOpenChange={setOpenFresh} width="w-[var(--radix-popover-trigger-width)] min-w-72 !p-2" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
-      <div onKeyDown={onKey} className="flex flex-col gap-2" data-testid="ms-list">
-        <div className="relative">
+    <Popover trigger={trigger} label={label} open={open} onOpenChange={setOpenFresh} width="w-[var(--radix-popover-trigger-width)] min-w-72" className="flex flex-col !overflow-hidden !p-2" onOpenAutoFocus={(e) => { e.preventDefault(); input.current?.focus(); }}>
+      <div onKeyDown={onKey} className="flex min-h-0 flex-1 flex-col gap-2" data-testid="ms-list">
+        <div className="relative shrink-0">
           <Search size={14} aria-hidden className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground" />
           <input ref={input} value={q} onChange={(e) => { setQ(e.target.value); setActive(0); }} aria-label={"Tìm trong " + label.toLowerCase()} placeholder="Tìm" autoComplete="off" data-testid="ms-search"
             className="h-9 w-full rounded-lg border border-border bg-card pl-8 pr-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary" />
         </div>
-        <div role="listbox" aria-multiselectable aria-label={label} className="contain-scroll-y flex flex-col gap-0.5 overflow-y-auto" style={{ maxHeight: 280 }}>
+        <div role="listbox" aria-multiselectable aria-label={label} className="contain-scroll-y flex min-h-0 flex-1 flex-col gap-0.5 overflow-y-auto" style={{ maxHeight: 280 }}>
           {shown.length === 0 && <p className="m-0 px-2 py-3 text-sm text-muted-foreground">Không có kết quả khớp.</p>}
           {shown.map((it, i) => {
             const on = value.includes(it.id);
             const row = (
               <button type="button" role="option" aria-selected={on} aria-disabled={it.disabled || undefined} data-ms-active={i === active} data-testid="ms-option" onMouseMove={() => setActive(i)} onClick={() => { if (!it.disabled) toggle(it.id); }}
                 className={cn("flex min-h-9 w-full items-center gap-2 rounded-lg px-2 py-1 text-left text-sm", i === active && "bg-muted", it.disabled ? "cursor-not-allowed opacity-50" : "cursor-pointer")}>
-                <span className={cn("inline-flex size-4 shrink-0 items-center justify-center rounded border", on ? "border-primary bg-primary text-primary-foreground" : "border-border")}>{on && <Check size={12} aria-hidden />}</span>
+                <input type="checkbox" readOnly tabIndex={-1} aria-hidden checked={on} disabled={it.disabled} className="pointer-events-none size-4 shrink-0 accent-primary" />
                 {it.icon && <span className="shrink-0 text-muted-foreground">{it.icon}</span>}
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
               </button>
@@ -90,7 +90,7 @@ export function MultiSelect({ items, value, onChange, label, testid, placeholder
             return it.disabled && it.reason ? <Tip key={it.id} label={it.reason} side="left">{row}</Tip> : <div key={it.id}>{row}</div>;
           })}
         </div>
-        <div className="flex items-center justify-between gap-2 border-t border-border-soft pt-2">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-border-soft pt-2">
           <button type="button" className="min-h-9 cursor-pointer rounded-lg px-2 text-sm font-medium text-primary hover:bg-muted" onClick={() => onChange([...new Set([...value, ...usable.map((i) => i.id)])])} data-testid="ms-all">Chọn tất cả</button>
           <button type="button" className="min-h-9 cursor-pointer rounded-lg px-2 text-sm text-muted-foreground hover:bg-muted" onClick={() => onChange([])} data-testid="ms-none">Bỏ chọn</button>
         </div>

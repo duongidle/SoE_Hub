@@ -1,6 +1,6 @@
 import type { FilterNode } from "@soe/shared";
 import { useQuery } from "@tanstack/react-query";
-import { MoreHorizontal, Plus, Trash2 } from "lucide-react";
+import { MoreHorizontal, Plus, Trash2, X } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { Button, Input, Select } from "@/components/ui/form";
 import { Menu, MenuItem } from "@/components/ui/dropdown";
@@ -31,7 +31,7 @@ import { PersonPicker } from "./pickers";
 
 const MAX_DEPTH = 3;
 /** The columns of a condition in the compact look (column | operator | value | delete): other tables that line up with it use the same widths. From 640px; below it a condition is stacked. */
-export const COMPACT_COND_GRID = "sm:grid-cols-[minmax(0,1fr)_8.5rem_minmax(0,1.6fr)_4.5rem_2.25rem]";
+export const COMPACT_COND_GRID = "sm:grid-cols-[minmax(0,1fr)_10.5rem_minmax(0,1.6fr)_4.5rem_2.25rem]";
 
 const parse = (col: Column, text: string) => parseCellText(col, text);
 
@@ -127,9 +127,15 @@ function GroupNode({ node, depth, columns, usable, names, idPrefix, onChange, co
         ),
       )}
       <div className="flex flex-wrap gap-2">
-        <Button variant="secondary" disabled={noColumns} onClick={() => add(newCond(usable[0]))}>
-          <Plus size={16} aria-hidden /> Thêm điều kiện
-        </Button>
+        {compact ? (
+          <button type="button" disabled={noColumns} onClick={() => add(newCond(usable[0]))} className="flex min-h-9 cursor-pointer items-center gap-1.5 text-sm font-medium text-primary hover:underline disabled:cursor-not-allowed disabled:opacity-50">
+            <Plus size={14} aria-hidden />Thêm điều kiện
+          </button>
+        ) : (
+          <Button variant="secondary" disabled={noColumns} onClick={() => add(newCond(usable[0]))}>
+            <Plus size={16} aria-hidden /> Thêm điều kiện
+          </Button>
+        )}
         {depth < MAX_DEPTH - 1 && !compact && (
           <Button variant="secondary" disabled={noColumns} onClick={() => add({ ...emptyGroup(node.mode === "and" ? "or" : "and"), children: [newCond(usable[0])] })}>
             <Plus size={16} aria-hidden /> Thêm nhóm điều kiện
@@ -180,9 +186,13 @@ function CondRow({ cond, columns, usable, names, idPrefix, onChange, compact }: 
         )}
         {compact ? <div className="flex min-w-0 flex-wrap items-center gap-2 sm:col-span-2" data-testid="cond-value">{col && kind && <ValueInput col={col} kind={kind} cond={cond} names={names} set={set} onBlur={() => setTouched(true)} id={id} fill />}</div>
           : col && kind && <ValueInput col={col} kind={kind} cond={cond} names={names} set={set} onBlur={() => setTouched(true)} id={id} />}
-        <Button variant="ghost" className={cn(compact ? "justify-self-end" : "ml-auto", "!px-2")} aria-label="Xoá điều kiện" onClick={() => onChange(cond.id, () => null)}>
-          <Trash2 size={16} aria-hidden />
-        </Button>
+        {compact ? (
+          <button type="button" aria-label="Xoá điều kiện" onClick={() => onChange(cond.id, () => null)} className="inline-flex size-9 shrink-0 cursor-pointer items-center justify-self-end justify-center rounded-lg text-muted-foreground hover:bg-muted"><X size={14} aria-hidden /></button>
+        ) : (
+          <Button variant="ghost" className="ml-auto !px-2" aria-label="Xoá điều kiện" onClick={() => onChange(cond.id, () => null)}>
+            <Trash2 size={16} aria-hidden />
+          </Button>
+        )}
       </div>
       {dead && <p role="alert" className="text-xs text-bad">Cột này đã bị xoá nên điều kiện không có tác dụng. Chọn cột khác hoặc xoá điều kiện.</p>}
       {problem && <p role="alert" className="text-xs text-bad">{problem}</p>}

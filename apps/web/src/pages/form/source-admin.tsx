@@ -1,7 +1,8 @@
 // Admin, Cài đặt hệ thống: which data sources a Dynamic Form may use. One switch for "API bên ngoài" and one for each internal API (design module7 7S-4, Admin).
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { ErrorText } from "@/components/ui/form";
+import { Button, ErrorText } from "@/components/ui/form";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { api } from "@/lib/api";
 
@@ -22,6 +23,8 @@ export function FormSourceSettings() {
       <CardHeader><CardTitle>Nguồn dữ liệu của Dynamic Form</CardTitle></CardHeader>
       <CardContent className="flex flex-col gap-3 text-sm">
         <ErrorText error={q.error ?? set.error} />
+        {q.isError && <div><Button variant="secondary" onClick={() => void q.refetch()}>Thử lại</Button></div>}
+        {q.isPending && <div className="flex flex-col gap-3" aria-busy="true" aria-label="Đang tải" data-testid="form-source-loading"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>}
         {d && (
           <>
             <Switch checked={d.external_enabled} disabled={set.isPending} onChange={(v) => set.mutate({ external_enabled: v })} label="API bên ngoài trong Dynamic Form" hint="Tắt thì form không gọi được API ngoài; các nguồn đã tạo báo lỗi." testid="form-external-switch" />

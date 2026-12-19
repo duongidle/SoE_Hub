@@ -144,7 +144,7 @@ export interface SourceIssue {
   message: string;
 }
 const sourceIssuesOf = (reset: { source_id: string; name: string }[], keyReset: { source_id: string; name: string }[] = []): SourceIssue[] => [
-  ...reset.map((r) => ({ ...r, reason: "table_not_owned" as const, message: "Nguồn \"" + r.name + "\": chọn lại bảng của bạn." })),
+  ...reset.map((r) => ({ ...r, reason: "table_not_owned" as const, message: "Nguồn \"" + r.name + "\": chọn lại bảng." })),
   ...keyReset.map((r) => ({ ...r, reason: "key_needed" as const, message: "Nguồn \"" + r.name + "\": nhập lại key của API (key không đi theo bản sao hay JSON)." })),
 ];
 const SourceIssueOut = z.object({ source_id: z.string(), name: z.string(), reason: z.enum(["table_not_owned", "key_needed"]), message: z.string() });

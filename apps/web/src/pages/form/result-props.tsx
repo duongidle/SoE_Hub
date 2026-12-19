@@ -1,10 +1,10 @@
 // The properties of a block of results (design module7 2.6, 7S-3): source, kind, fields (order, label, hide when empty), title, cards in a row, choosing,
 // the detail sheet, the two sentences and the colour by value.
-import { ArrowDown, ArrowUp, GripVertical, Plus, X } from "lucide-react";
+import { ArrowDown, ArrowUp, GripVertical, MoreHorizontal, Plus, X } from "lucide-react";
 import { useState } from "react";
 import { Input, Select } from "@/components/ui/form";
+import { Menu, MenuCheckItem } from "@/components/ui/dropdown";
 import { Segmented } from "@/components/ui/segmented";
-import { Switch } from "@/components/ui/switch";
 import { cn } from "@/lib/utils";
 import { type FormConfig, patchBlock, type ResultBlock } from "./model";
 import { Fld, Hint, PanelSection, SubLabel, useFolds } from "./panel-parts";
@@ -71,9 +71,11 @@ export function ResultProps({ cfg, block, change }: { cfg: FormConfig; block: Re
                 <Input value={f.label ?? ""} placeholder={label(f.key)} aria-label={"Tên hiện của " + label(f.key)} onChange={(e) => setField(i, { label: e.target.value || undefined })} className="h-8 min-w-0 flex-1" />
                 <button type="button" aria-label="Lên" disabled={i === 0} onClick={() => move(i, i - 1)} className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40"><ArrowUp size={13} aria-hidden /></button>
                 <button type="button" aria-label="Xuống" disabled={i === fields.length - 1} onClick={() => move(i, i + 1)} className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted disabled:opacity-40"><ArrowDown size={13} aria-hidden /></button>
+                <Menu trigger={<button type="button" aria-label={"Tuỳ chọn của " + label(f.key)} data-testid="result-field-menu" className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-muted"><MoreHorizontal size={14} aria-hidden /></button>}>
+                  <MenuCheckItem checked={!!f.hide_empty} onCheckedChange={(v) => setField(i, { hide_empty: v || undefined })} data-testid="result-field-hide-empty">Ẩn khi trống</MenuCheckItem>
+                </Menu>
                 <button type="button" aria-label={"Bỏ trường " + label(f.key)} onClick={() => set({ fields: fields.filter((_, k) => k !== i) })} data-testid="result-field-remove" className="inline-flex size-8 shrink-0 cursor-pointer items-center justify-center rounded-md text-muted-foreground hover:bg-bad-bg hover:text-bad"><X size={13} aria-hidden /></button>
               </div>
-              <Switch checked={!!f.hide_empty} onChange={(v) => setField(i, { hide_empty: v || undefined })} label="Ẩn khi trống" />
             </div>
           ))}
           {fields.length === 0 && <Hint>Chưa có trường nào.</Hint>}
