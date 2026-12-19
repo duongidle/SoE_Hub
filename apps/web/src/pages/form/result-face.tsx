@@ -20,7 +20,6 @@ export function ResultFace({ b }: { b: Block }) {
         <span className="font-medium text-muted-foreground">Khối kết quả</span>
         <Badge tone={source ? "ai" : "bad"} data-testid="block-title">{source?.name ?? "Nguồn đã xoá"}</Badge>
         <span className="text-muted-foreground">{kind}</span>
-        {r.select && <span className="text-muted-foreground">· cho chọn</span>}
       </div>
       <div className={cn("flex flex-wrap gap-1.5 rounded-lg border border-dashed border-border bg-card p-2.5")}>
         {fields.length === 0 ? <span className="text-sm text-faint">Chưa có trường. Kéo trường từ tab Nguồn vào đây.</span> : fields.map((f) => <span key={f.key} className="inline-flex max-w-full items-center rounded-md bg-muted px-2 py-1 text-xs font-medium [overflow-wrap:anywhere]" data-testid="result-face-field">{label(f.key)}</span>)}

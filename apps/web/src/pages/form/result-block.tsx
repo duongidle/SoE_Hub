@@ -5,6 +5,7 @@ import { formatCurrency, formatDate, formatDateTime, formatNumber, formatPercent
 import { Check, ChevronDown, Search, X } from "lucide-react";
 import { createContext, useContext, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { OptionChip } from "@/pages/datahub/pickers";
 import { Button, Input } from "@/components/ui/form";
 import { Popover } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -23,6 +24,8 @@ export interface SourceCtx extends SourceRunner {
   blocked: (sid: string) => boolean;
   /** The editor's preview: the reason of an error is shown too. */
   preview?: boolean;
+  /** Whether some question fills itself from this source (then each result has the button "Tự điền"). */
+  pickable: (sid: string) => boolean;
   /** Whether a source runs by a button (not by itself). */
   button: (sid: string) => boolean;
 }
@@ -65,10 +68,12 @@ export function valueText(type: string, v: unknown): string {
 }
 
 /** One value as the person sees it. `clamp`: at most two lines (long text), with the whole text in a tip. */
-export function Value({ type, v, clamp = true }: { type: string; v: unknown; clamp?: boolean }) {
+export function Value({ type, v, clamp = true, options }: { type: string; v: unknown; clamp?: boolean; options?: { name: string; color: string | null }[] }) {
   if (isEmptyValue(v)) return <span className="text-muted-foreground">{EMPTY}</span>;
-  if ((type === "single_select" || type === "enum") && typeof v === "string") return <Badge tone="muted" className="max-w-full truncate">{v}</Badge>;
-  if ((type === "multi_select" || type === "set" || type === "tags") && Array.isArray(v)) return <span className="flex flex-wrap gap-1">{v.map((x, i) => <Badge key={i} tone="muted" className="max-w-full truncate">{String(x)}</Badge>)}</span>;
+  // a choice has the color of its column when the server sent it (the same chip as the Datahub)
+  const chip = (x: string, i: number) => { const at = options?.findIndex((o) => o.name === x) ?? -1; return at >= 0 ? <OptionChip key={i} option={{ id: x, name: x, color: options![at]!.color ?? undefined }} index={at} /> : <Badge key={i} tone="muted" className="max-w-full truncate">{x}</Badge>; };
+  if ((type === "single_select" || type === "enum") && typeof v === "string") return chip(v, 0);
+  if ((type === "multi_select" || type === "set" || type === "tags") && Array.isArray(v)) return <span className="flex flex-wrap gap-1">{v.map((x, i) => chip(String(x), i))}</span>;
   if (type === "checkbox") return <Badge tone={v === true ? "ok" : "muted"}>{v === true ? "Có" : "Không"}</Badge>;
   if (type === "url" && typeof v === "string" && /^https?:\/\//i.test(v)) return <a href={v} target="_blank" rel="noreferrer noopener" onClick={(e) => e.stopPropagation()} className="text-primary underline [overflow-wrap:anywhere]">{v}</a>;
   const text = valueText(type, v);
@@ -93,6 +98,7 @@ function lookOf(block: ResultBlock, sources: SourceDef[], state: SourceState): L
 }
 const labelOf = (l: Look, key: string) => l.block.fields?.find((f) => f.key === key)?.label || l.labels.get(key) || key;
 const typeOf = (l: Look, key: string) => l.types.get(key) ?? "text";
+const optsOf = (l: Look, key: string) => l.state.fields.find((f) => f.key === key)?.options;
 /** The fields shown in the body: the chosen ones, not the title, and a field with nothing in it is left out when the block says so. */
 function bodyFields(l: Look, item: LookupItem, title: string | null) {
   return (l.block.fields ?? []).filter((f) => f.key !== title && !(f.hide_empty && isEmptyValue(item.values[f.key])));
@@ -125,7 +131,7 @@ function useBoxWidth<T extends HTMLElement>(): [React.RefObject<T | null>, numbe
 function ChooseButton({ chosen, onClick }: { chosen: boolean; onClick: () => void }) {
   return (
     <Button type="button" variant={chosen ? "primary" : "secondary"} className="h-8 shrink-0 px-3 text-xs" aria-pressed={chosen} data-testid="result-choose" onClick={(e) => { e.stopPropagation(); onClick(); }}>
-      {chosen ? <><Check size={13} aria-hidden />Đã chọn</> : "Chọn"}
+      {chosen ? <><Check size={13} aria-hidden />Đã điền</> : "Tự điền"}
     </Button>
   );
 }
@@ -141,14 +147,14 @@ function ItemCard({ l, item, chosen, canChoose, onChoose, onOpen, one }: { l: Lo
     <div {...press(onOpen)} data-testid="result-item" data-id={item.id} data-chosen={chosen || undefined}
       className={cn("flex min-w-0 cursor-pointer flex-col gap-2 rounded-card border p-4 shadow-surface outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary", bg?.bg ?? "bg-card", bd?.border ?? "border-border-soft", chosen && "ring-2 ring-primary", !one && "hover:border-primary-border")}>
       <div className="flex items-start justify-between gap-2">
-        {tk && <div className={cn("min-w-0 flex-1 text-[15px] font-semibold leading-snug", fg?.text)} data-testid="result-title"><Value type={typeOf(l, tk)} v={item.values[tk]} /></div>}
+        {tk && <div className={cn("min-w-0 flex-1 text-[15px] font-semibold leading-snug", fg?.text)} data-testid="result-title"><Value type={typeOf(l, tk)} options={optsOf(l, tk)} v={item.values[tk]} /></div>}
         {canChoose && <ChooseButton chosen={chosen} onClick={onChoose} />}
       </div>
       <dl className="m-0 flex flex-col gap-1.5">
         {bodyFields(l, item, tk).map((f) => (
           <div key={f.key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 text-sm">
             <dt className={cn("min-w-0 text-xs font-medium", fg ? "text-foreground" : "text-muted-foreground")}>{labelOf(l, f.key)}</dt>
-            <dd className={cn("m-0 min-w-0", fg?.text)}><Value type={typeOf(l, f.key)} v={item.values[f.key]} /></dd>
+            <dd className={cn("m-0 min-w-0", fg?.text)}><Value type={typeOf(l, f.key)} options={optsOf(l, f.key)} v={item.values[f.key]} /></dd>
           </div>
         ))}
       </dl>
@@ -165,10 +171,10 @@ function ItemRow({ l, item, chosen, canChoose, onChoose, onOpen }: { l: Look; it
     <div {...press(onOpen)} data-testid="result-item" data-id={item.id} data-chosen={chosen || undefined}
       className={cn("flex min-w-0 cursor-pointer items-center gap-3 border-b border-border-soft px-3 py-2.5 outline-none last:border-b-0 hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary", bg?.bg, chosen && "bg-primary-soft")}>
       <div className="min-w-0 flex-1">
-        {tk && <div className={cn("text-sm font-semibold", fg?.text)} data-testid="result-title"><Value type={typeOf(l, tk)} v={item.values[tk]} /></div>}
+        {tk && <div className={cn("text-sm font-semibold", fg?.text)} data-testid="result-title"><Value type={typeOf(l, tk)} options={optsOf(l, tk)} v={item.values[tk]} /></div>}
         <div className="mt-0.5 flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted-foreground">
           {bodyFields(l, item, tk).map((f) => (
-            <span key={f.key} className="inline-flex min-w-0 max-w-full items-baseline gap-1.5"><span className="shrink-0 font-medium">{labelOf(l, f.key)}</span><span className={cn("min-w-0 text-foreground", fg?.text)}><Value type={typeOf(l, f.key)} v={item.values[f.key]} /></span></span>
+            <span key={f.key} className="inline-flex min-w-0 max-w-full items-baseline gap-1.5"><span className="shrink-0 font-medium">{labelOf(l, f.key)}</span><span className={cn("min-w-0 text-foreground", fg?.text)}><Value type={typeOf(l, f.key)} options={optsOf(l, f.key)} v={item.values[f.key]} /></span></span>
           ))}
         </div>
       </div>
@@ -185,7 +191,7 @@ function ResultTable({ l, items, picked, canChoose, onChoose, onOpen }: { l: Loo
         <thead>
           <tr className="bg-muted text-xs">
             {fields.map((f) => <th key={f.key} scope="col" className={cn("px-3 py-2 font-semibold text-foreground", NUMERIC.has(typeOf(l, f.key)) ? "text-right" : "text-left")}>{labelOf(l, f.key)}</th>)}
-            {canChoose && <th scope="col" className="w-24 px-3 py-2"><span className="sr-only">Chọn</span></th>}
+            {canChoose && <th scope="col" className="w-24 px-3 py-2"><span className="sr-only">Tự điền</span></th>}
           </tr>
         </thead>
         <tbody>
@@ -196,8 +202,8 @@ function ResultTable({ l, items, picked, canChoose, onChoose, onOpen }: { l: Loo
             const chosen = picked === it.id;
             return (
               <tr key={it.id} {...press(() => onOpen(it))} data-testid="result-item" data-id={it.id} data-chosen={chosen || undefined} className={cn("cursor-pointer border-t border-border-soft outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary", bg?.bg, chosen && "bg-primary-soft")}>
-                {fields.map((f) => <td key={f.key} className={cn("max-w-[22rem] px-3 py-2 align-top", NUMERIC.has(typeOf(l, f.key)) ? "text-right" : "text-left", fg?.text)}><Value type={typeOf(l, f.key)} v={it.values[f.key]} /></td>)}
-                {canChoose && <td className="px-3 py-1.5 text-right align-top"><ChooseButton chosen={chosen} onClick={() => onChoose(it)} /></td>}
+                {fields.map((f) => <td key={f.key} className={cn("max-w-[22rem] px-3 py-2 align-middle", NUMERIC.has(typeOf(l, f.key)) ? "text-right" : "text-left", fg?.text)}><Value type={typeOf(l, f.key)} options={optsOf(l, f.key)} v={it.values[f.key]} /></td>)}
+                {canChoose && <td className="px-3 py-2 text-right align-middle"><ChooseButton chosen={chosen} onClick={() => onChoose(it)} /></td>}
               </tr>
             );
           })}
@@ -224,7 +230,7 @@ function DetailSheet({ l, item, onClose }: { l: Look; item: LookupItem | null; o
             {item && keys.filter((k) => k !== tk).map((k) => (
               <div key={k} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] items-baseline gap-x-3 text-sm">
                 <dt className="min-w-0 text-xs font-medium text-muted-foreground">{labelOf(l, k)}</dt>
-                <dd className="m-0 min-w-0"><Value type={typeOf(l, k)} v={item.values[k]} clamp={false} /></dd>
+                <dd className="m-0 min-w-0"><Value type={typeOf(l, k)} options={optsOf(l, k)} v={item.values[k]} clamp={false} /></dd>
               </div>
             ))}
           </dl>
@@ -258,7 +264,7 @@ export function ResultView({ block }: { block: ResultBlock }) {
   const display: "table" | "cards" | "list" = single ? "cards" : cardsWanted === "table" && width > 0 && width < 600 ? "cards" : cardsWanted;
   const cols = Math.max(1, Math.min(block.per_row ?? 2, width < 460 ? 1 : width < 720 ? 2 : 3));
   const choose = (it: LookupItem) => ctx?.onPick(sid, picked?.id === it.id ? null : it);
-  const canChoose = !!block.select && !!ctx;
+  const canChoose = !!ctx && ctx.pickable(sid);
   const wide = display === "cards" ? { gridTemplateColumns: "repeat(" + cols + ",minmax(0,1fr))" } : undefined;
 
   let body: React.ReactNode;
@@ -294,7 +300,7 @@ export function ResultView({ block }: { block: ResultBlock }) {
                 const tk = titleKeyOf(block);
                 const t = tk ? valueText(typeOf(l, tk), it.values[tk]) : it.id;
                 const on = shown?.id === it.id;
-                return <button key={it.id} type="button" aria-pressed={on} data-testid="result-pick" onClick={() => { setViewId(it.id); if (block.select && picked?.id !== it.id) ctx.onPick(sid, it); }} className={cn("min-h-9 max-w-full cursor-pointer rounded-lg border px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere]", on ? "border-primary bg-primary-soft font-semibold text-primary" : "border-border bg-card hover:bg-muted")}>{t}</button>;
+                return <button key={it.id} type="button" aria-pressed={on} data-testid="result-pick" onClick={() => { setViewId(it.id); if (canChoose && picked?.id !== it.id) ctx.onPick(sid, it); }} className={cn("min-h-9 max-w-full cursor-pointer rounded-lg border px-3 py-1.5 text-left text-sm [overflow-wrap:anywhere]", on ? "border-primary bg-primary-soft font-semibold text-primary" : "border-border bg-card hover:bg-muted")}>{t}</button>;
               })}
             </div>
           </div>

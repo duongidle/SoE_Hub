@@ -147,7 +147,7 @@ test.describe("7S-3 nguồn dữ liệu", () => {
     await page.setViewportSize({ width: 1280, height: 800 });
     const f = await makeForm("Điền nguồn", [
       q("nganh", "Ngành", { required: false }),
-      result({ select: true }),
+      result(),
       q("khach", "Tên khách", { autofill: { source_id: "s1", key: "ten", locked: true } }),
       q("doanh", "Doanh thu", { input: "number", autofill: { source_id: "s1", key: "dt", locked: false } }),
       q("ghi", "Ghi chú", { required: true }),
@@ -288,7 +288,7 @@ test.describe("7S-3 nguồn dữ liệu", () => {
 
   test("375px: trang điền có bảng thành thẻ, hộp chi tiết dưới màn hình", async ({ browser }) => {
     test.setTimeout(120_000);
-    const f = await makeForm("Điện thoại nguồn", [q("nganh", "Ngành"), result({ select: true, detail_keys: ["ten", "dt", "ghichu"] })], [source()]);
+    const f = await makeForm("Điện thoại nguồn", [q("nganh", "Ngành"), result({ detail_keys: ["ten", "dt", "ghichu"] })], [source()]);
     const ph = await Session.open(browser, "phone", "phone");
     sessions.push(ph);
     await ph.login(email("u1"), PASSWORD());

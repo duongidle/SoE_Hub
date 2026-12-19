@@ -59,7 +59,6 @@ export function ResultProps({ cfg, block, change }: { cfg: FormConfig; block: Re
             <Segmented label="Số thẻ một hàng" value={String(block.per_row ?? 2)} onChange={(v) => set({ per_row: Number(v) })} items={[{ value: "1", label: "1", testid: "per-row-1" }, { value: "2", label: "2", testid: "per-row-2" }, { value: "3", label: "3", testid: "per-row-3" }]} />
           </div>
         )}
-        <Switch checked={!!block.select} onChange={(v) => set({ select: v || undefined })} label="Cho chọn kết quả" hint="Mỗi kết quả có nút Chọn" testid="result-select" />
       </PanelSection>
 
       <PanelSection id="fields" title="Trường" summary={fields.length + " trường"} folds={folds} testid="result-fields">

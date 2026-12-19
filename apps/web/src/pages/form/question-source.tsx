@@ -2,7 +2,6 @@
 // or the question only feeds a source (no column, not saved).
 import { Select } from "@/components/ui/form";
 import { Segmented } from "@/components/ui/segmented";
-import { Switch } from "@/components/ui/switch";
 import { type FormConfig, patchBlock, type Question } from "./model";
 import { Fld, Hint, PanelSection, type Folds } from "./panel-parts";
 import { fieldType, useFieldTypes } from "./source-api";
@@ -20,19 +19,12 @@ export function QuestionSourceSection({ cfg, q, change, folds }: { cfg: FormConf
   const fillOpts = !choice ? opts((t) => autofillFits({ ...q, autofill: undefined } as Question, t)) : [];
   const canChoose = choice || choiceOpts.length > 0;
   const canFill = fill || fillOpts.length > 0;
-  const isFilter = sources.some((s) => s.params.some((p) => p.question_id === q.id));
-  const noPick = fill && !resultBlocks(cfg).some((b) => b.source_id === fill.source_id && b.select);
-  const summary = choice ? "Lựa chọn từ nguồn" : fill ? "Tự điền" : q.param_only ? "Chỉ để lọc" : "Không dùng";
+  const noBlock = fill && !resultBlocks(cfg).some((b) => b.source_id === fill.source_id);
+  const summary = choice ? "Lựa chọn từ nguồn" : fill ? "Tự điền" : "Không dùng";
   if (sources.length === 0) return null;
-  const blocksOf = fill ? resultBlocks(cfg).filter((b) => b.source_id === fill.source_id) : [];
-  const enablePick = () => {
-    if (!fill) return;
-    const base = blocksOf.length ? cfg : appendResult(cfg, fill.source_id, [fill.key], q.id).cfg;
-    change(setAutofill(base, q.id, fill.source_id, fill.key, !!fill.locked));
-  };
+  const addBlock = () => { if (fill) change(appendResult(cfg, fill.source_id, [fill.key], q.id).cfg); };
   return (
     <PanelSection id="source" title="Nguồn dữ liệu" summary={summary} folds={folds} testid="source-section">
-      {(isFilter || q.param_only) && <Switch checked={!!q.param_only} onChange={(v) => change(patchBlock(cfg, q.id, v ? { param_only: true, column_id: null } : { param_only: undefined }))} label="Dùng để lọc, không lưu" testid="q-param-only" />}
       {canChoose && (
         <Fld label="Lấy lựa chọn từ nguồn">
           <Select value={choice ? choice.source_id + ":" + choice.key : ""} aria-label="Lấy lựa chọn từ nguồn" data-testid="q-options-from" onChange={(e) => { if (!e.target.value) return change(clearChoiceFrom(cfg, q.id)); const [s, k] = split(e.target.value); change(setChoiceFrom(cfg, q.id, s, k)); }}>
@@ -55,15 +47,15 @@ export function QuestionSourceSection({ cfg, q, change, folds }: { cfg: FormConf
               <Segmented label="Người điền" value={fill.locked ? "lock" : "free"} onChange={(v) => change(patchBlock(cfg, q.id, { autofill: { ...fill, locked: v === "lock" } }))} items={[{ value: "lock", label: "Không sửa được", testid: "autofill-locked" }, { value: "free", label: "Cho sửa", testid: "autofill-free" }]} />
             </div>
           )}
-          {noPick && sourceOf(cfg, fill.source_id) && (
+          {noBlock && sourceOf(cfg, fill.source_id) && (
             <div className="flex flex-col items-start gap-1.5 rounded-xl bg-warn-bg px-3 py-2 text-sm text-warn" data-testid="autofill-nopick">
-              <span>Chưa có khối kết quả cho người điền chọn, nên câu này sẽ không được tự điền.</span>
-              <Button variant="secondary" onClick={enablePick} data-testid="autofill-enable">{blocksOf.length ? "Bật cho chọn kết quả" : "Thêm khối kết quả"}</Button>
+              <span>Form chưa có khối kết quả của nguồn này, nên câu này sẽ không được tự điền.</span>
+              <Button variant="secondary" onClick={addBlock} data-testid="autofill-enable">Thêm khối kết quả</Button>
             </div>
           )}
         </>
       )}
-      {!canChoose && !canFill && !q.param_only && !isFilter && <Hint>Không có trường nào hợp với câu này.</Hint>}
+      {!canChoose && !canFill && <Hint>Không có trường nào hợp với câu này.</Hint>}
     </PanelSection>
   );
 }

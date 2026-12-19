@@ -3,7 +3,7 @@
 import { type Block, flat, type FormConfig, insertBlock, isEmptyAnswer, mapBlocks, normalizeRows, placeBlock, type DropTarget, type Question, type ResultBlock, rid, type SourceDef } from "./model";
 
 export const TEMP_ID = "__field";
-export interface FieldMeta { key: string; label: string; type: string }
+export interface FieldMeta { key: string; label: string; type: string; options?: { name: string; color: string | null }[] }
 export interface LookupItem { id: string; values: Record<string, unknown> }
 export interface LookupResult { status: "ok" | "incomplete" | "error"; items: LookupItem[]; fields: FieldMeta[]; total: number | null; next_cursor: string | null; missing: string[]; message: string | null; detail?: string | null }
 
@@ -111,11 +111,10 @@ export function setChoiceFrom(cfg: FormConfig, questionId: string, sourceId: str
 export function clearChoiceFrom(cfg: FormConfig, questionId: string): FormConfig {
   return { ...cfg, blocks: mapBlocks(cfg.blocks, (b) => { if (b.id !== questionId) return b; const { options_from: _o, ...rest } = b as Question; return { ...rest, options: defaultOptions() } as Block; }) };
 }
-/** A field set to fill a question; the result blocks of that source become choosable (nothing to pick otherwise). */
+/** A field set to fill a question (the results of that source then get the button "Tự điền": `canPick`). */
 export function setAutofill(cfg: FormConfig, questionId: string, sourceId: string, key: string, locked: boolean): FormConfig {
   return { ...cfg, blocks: mapBlocks(cfg.blocks, (b) => {
     if (b.id === questionId) return { ...(b as Question), autofill: { source_id: sourceId, key, locked } } as Block;
-    if (b.type === "result" && (b as ResultBlock).source_id === sourceId && !(b as ResultBlock).select) return { ...b, select: true } as Block;
     return b;
   }) };
 }

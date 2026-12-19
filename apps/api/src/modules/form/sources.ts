@@ -270,6 +270,8 @@ export interface SourceField {
   key: string;
   label: string;
   type: string;
+  /** A choice field: the choices of the column that appear in the results, with their colors. */
+  options?: { name: string; color: string | null }[];
 }
 export type SourceRun =
   | { status: "ok"; items: SourceItem[]; fields: SourceField[]; total: number | null; next_cursor: string | null }
@@ -373,6 +375,15 @@ export const offsetOf = (cursor: string | undefined): number => {
   if (n < 0 || n > MAX_OFFSET) throw new AppError("validation_error", "Vị trí trang không hợp lệ.", { reason: "param_invalid" });
   return n;
 };
+/** The colors of the choices of a choice column, only for the choices that are in the results (nothing about the others leaves). */
+function choiceColors(c: DhColumn, items: SourceItem[], key: string): { options?: { name: string; color: string | null }[] } {
+  if (c.type !== "single_select" && c.type !== "multi_select") return {};
+  const shown = new Set<string>();
+  for (const it of items) { const v = it.values[key]; for (const x of Array.isArray(v) ? v : [v]) if (typeof x === "string") shown.add(x); }
+  const all = (c.config as { options?: { name: string; color?: string }[] } | null)?.options ?? [];
+  return { options: all.filter((o) => shown.has(o.name)).map((o) => ({ name: o.name, color: o.color ?? null })) };
+}
+
 const EMPTY_OK: SourceRun = { status: "ok", items: [], fields: [], total: 0, next_cursor: null };
 
 async function runDatahub(ctx: Db, f: FormRow, cfg: FormConfig, s: DatahubSource, answers: Raw, o: RunOpts, keys: Set<string>): Promise<SourceRun> {
@@ -443,7 +454,7 @@ async function runDatahub(ctx: Db, f: FormRow, cfg: FormConfig, s: DatahubSource
   return {
     status: "ok",
     items,
-    fields: cols.map((x) => ({ key: x.fl.key, label: x.fl.label || x.c.name, type: effectiveType(x.c) })),
+    fields: cols.map((x) => ({ key: x.fl.key, label: x.fl.label || x.c.name, type: effectiveType(x.c), ...choiceColors(x.c, items, x.fl.key) })),
     total,
     next_cursor: offset + limit < total ? String(offset + limit) : null,
   };

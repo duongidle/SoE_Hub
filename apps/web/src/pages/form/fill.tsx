@@ -9,7 +9,7 @@ import { Button, buttonClass } from "@/components/ui/form";
 import { ApiError, api } from "@/lib/api";
 import { useMe } from "@/lib/session";
 import { accentOf, Elapsed, fmtElapsed, FormRenderer, formProgress } from "./renderer";
-import { flat, type FormConfig, isSelect, type Question, visibleIds } from "./model";
+import { canPick, flat, type FormConfig, isSelect, type Question, visibleIds } from "./model";
 import type { SourceCtx } from "./result-block";
 import { applyPick, changedIds, type LookupItem, missingRequired, pickGone } from "./source-model";
 import { runsByButton, useSourceRunner } from "./use-source";
@@ -389,7 +389,7 @@ function Filler({ view, reload }: { view: FillView; reload: () => void }) {
   const today = new Date().toLocaleDateString("vi-VN");
   const progress = formProgress(cfg, answers);
   const accent = accentOf(cfg);
-  const sourceCtx: SourceCtx | null = cfg.sources?.length ? { ...runner, sources: cfg.sources, picks, onPick, blocked: (sid) => { const s = cfg.sources!.find((x) => x.id === sid); return !!s && missingRequired(s, answers, visible); }, button: (sid) => runsByButton(cfg, sid) } : null;
+  const sourceCtx: SourceCtx | null = cfg.sources?.length ? { ...runner, sources: cfg.sources, picks, onPick, pickable: (sid) => canPick(cfg, sid), blocked: (sid) => { const s = cfg.sources!.find((x) => x.id === sid); return !!s && missingRequired(s, answers, visible); }, button: (sid) => runsByButton(cfg, sid) } : null;
   const draftNote = savedAt ? "Đã lưu nháp lúc " + savedAt.toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" }) : restored ? "Đã khôi phục bản nháp" : null;
   const initials = (me?.full_name ?? "").split(/\s+/).filter(Boolean).slice(-2).map((w) => w[0]!.toUpperCase()).join("");
   // Only a signed-in person is named; a guest on a public form is not shown a row.

@@ -110,7 +110,7 @@ export const formSourceOperations = [
     output: z.object({
       status: z.enum(["ok", "incomplete", "error"]),
       items: z.array(z.object({ id: z.string(), values: z.record(z.string(), z.unknown()) })),
-      fields: z.array(z.object({ key: z.string(), label: z.string(), type: z.string() })),
+      fields: z.array(z.object({ key: z.string(), label: z.string(), type: z.string(), options: z.array(z.object({ name: z.string(), color: z.string().nullable() })).optional() })),
       total: z.number().int().nullable(),
       next_cursor: z.string().nullable(),
       missing: z.array(z.string()),

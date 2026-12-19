@@ -15,7 +15,7 @@ import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { api, ApiError } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import { type Block, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, shiftTarget, type SourceDef, visibleIds, WIDTHS, ACCENTS } from "./model";
+import { type Block, canPick, childLists, cloneBlock, type DropTarget, type FormConfig, type FormDetail, formKeys, flat, insertAt, insertBlock, isSelect, joinAboveTarget, leaveRowTarget, moveBlock, placeBlock, type PublishIssue, type Question, removeBlock, rid, setRatio, shiftColumnTarget, shiftTarget, type SourceDef, visibleIds, WIDTHS, ACCENTS } from "./model";
 import { type DraggedField, FormDnd, type FieldTarget } from "./drag";
 import { ExposureDialog, type ExposureDetails, exposureOf } from "./exposure-dialog";
 import { FieldAsk } from "./sources-panel";
@@ -279,6 +279,7 @@ function EditorInner({ id, d, refetch, owner }: { id: string; d: FormDetail; ref
   const previewCtx: SourceCtx | null = previewOpen && sourceRows.length ? {
     ...previewRun, sources: sourceRows, picks: previewPicks, preview: true,
     onPick: (sid, item) => { setPreviewPicks((p) => { const n = { ...p }; if (item) n[sid] = item; else delete n[sid]; return n; }); setPreview((a) => applyPick(cfg, sid, item, a, new Set())); },
+    pickable: (sid) => canPick(cfg, sid),
     blocked: (sid) => { const s = sourceOf(cfg, sid); return !!s && missingRequired(s, preview, previewVisible); },
     button: (sid) => runsByButton(cfg, sid),
   } : null;

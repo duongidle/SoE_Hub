@@ -182,6 +182,7 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
 
                 <section className={SECTION}>
                   <h3 className={H}>Luôn lọc</h3>
+                  <p className="m-0 text-xs text-muted-foreground">Chỉ lấy các dòng thoả điều kiện, người điền không đổi được.</p>
                   <div data-testid="source-fixed"><FilterEditor key={s.table_id} columns={usable.map(asColumn)} value={s.fixed as FilterNode | undefined} onChange={(n) => patch({ fixed: n })} idPrefix="source-fixed" /></div>
                 </section>
 
@@ -268,8 +269,8 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
 
         <section className={cn(SECTION, "rounded-xl bg-muted/50 p-3")} data-testid="source-preview">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className={H}>Xem thử</h3>
-            <Button variant="secondary" onClick={() => preview.mutate()} loading={preview.isPending} disabled={!!problem} data-testid="source-preview-run">Xem thử</Button>
+            <h3 className={H}>Kết quả thử</h3>
+            <Button variant="secondary" onClick={() => preview.mutate()} loading={preview.isPending} disabled={!!problem} data-testid="source-preview-run">Chạy thử</Button>
           </div>
           {needsSample.length > 0 && (
             <div className="grid gap-2 sm:grid-cols-2">
@@ -281,7 +282,7 @@ export function SourceEditor({ cfg, source, formId, tableIssue, onSave, onClose 
               ); })}
             </div>
           )}
-          {preview.data?.status === "incomplete" && <Hint>Điền các giá trị bắt buộc ở trên để xem thử.</Hint>}
+          {preview.data?.status === "incomplete" && <Hint>Điền các giá trị bắt buộc ở trên để chạy thử.</Hint>}
           {preview.data?.status === "error" && <p className="m-0 text-sm text-bad [overflow-wrap:anywhere]" role="alert" data-testid="preview-error">{preview.data.detail || preview.data.message}</p>}
           {preview.data?.status === "ok" && (
             preview.data.items.length === 0 ? <p className="m-0 text-sm text-muted-foreground" data-testid="preview-empty">Không có kết quả.</p> : (

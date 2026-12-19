@@ -328,7 +328,7 @@ const Picks = z.record(z.string().max(60), z.string().max(64)).refine((p) => Obj
 const LookupOut = z.object({
   status: z.enum(["ok", "incomplete", "error"]).describe("ok: có kết quả (có thể rỗng); incomplete: còn câu tham số bắt buộc chưa điền (missing); error: nguồn không chạy được (message)."),
   items: z.array(z.object({ id: z.string(), values: z.record(z.string(), z.unknown()) })),
-  fields: z.array(z.object({ key: z.string(), label: z.string(), type: z.string() })),
+  fields: z.array(z.object({ key: z.string(), label: z.string(), type: z.string(), options: z.array(z.object({ name: z.string(), color: z.string().nullable() })).optional() })),
   total: z.number().int().nullable(),
   next_cursor: z.string().nullable().describe("Gửi lại làm `cursor` để lấy trang tiếp."),
   missing: z.array(z.string()).describe("Mã các câu tham số bắt buộc còn trống."),

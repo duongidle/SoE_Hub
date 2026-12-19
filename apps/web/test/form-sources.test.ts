@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { type Block, type FormConfig, flat, type Question, type ResultBlock, type SourceDef } from "../src/pages/form/model";
+import { type Block, canPick, type FormConfig, flat, type Question, type ResultBlock, type SourceDef } from "../src/pages/form/model";
 import {
   addFieldToResult, applyPick, appendResult, autofillFits, choiceFits, clearAutofill, dropField, IDLE, lookupOnly, lookupReducer, missingRequired, newFieldKey, paramSignature,
   pickGone, pruneFieldRefs, removeSource, setAutofill, setChoiceFrom, usage, type LookupResult,
@@ -60,7 +60,9 @@ describe("what a field may be used for", () => {
     expect(a.column_id).toBeUndefined();
     c = setAutofill(c, "b", "s1", "ten", true);
     expect((c.blocks[1] as unknown as Question).autofill).toEqual({ source_id: "s1", key: "ten", locked: true });
-    expect((c.blocks[2] as ResultBlock).select).toBe(true);
+    expect(canPick(c, "s1")).toBe(true);
+    expect(canPick(c, "other")).toBe(false);
+    expect(canPick(clearAutofill(c, "b"), "s1")).toBe(false);
     expect((clearAutofill(c, "b").blocks[1] as unknown as Question).autofill).toBeUndefined();
   });
 });

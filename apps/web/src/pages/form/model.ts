@@ -185,6 +185,8 @@ const prune = (blocks: Block[]): Block[] => blocks.flatMap((b): Block[] => {
 });
 const newRow = (cols: Block[][], ratio?: RowRatio): Block => ({ id: rid("r"), type: "row", columns: cols.map((blocks) => ({ id: rid("c"), blocks })), ...(ratio ? { ratio } : {}) } as unknown as Block);
 export const setRatio = (cfg: FormConfig, rowId: string, ratio: RowRatio): FormConfig => ({ ...cfg, blocks: mapBlocks(cfg.blocks, (b) => { if (b.id !== rowId || b.type !== "row") return b; const { ratio: _r, ...rest } = b as unknown as Record<string, unknown>; return (ratio === "1-1" ? rest : { ...rest, ratio }) as unknown as Block; }) });
+/** Whether a result of this source can be taken into the answers: some question of the form fills itself from it. The one place that decides the "Tự điền" button. */
+export const canPick = (cfg: FormConfig, sourceId: string): boolean => flat(cfg.blocks).some((f) => f.block.type === "question" && (f.block as unknown as Question).autofill?.source_id === sourceId);
 export const patchBlock = (cfg: FormConfig, id: string, patch: Record<string, unknown>): FormConfig => ({ ...cfg, blocks: mapBlocks(cfg.blocks, (b) => (b.id === id ? ({ ...b, ...patch } as Block) : b)) });
 export const removeBlock = (cfg: FormConfig, id: string): FormConfig => ({ ...cfg, blocks: normalizeRows(mapBlocks(cfg.blocks, (b) => (b.id === id ? null : b))) });
 export function insertBlock(cfg: FormConfig, block: Block, afterId?: string | null): FormConfig {
