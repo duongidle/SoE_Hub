@@ -25,7 +25,9 @@ import { stableJson, type FormRow } from "./shared";
 type Db = { db: Executor };
 
 /** Knobs the tests move; a feature never does. */
-export const EXTERNAL = { cacheMs: 60_000, cacheEntries: 100, cacheBytes: 32 * 1024 * 1024, perForm: 4, global: 20, failNotifyAfter: 5, timeoutMs: 10_000, maxBytes: 1024 * 1024, maxItems: 5000 };
+export const EXTERNAL = { cacheMs: 60_000, cacheEntries: 100, cacheBytes: 32 * 1024 * 1024, perForm: 4, global: 20,
+  /** External calls made while the caller holds a database transaction (the check at submit): few, so they can never use up the pool (10 connections). */
+  heldMax: 3, failNotifyAfter: 5, timeoutMs: 10_000, maxBytes: 1024 * 1024, maxItems: 5000 };
 
 export const EXTERNAL_SETTING = {
   key: "form.external_enabled",
@@ -87,6 +89,7 @@ export async function loadCredential(db: Executor, formId: string, id: string): 
 
 const perForm = new Map<string, number>();
 let inFlightTotal = 0;
+let heldNow = 0;
 const cache = new Map<string, { items: unknown[]; bytes: number; at: number }>();
 let cacheSize = 0;
 const sharing = new Map<string, Promise<unknown[]>>();
@@ -95,6 +98,7 @@ const failures = new Map<string, number>();
 export function resetExternalState(): void {
   perForm.clear();
   inFlightTotal = 0;
+  heldNow = 0;
   cache.clear();
   cacheSize = 0;
   sharing.clear();
@@ -213,11 +217,24 @@ async function countFailure(ctx: Db, f: FormRow, s: ExternalSource, e: unknown):
 }
 
 /** The list of results for these values: from the cache (60 seconds), or from the call that is already running for the same request, or from a new call. */
-async function itemsFor(ctx: Db, f: FormRow, s: ExternalSource, values: Record<string, ParamValue>): Promise<unknown[]> {
+async function itemsFor(ctx: Db, f: FormRow, s: ExternalSource, values: Record<string, ParamValue>, held: boolean): Promise<unknown[]> {
   const cred = s.credential_id ? await loadCredential(ctx.db, f.id, s.credential_id) : null;
   const key = createHash("sha256").update(stableJson({ f: f.id, v: f.publishedVersion, s, c: cred ? [cred.id, cred.updatedAt.getTime()] : null, p: values })).digest("hex");
   const hit = cache.get(key);
   if (hit && Date.now() - hit.at < EXTERNAL.cacheMs) return hit.items;
+  // A caller that holds a transaction (the check at submit) waits on the network with a connection in its hand: only a few may, the rest are told the source is busy.
+  if (held) {
+    if (heldNow >= EXTERNAL.heldMax) fail("source_busy", "API đang bận, thử lại sau ít giây.");
+    heldNow++;
+  }
+  try {
+    return await sharedCall(ctx, f, s, values, key);
+  } finally {
+    if (held) heldNow--;
+  }
+}
+
+async function sharedCall(ctx: Db, f: FormRow, s: ExternalSource, values: Record<string, ParamValue>, key: string): Promise<unknown[]> {
   const running = sharing.get(key);
   if (running) return running;
   const p = (async () => {
@@ -290,7 +307,7 @@ const idOf = (s: ExternalSource, it: unknown): string | null => {
 export async function runExternal(ctx: Db, f: FormRow, s: ExternalSource, r: ExternalRun): Promise<SourceRun> {
   const { values, missing } = valuesOf(s, r.questions, r.answers);
   if (missing.length) return { status: "incomplete", missing };
-  const list = await itemsFor(ctx, f, s, values);
+  const list = await itemsFor(ctx, f, s, values, r.o.held === true);
   const wanted = s.fields.filter((x) => r.o.all || r.keys.has(x.key));
   const shown = (it: unknown, fl: ExternalSource["fields"][number]): unknown => coerce(fl.type, getPath(it, fl.path));
   let rows = list.map((it, i) => ({ it, id: idOf(s, it), n: i }));

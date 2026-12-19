@@ -433,6 +433,8 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       description: "Máy chủ tự dựng điều kiện từ câu trả lời; bộ lọc, cột, bảng, số dòng do trình duyệt gửi đều không được nhận. Chạy bằng quyền của chủ form. Cùng cổng như mở form (`canFill`, form đang mở). Giới hạn 30 lần tra cứu mỗi phút. Phân trang bằng `cursor`.",
       permission: "form:response:submit",
       aiAllowed: false,
+      audit: "none", // a lookup is counted, not logged (design module7 2.5)
+      readOnly: true, // waits on the network: no transaction, no connection held
       menu: "form",
       input: z.object({ code: z.string().min(4).max(40), source_id: z.string().max(60), answers: AnswersIn, cursor: z.string().max(10).optional() }),
       output: LookupOut,
@@ -454,6 +456,8 @@ export function fillOperations(cfg: Config, storage: StorageDriver) {
       description: "`fill_token` lấy từ `form.public.get`. Link bị tắt, form đóng hay tạm dừng thì bị từ chối như khi mở form. 30 lần tra cứu mỗi phút mỗi IP (tách khỏi giới hạn gửi bài). Kết quả chỉ có các trường form dùng, không có mã bảng, mã cột hay điều kiện; lỗi nguồn chỉ nói chung chung.",
       permission: null,
       aiAllowed: false,
+      audit: "none", // a lookup is counted, not logged (design module7 2.5)
+      readOnly: true, // waits on the network: no transaction, no connection held
       input: z.object({ code: z.string().min(4).max(40), source_id: z.string().max(60), answers: AnswersIn, cursor: z.string().max(10).optional(), fill_token: z.string().max(200) }),
       output: LookupOut,
       http: { method: "POST", path: "/public/forms/:code/lookup" },

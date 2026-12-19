@@ -176,6 +176,14 @@ export function buildRequest(t: ExternalTemplate, values: Record<string, ParamVa
         out += encodeURIComponent(s);
       }
     });
+    // The segment AFTER the pieces are joined ("." + "." = ".."), also in its percent-encoded form.
+    let dec = out;
+    try {
+      dec = decodeURIComponent(out);
+    } catch {
+      throw new RequestError("param_invalid", "Giá trị tra cứu chưa hợp lệ.");
+    }
+    if (/^\.{1,2}$/.test(dec)) throw new RequestError("param_invalid", "Giá trị tra cứu chưa hợp lệ.");
     return out;
   });
   const url = new URL("https://" + target.host + (segs.length ? "/" + segs.join("/") : ""));
@@ -184,6 +192,8 @@ export function buildRequest(t: ExternalTemplate, values: Record<string, ParamVa
     if (whole && !filled(values[whole])) continue;
     url.searchParams.append(q.name, fillText(q.value, values));
   }
+  // The path the URL really has must be the path that was built: nothing was folded up to a parent or split into more segments.
+  if (url.pathname !== "/" + segs.join("/")) throw new RequestError("param_invalid", "Giá trị tra cứu chưa hợp lệ.");
   if (url.hostname !== target.host || url.protocol !== "https:" || url.username || url.password || url.hash || (url.port !== "" && url.port !== "443")) throw new RequestError("param_invalid", "Giá trị tra cứu chưa hợp lệ.");
   const headers: Record<string, string> = { accept: "application/json" };
   for (const h of t.headers) headers[h.name.toLowerCase()] = h.value;

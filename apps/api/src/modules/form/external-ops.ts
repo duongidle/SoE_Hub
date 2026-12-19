@@ -134,6 +134,7 @@ export function formExternalOperations(cfg: Config) {
       description: "Chỉ chủ form (dùng key đã lưu nếu nguồn có `credential_id`). Không ghi dữ liệu form, không dùng bộ nhớ đệm, không tính vào lỗi liên tiếp. Tối đa 10 lần mỗi phút. Cùng luật chặn địa chỉ nội bộ, https, cổng 443, 10 giây, 1 MB như khi chạy thật. `status: error` kèm `reason`: source_off, credential_missing, credential_host, api_blocked, api_status, api_timeout, api_network, api_too_large, api_redirects, api_not_json, api_list_missing, param_invalid, source_busy.",
       ...MANAGE,
       audit: "none",
+      readOnly: true, // waits on the network: no transaction, no connection held
       input: ProbeIn,
       output: z.object({
         status: z.enum(["ok", "error"]),

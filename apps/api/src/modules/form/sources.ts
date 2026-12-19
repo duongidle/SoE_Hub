@@ -287,6 +287,8 @@ export interface RunOpts {
   match?: { key: string; value: string };
   /** Return every field of the source (the preview of the editor), not only the ones something on the form uses. */
   all?: boolean;
+  /** The caller holds a database transaction while this runs (the check at submit): an external call is limited more tightly. */
+  held?: boolean;
 }
 
 const MAX_OFFSET = 100_000;
@@ -552,7 +554,7 @@ export async function verifySources(
   const issues: { question_id: string; message: string }[] = [];
   const picked = new Map<string, SourceRun>();
   const pickOf = async (sourceId: string) => {
-    if (!picked.has(sourceId)) picked.set(sourceId, await runSource(ctx, f, cfg, sourceId, answers, { only: picks[sourceId] }));
+    if (!picked.has(sourceId)) picked.set(sourceId, await runSource(ctx, f, cfg, sourceId, answers, { only: picks[sourceId], held: true }));
     return picked.get(sourceId)!;
   };
   // An API outside without a field that identifies a result cannot be asked "is this the one that was chosen": a locked answer stays what the browser sent (checkSources warns the owner).
@@ -561,7 +563,7 @@ export async function verifySources(
     if (!isShown(q)) continue;
     const name = q.label || q.id;
     if (q.options_from && !isEmptyAnswer(answers[q.id])) {
-      const r = await runSource(ctx, f, cfg, q.options_from.source_id, answers, { match: { key: q.options_from.key, value: String(answers[q.id]) } });
+      const r = await runSource(ctx, f, cfg, q.options_from.source_id, answers, { match: { key: q.options_from.key, value: String(answers[q.id]) }, held: true });
       if (r.status === "error") {
         clear.add(q.id);
         if (q.required) issues.push({ question_id: q.id, message: "Chưa lấy được danh sách lựa chọn, thử lại sau." });

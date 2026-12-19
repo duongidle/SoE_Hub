@@ -10,6 +10,7 @@ function define<I extends z.ZodType, O, P extends string | null>(kind: Operation
   }
   if (kind === "query" && d.http.method !== "GET") throw new Error(`${d.name}: query phải dùng GET.`);
   if (kind === "command" && d.http.method === "GET") throw new Error(`${d.name}: command không dùng GET.`);
+  if (d.readOnly && (kind !== "command" || d.audit !== "none" || (d.emits ?? []).length > 0)) throw new Error(`${d.name}: readOnly chỉ dành cho command có audit "none" và không emit.`);
   return {
     kind,
     name: d.name,
@@ -23,6 +24,7 @@ function define<I extends z.ZodType, O, P extends string | null>(kind: Operation
     ai: resolveAiPolicy({ name: d.name, kind, aiAllowed: d.aiAllowed, menu: d.menu, access: d.access, forbidden: d.forbidden }),
     audit: d.audit ?? (kind === "command" ? "write" : "none"),
     emits: d.emits ?? [],
+    readOnly: d.readOnly === true,
     http: { method: d.http.method, path: d.http.path, status: d.http.status ?? 200, respond: d.http.respond },
     list: d.list ?? false,
     listExtra: d.listExtra,

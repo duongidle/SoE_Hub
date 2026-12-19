@@ -105,6 +105,7 @@ export const formSourceOperations = [
     ...MANAGE,
     aiAllowed: false, // reads rows or columns of any table of the owner: closed to connections (Module 5 3.5)
     audit: "none",
+    readOnly: true, // waits on the network (an external API): no transaction, no connection held
     input: z.object({ form_id: Id, source_id: z.string().max(60), answers: z.record(z.string().max(60), z.unknown()).default({}), source: SourceSchema.optional(), cursor: z.string().max(10).optional() }),
     output: z.object({
       status: z.enum(["ok", "incomplete", "error"]),

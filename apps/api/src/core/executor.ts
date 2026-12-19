@@ -99,7 +99,8 @@ export class OperationExecutor {
     const log = logger.child({ op: op.name, requestId: opts.requestId });
     const state: CallState = { target: null, after: [] };
     try {
-      return op.kind === "command"
+      // A read-only command (a lookup that waits on the network) runs like a query: no transaction, no connection held while it waits.
+      return op.kind === "command" && !op.readOnly
         ? await this.runCommand(op, input, opts, key, log, state)
         : await this.runQuery(op, input, opts, log, state);
     } catch (err) {

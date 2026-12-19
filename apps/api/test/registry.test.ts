@@ -21,6 +21,15 @@ describe("command/query registry", () => {
     expect(() => defineCommand({ ...base, name: "m.o.c", permission: "x", http: { method: "GET", path: "/c" } })).toThrow(/GET/);
   });
 
+  it("readOnly (no transaction) is only for a command with audit none and no events", () => {
+    const ok = { ...base, name: "m.o.look", permission: "x", http: { method: "POST" as const, path: "/look" } };
+    expect(defineCommand({ ...ok, audit: "none", readOnly: true }).readOnly).toBe(true);
+    expect(defineCommand(ok).readOnly).toBe(false);
+    expect(() => defineCommand({ ...ok, readOnly: true })).toThrow(/readOnly/);
+    expect(() => defineCommand({ ...ok, audit: "none", readOnly: true, emits: ["a.b.c"] })).toThrow(/readOnly/);
+    expect(() => defineQuery({ ...ok, http: { method: "GET", path: "/look" }, audit: "none", readOnly: true })).toThrow(/readOnly/);
+  });
+
   it("onboarding.*: aiAllowed=false is a hard ban, aiAllowed=true goes to the onboarding menu (design module9 10)", () => {
     const tick = defineCommand({ ...base, name: "onboarding.item.tick", permission: "x", aiAllowed: false, http: { method: "POST", path: "/o" } });
     expect(tick.ai).toMatchObject({ menu: "onboarding", forbidden: "hard" });

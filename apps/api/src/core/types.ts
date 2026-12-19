@@ -113,6 +113,11 @@ export interface OperationDef<I extends z.ZodType, O, P extends string | null> {
   audit?: AuditMode;
   /** Events this command may emit. */
   emits?: string[];
+  /**
+   * A command that only reads (a lookup that may wait on the network): the executor opens NO transaction and holds no connection while the handler waits. Only for `audit: "none"`, no `emits`;
+   * it can never queue `afterCommit` work or emit, and an Idempotency-Key is ignored. Never use it for a command that writes.
+   */
+  readOnly?: boolean;
   http: HttpBinding;
   /** Marks a list query: handler returns ListOutput and REST adds `next_cursor`/`total`. */
   list?: boolean;
@@ -137,6 +142,8 @@ export interface Operation {
   ai: AiPolicy | null;
   audit: AuditMode;
   emits: string[];
+  /** See `OperationDef.readOnly`. */
+  readOnly: boolean;
   http: Required<Omit<HttpBinding, "respond">> & Pick<HttpBinding, "respond">;
   list: boolean;
   listExtra?: z.ZodType;

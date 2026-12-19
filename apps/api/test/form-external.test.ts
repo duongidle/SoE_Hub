@@ -31,6 +31,8 @@ const LIST = { data: { items: [
   { id: "c2", name: "Bình", deal: { amount: "2500" }, since: "bad", site: "javascript:alert(1)", tags: "z" },
 ] } };
 let behaviour: "fake" | "guarded" = "fake";
+let active = 0; // requests the fake API is serving right now, and the most it ever served at once
+let peak = 0;
 
 beforeAll(async () => {
   t = await makeApp();
@@ -50,7 +52,14 @@ beforeAll(async () => {
         res.writeHead(code, { "content-type": type });
         res.end(typeof body === "string" ? body : JSON.stringify(body));
       };
-      if (u.pathname === "/slow") return void setTimeout(() => json(200, LIST), 400);
+      if (u.pathname === "/slow") {
+        active++;
+        peak = Math.max(peak, active);
+        return void setTimeout(() => {
+          active--;
+          json(200, LIST);
+        }, 400);
+      }
       if (u.pathname === "/big") return json(200, JSON.stringify({ data: { items: [{ id: "x", name: "x".repeat(2 * 1024 * 1024) }] } }));
       if (u.pathname === "/text") return json(200, "hello", "text/plain");
       if (u.pathname === "/broken") return json(200, "{not json");
@@ -85,6 +94,10 @@ beforeEach(() => {
   seen = [];
   toApi = [];
   behaviour = "fake";
+  active = 0;
+  peak = 0;
+  EXTERNAL.heldMax = 3;
+  EXTERNAL.global = 20;
   EXTERNAL.cacheMs = 60_000;
   EXTERNAL.perForm = 4;
   EXTERNAL.timeoutMs = 10_000;
@@ -564,6 +577,31 @@ describe("form external: Admin, failures and the probe", () => {
   });
 });
 
+describe("form external: the connection pool", () => {
+  it("lookups that wait on a slow API hold no connection: more of them than the pool has, and another command still answers at once", async () => {
+    const x = await setup({ sources: [E1({ url: "https://api.test.vn/slow" })] });
+    EXTERNAL.perForm = 20;
+    const slow = Array.from({ length: 14 }, (_, i) => lookup(x.code, { ma: "1", kw: "k" + i }));
+    await new Promise((r) => setTimeout(r, 120)); // all of them are now waiting on the API
+    expect(active).toBeGreaterThan(10); // more waiting calls than the 10 connections of the pool
+    const t0 = Date.now();
+    await a("form.form.get", { form_id: x.id });
+    expect(Date.now() - t0).toBeLessThan(250);
+    const done = await Promise.all(slow);
+    expect(done.every((r: any) => r.status === "ok")).toBe(true);
+  });
+
+  it("the check at submit holds a transaction while it waits, so only a few external calls may run at once", async () => {
+    const x = await setup({ sources: [E1({ url: "https://api.test.vn/slow" })] });
+    EXTERNAL.heldMax = 2;
+    EXTERNAL.perForm = 20;
+    const submit = (who: string, kw: string) => a("form.response.submit", { code: x.code, answers: { ma: "1", kw, who }, attempt_id: randomUUID() });
+    const r = await Promise.allSettled(Array.from({ length: 8 }, (_, i) => submit("An", "s" + i)));
+    expect(peak).toBeLessThanOrEqual(2);
+    expect(r.length).toBe(8);
+  });
+});
+
 describe("form external: the test instance", () => {
   it("never calls out (the same function as the HTTP node of Automation)", async () => {
     const x = await setup();
@@ -592,5 +630,17 @@ describe("form external: the request builder", () => {
     expect(() => buildRequest(tpl, { id: "..", q: "x" })).toThrow();
     expect(() => buildRequest(tpl, { id: "", q: "x" })).toThrow();
     expect(() => buildRequest(tpl, { id: "x".repeat(301), q: "x" })).toThrow();
+  });
+
+  it("checks the segment AFTER the pieces are joined, also percent-encoded: no \"..\" from \".\" + \".\"", () => {
+    const mk = (path: string, names: string[]) => ({ url: "https://api.test.vn" + path, method: "GET" as const, query: [], headers: [], params: names.map((name) => ({ name })) });
+    expect(() => buildRequest(mk("/a/.{x}", ["x"]), { x: "." })).toThrow();
+    expect(() => buildRequest(mk("/a/{x}.", ["x"]), { x: "." })).toThrow();
+    expect(() => buildRequest(mk("/a/{x}{y}", ["x", "y"]), { x: ".", y: "." })).toThrow();
+    expect(() => buildRequest(mk("/a/%2e{x}", ["x"]), { x: "." })).toThrow();
+    expect(() => buildRequest(mk("/a/%2E{x}", ["x"]), { x: "%2e" })).not.toThrow(); // "%" is encoded again: it is text, not a dot
+    const ok = buildRequest(mk("/a/{x}.{y}/b", ["x", "y"]), { x: "v1", y: "json" });
+    expect(ok.url.pathname).toBe("/a/v1.json/b");
+    expect(buildRequest(mk("/a/{x}{y}", ["x", "y"]), { x: "a.", y: ".b" }).url.pathname).toBe("/a/a..b"); // dots inside a name are a name, not a parent
   });
 });
