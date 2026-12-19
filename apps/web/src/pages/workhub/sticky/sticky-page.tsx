@@ -24,7 +24,7 @@ export function StickyScreen() {
       </div>
       <div className="scroll-room contain-scroll-y min-h-0 flex-1 overflow-y-auto">
         {q.isLoading ? <Skeleton className="h-40 w-full" />
-          : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+          : q.isError && q.data === undefined ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
           : notes.length === 0 ? <EmptyState title="Chưa có Sticky note" />
           : (
             <div className="grid grid-cols-[repeat(auto-fill,minmax(240px,1fr))] gap-3" data-testid="sticky-grid">

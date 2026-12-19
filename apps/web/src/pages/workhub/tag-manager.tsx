@@ -147,7 +147,7 @@ export function TagManager({ onClose }: { onClose: () => void }) {
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Tìm tag (không dấu cũng được)" aria-label="Tìm tag" className="min-w-0 flex-1 bg-transparent text-foreground outline-none placeholder:text-faint" />
         </label>
         {tags.isLoading ? <div className="flex flex-col gap-2"><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /><Skeleton className="h-9 w-full" /></div>
-          : tags.isError ? <ErrorState error={tags.error} onRetry={() => void tags.refetch()} />
+          : tags.isError && tags.data === undefined ? <ErrorState error={tags.error} onRetry={() => void tags.refetch()} />
           : items.length === 0 ? <EmptyState title="Chưa có tag nào" />
           : searching && found.length === 0 ? <EmptyState title="Không có tag nào khớp" />
           : <ul className="contain-scroll-y flex max-h-[50dvh] flex-col overflow-y-auto">{searching ? found.map((t) => line(t, 0)) : tree.flatMap((b) => walk(b, 0))}</ul>}

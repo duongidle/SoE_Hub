@@ -46,7 +46,7 @@ function Person({ m, kind, me, open, onToggle, onOpen }: { m: StaffPerson; kind:
       </button>
       {open && (
         q.isLoading ? <div className="px-3 pb-3"><Skeleton className="h-10 w-full" /></div>
-        : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+        : q.isError && q.data === undefined ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         : (
           <>
             {q.rows.length === 0 ? <p className="px-11 pb-3 text-sm text-muted-foreground">Không có việc nào.</p> : (
@@ -94,7 +94,7 @@ function StaffTasks({ me, onOpen }: { me: string; onOpen: (id: string) => void }
       <div className="scroll-room contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto">
       <div className="overflow-hidden rounded-card bg-card shadow-surface">
         {staff.isLoading ? <div className="p-3"><Skeleton className="h-10 w-full" /></div>
-          : staff.isError ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
+          : staff.isError && staff.data === undefined ? <ErrorState error={staff.error} onRetry={() => void staff.refetch()} />
           : (staff.data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
           : people.length === 0 ? <EmptyState title="Không thấy nhân viên nào" />
           : people.map((m, i) => <Person key={m.id + kind} m={m} kind={kind} me={me} open={i < 3 ? !shut.has(m.id) : shut.has(m.id)} onToggle={() => toggle(m.id)} onOpen={onOpen} />)}

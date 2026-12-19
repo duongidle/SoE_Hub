@@ -3,7 +3,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/form";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
-import { post, taskPath, useAct, WS } from "./api";
+import { post, taskPath, useAct } from "./api";
+import { refreshWs } from "@/lib/ws-scopes";
 import { FormRequiredDialog, formNeededOf, type FormNeeded } from "./form-required";
 import { RequiredFieldsDialog } from "./field-blocks";
 import { TaskDialog } from "./panel-parts";
@@ -19,10 +20,10 @@ interface Tickable { id: string; name: string; status: string; version: number }
  * fields the server found empty, for a detail pane to mark them.
  */
 export function useTick() {
-  const act = useAct();
+  const act = useAct("task");
   const qc = useQueryClient();
   const [form, setForm] = useState<{ form: FormNeeded; taskName: string } | null>(null);
-  const refresh = useCallback(() => { void qc.invalidateQueries({ queryKey: [WS] }); }, [qc]);
+  const refresh = useCallback(() => { void refreshWs(qc, { tasks: "all" }); }, [qc]);
   const [ask, setAsk] = useState<{ task: Tickable; open: number } | null>(null);
   const [need, setNeed] = useState<{ task: Tickable; children?: "complete" | "keep"; missing: MissingFields } | null>(null);
   const [flag, setFlag] = useState<{ taskId: string; ids: ReadonlySet<string> } | null>(null);

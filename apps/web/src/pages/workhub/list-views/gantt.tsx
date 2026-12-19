@@ -67,7 +67,7 @@ export function Gantt({ listId, status, rows, visible, moves, onOpen, canMove }:
   const rowOf = useMemo(() => new Map(lines.flatMap((l, i) => (l.type === "task" ? [[l.task.id, i] as const] : []))), [lines]);
   const links = useMemo(() => (data ? linksOf(data.deps, boxes, rowOf) : []), [data, boxes, rowOf]);
 
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError && q.data === undefined) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!data || !range || !head) return <Skeleton className="h-56 w-full" />;
   if (data.tasks.length === 0) return <EmptyState title="List này chưa có việc để vẽ" />;
   const W = range.days * px;

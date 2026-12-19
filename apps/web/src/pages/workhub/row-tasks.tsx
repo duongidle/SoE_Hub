@@ -35,7 +35,7 @@ export function RowTasks({ tableId, rowId, me }: { tableId: string; rowId: strin
       </div>
       {q.isLoading ? (
         <div className="flex flex-col gap-2"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-      ) : q.isError ? (
+      ) : q.isError && q.data === undefined ? (
         <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được việc của dòng" />
       ) : q.rows.length === 0 ? (
         <EmptyState title="Dòng này chưa có việc" />

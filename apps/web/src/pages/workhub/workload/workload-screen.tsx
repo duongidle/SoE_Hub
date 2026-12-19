@@ -291,7 +291,7 @@ export function WorkloadView({ personId, onOpen, initialDate, fill }: { personId
   const google = useGoogle(!personId);
   const [pick, setPick] = useState<string | null>(initialDate ?? null);
   if (q.isLoading) return <div className="flex flex-col gap-2"><Skeleton className="h-16 w-full" /><Skeleton className="h-24 w-full" /></div>;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError && q.data === undefined) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const data = q.data!;
   const showLink = !personId && data.calendar_linked === false && !!google.data?.configured;
   if (data.days.length === 0) return <EmptyState title="Không có ngày nào để tính" />;

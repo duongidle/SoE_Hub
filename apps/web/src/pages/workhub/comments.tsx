@@ -324,7 +324,7 @@ export function Comments({ target, composer }: { target: CommentTarget; /** Wher
   const [replyTo, setReplyTo] = useState<string | null>(null);
   const box = <CommentBox target={target} submitLabel="Gửi" placeholder="Viết bình luận, @ để nhắc người" onDone={() => undefined} />;
   const readOnly = <p className="text-xs text-muted-foreground">Bạn chỉ xem được bình luận.</p>;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bình luận" />;
+  if (q.isError && q.data === undefined) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được bình luận" />;
   if (q.isLoading) return <div className="flex flex-col gap-2"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>;
   return (
     <div className="flex flex-col gap-3" data-testid="comments">

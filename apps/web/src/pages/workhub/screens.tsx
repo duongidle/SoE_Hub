@@ -224,7 +224,7 @@ export function TaskScreen({ spec, me, onOpen, autoProcess, onAutoDone, onClose,
           <MyMatrix params={{ status: f.status, filter: filter as never, ...(spec.saved ? { saved_filter_id: spec.saved } : { adv: adv as never }) }} me={me} moves={moves} onOpen={userOpen} filtered={filtered} onClear={clear} />
         ) : q.isLoading ? (
           <TaskRowsSkeleton />
-        ) : q.isError ? (
+        ) : q.isError && q.data === undefined ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được danh sách việc" />
         ) : (
           mode === "board" ? (

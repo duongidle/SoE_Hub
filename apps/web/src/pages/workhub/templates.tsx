@@ -65,7 +65,7 @@ export function TemplatesDialog({ onClose, onCreated }: { onClose: () => void; o
     <Modal title="Mẫu list" open onClose={onClose} wide headerNode={<DialogHead title="Mẫu list" subtitle="Tạo list mới hoặc áp việc mẫu vào deal" />} footer={<div className="-mx-6 -my-3.5 flex justify-end bg-sidebar px-6 py-3.5"><Button variant="ghost" onClick={onClose}>Đóng</Button></div>}>
       <div className="flex flex-col gap-4" data-testid="templates">
         {(q.data ?? []).length > 0 && <Segmented label="Loại mẫu" role="tab" value={tab} onChange={setTab} fill items={[{ value: "all", label: "Tất cả", count: (q.data ?? []).length }, { value: "mine", label: "Của tôi", count: mine.length }, { value: "tree", label: "Mẫu chung", count: shared.length }]} />}
-        {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được mẫu" /> : (q.data ?? []).length === 0 ? (
+        {q.isLoading ? <Skeleton className="h-24 w-full" /> : q.isError && q.data === undefined ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được mẫu" /> : (q.data ?? []).length === 0 ? (
           <EmptyState title="Chưa có mẫu nào" hint="Mở cài đặt của một list rồi chọn Lưu thành mẫu." />
         ) : groups.filter((g) => g.items.length > 0).map((g) => (
           <section key={g.title} className="flex flex-col gap-1" aria-label={g.title}>
@@ -177,7 +177,7 @@ export function TemplateEditDialog({ id, onClose }: { id: string; onClose: () =>
   const q = useTemplate(id);
   return (
     <Modal title="Sửa việc mẫu" open onClose={onClose} wide>
-      {q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được mẫu" /> : !q.data ? <Skeleton className="h-40 w-full" /> : <TemplateEditor tpl={q.data} onClose={onClose} />}
+      {q.isError && q.data === undefined ? <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được mẫu" /> : !q.data ? <Skeleton className="h-40 w-full" /> : <TemplateEditor tpl={q.data} onClose={onClose} />}
     </Modal>
   );
 }
@@ -247,7 +247,7 @@ export function ApplyTemplateDialog({ tableId, rowId, templateId, onClose }: { t
   return (
     <Modal title="Áp mẫu vào deal" open onClose={onClose} wide>
       <div className="flex flex-col gap-4" data-testid="apply-template">
-        {list.isLoading ? <Skeleton className="h-20 w-full" /> : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} title="Không tải được mẫu" /> : (list.data ?? []).length === 0 ? (
+        {list.isLoading ? <Skeleton className="h-20 w-full" /> : list.isError && list.data === undefined ? <ErrorState error={list.error} onRetry={() => void list.refetch()} title="Không tải được mẫu" /> : (list.data ?? []).length === 0 ? (
           <EmptyState title="Chưa có mẫu nào" hint="Lưu một list thành mẫu trước (menu ⋯ của list)." />
         ) : (
           <>
@@ -273,7 +273,7 @@ export function ApplyTemplateDialog({ tableId, rowId, templateId, onClose }: { t
               </Field>
               <Field label="Ngày 0" hint="Hạn mỗi việc = ngày 0 + số ngày của mẫu."><Input type="date" value={day0} onChange={(e) => setDay0(e.target.value)} aria-label="Ngày 0" data-testid="apply-day0" /></Field>
             </div>
-            {picked && (detail.isLoading ? <Skeleton className="h-24 w-full" /> : detail.isError ? <ErrorState error={detail.error} title="Không tải được mẫu" /> : (
+            {picked && (detail.isLoading ? <Skeleton className="h-24 w-full" /> : detail.isError && detail.data === undefined ? <ErrorState error={detail.error} title="Không tải được mẫu" /> : (
               <section aria-label="Việc sẽ tạo" data-testid="apply-preview">
                 <h3 className="mb-1.5 text-sm font-semibold">Xem trước · {lines.length} việc</h3>
                 {lines.length === 0 ? <p className="text-sm text-muted-foreground">Mẫu này chưa có việc.</p> : (

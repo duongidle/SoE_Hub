@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { ApiError, api } from "./api";
+import { liveThrottle } from "./live-sync";
+import { refreshWs } from "./ws-scopes";
 
 export interface UserView {
   id: string;
@@ -56,7 +58,8 @@ export interface LiveSignal {
 /** Screens that need the raw signals (an open table) listen here instead of opening a second stream. */
 export const liveBus = new EventTarget();
 
-const WORKHUB_SIGNALS = ["ws.task.created", "ws.task.updated", "ws.task.status_changed", "ws.task.due_request", "ws.list.changed", "ws.folder.changed", "ws.comment.changed"];
+const WS_TASK_SIGNALS = ["ws.task.created", "ws.task.updated", "ws.task.status_changed", "ws.task.due_request"];
+const WS_STRUCTURE_SIGNALS = ["ws.list.changed", "ws.folder.changed"];
 
 const DATAHUB_SIGNALS = ["datahub.row.created", "datahub.row.updated", "datahub.row.deleted", "datahub.row.restored", "datahub.formula.recalculated", "datahub.structure.changed", "datahub.share.changed", "datahub.merge.synced", "metrics.data.changed"];
 
@@ -66,9 +69,11 @@ export function useLiveUpdates(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const es = new EventSource("/api/v1/events");
+    // Tín hiệu dồn nhau được gộp theo khoá (lần đầu chạy ngay, phần dồn trong 1 giây thành một lần cuối): thay đổi của người khác vẫn tới trong khoảng 1 đến 2 giây.
+    const throttle = liveThrottle(qc);
     const on = (name: string, keys: string[][]) =>
       es.addEventListener(name, () => {
-        for (const k of keys) void qc.invalidateQueries({ queryKey: k });
+        for (const k of keys) throttle.trigger(JSON.stringify(k), () => void qc.invalidateQueries({ queryKey: k }));
       });
     on("notification.notification.created", [["notifications"], ["unread"]]);
     on("notification.action.changed", [["notifications"], ["unread"]]);
@@ -77,9 +82,38 @@ export function useLiveUpdates(enabled: boolean) {
     on("auth.token.decided", [["admin-tokens"], ["tokens"]]);
     on("guest.grant.changed", [["grants"]]);
     on("system.setting.changed", [["settings"]]);
-    for (const name of WORKHUB_SIGNALS) on(name, [["ws"]]);
+    // Tín hiệu về việc: chỉ tải lại nhóm việc; chi tiết/lịch sử của việc khác chỉ bị đánh dấu cũ. Mã việc lấy từ tín hiệu, gom lại giữa các lần chạy.
+    const touched = new Set<string>();
+    let touchedAll = false;
+    const flushWork = () => {
+      const ids = [...touched];
+      const all = touchedAll || ids.length === 0;
+      touched.clear();
+      touchedAll = false;
+      void refreshWs(qc, { tasks: all ? "all" : ids });
+    };
+    for (const name of WS_TASK_SIGNALS) {
+      es.addEventListener(name, (ev) => {
+        try {
+          const id = (JSON.parse((ev as MessageEvent<string>).data) as LiveSignal).aggregate_id;
+          if (id) touched.add(id);
+          else touchedAll = true;
+        } catch {
+          touchedAll = true;
+        }
+        throttle.trigger("ws:work", flushWork);
+      });
+    }
+    // Bình luận: mã trong tín hiệu là của bình luận, không phải của việc, nên không biết việc nào: tải lại nhóm việc.
+    es.addEventListener("ws.comment.changed", () => {
+      touchedAll = true;
+      throttle.trigger("ws:work", flushWork);
+    });
+    // List, thư mục: có thể đổi quyền xem, tên, số việc: tải lại cả cấu trúc.
+    for (const name of WS_STRUCTURE_SIGNALS) es.addEventListener(name, () => throttle.trigger("ws:structure", () => void refreshWs(qc, { structure: true, tasks: "all" })));
     // The Lịch (module 10 8.3): a change of my Google calendar reloads the menu Lịch, the Google events of Workhub and the workload.
-    on("ws.calendar.changed", [["calendar"], ["google", "events"], ["ws"]]);
+    on("ws.calendar.changed", [["calendar"], ["google", "events"]]);
+    es.addEventListener("ws.calendar.changed", () => throttle.trigger("ws:structure", () => void refreshWs(qc, { structure: true, tasks: "all" })));
     on("datahub.structure.changed", [["datahubs"], ["datahub"], ["dh-table"], ["dh-limits"]]);
     on("datahub.share.changed", [["datahubs"], ["datahub"], ["dh-table"]]);
     on("datahub.merge.synced", [["dh-merge"], ["datahubs"], ["datahub"], ["dh-table"]]);

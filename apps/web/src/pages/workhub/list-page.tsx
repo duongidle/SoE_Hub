@@ -121,7 +121,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shown, gdef, gv.ready, gv.values, sortField, sv.ready, list, people]);
 
-  if (q.isError) {
+  if (q.isError && q.data === undefined) {
     const gone = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 403);
     if (gone) return <NoAccessState title="List không còn hoặc bạn không có quyền xem" hint="Chỉ đội ngũ của list thấy việc trong list. Nhờ Quản lý list thêm bạn." />;
     return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được list" />;
@@ -224,7 +224,7 @@ export function ListPage({ listId, me, tab, view, doc, onDoc, onTab, onView, onO
           <AdvancedChip value={adv} onClear={() => { setAdv(undefined); setActiveView(null); }} />
           {tasks.isLoading ? (
             <TaskRowsSkeleton />
-          ) : tasks.isError ? (
+          ) : tasks.isError && tasks.data === undefined ? (
             <ErrorState error={tasks.error} onRetry={() => void tasks.refetch()} />
           ) : (
             <>

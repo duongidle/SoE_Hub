@@ -142,7 +142,7 @@ export function DealTasksScreen({ me, onOpen }: { me: string; onOpen: (id: strin
           mode === "deals" ? <EmptyState title="Chọn deal để xem việc" /> : readQuery && !narrowed ? <EmptyState title="View này chưa lọc deal nào" hint="Chọn một kỳ hoặc một view có bộ lọc để xem việc." /> : table.isError || views.isError ? <ErrorState error={table.error ?? views.error} onRetry={() => { void table.refetch(); void views.refetch(); }} /> : <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
         ) : q.isLoading ? (
           <TaskRowsSkeleton />
-        ) : q.isError ? (
+        ) : q.isError && q.data === undefined ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : groups.length === 0 ? (
           <EmptyState title={"Không có deal nào khớp"} />

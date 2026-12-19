@@ -100,7 +100,7 @@ const SKELETON = <div className="grid gap-3 sm:grid-cols-2" data-testid="matrix"
 /** Ma trận Eisenhower of a list (design 9.2): the server says which cell each task is in. */
 export function Matrix({ listId, status, me, visible, moves, onOpen, canMove }: { listId: string; status: string; me: string; visible: ReadonlySet<string> | null; moves: TaskMoves; onOpen: (id: string) => void; canMove: boolean }) {
   const q = useMatrix(listId, status);
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  if (q.isError && q.data === undefined) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   if (!q.data) return SKELETON;
   return <MatrixBoard data={q.data} me={me} visible={visible} moves={moves} onOpen={onOpen} canMove={canMove} show="assignee" />;
 }
@@ -108,7 +108,7 @@ export function Matrix({ listId, status, me, visible, moves, onOpen, canMove }: 
 /** Ma trận Eisenhower of Việc của tôi (design 9.2): the tasks of that screen with its filters, from every list, each card with the name of its list. */
 export function MyMatrix({ params, me, moves, onOpen, filtered, onClear }: { params: { status: string; filter?: unknown; adv?: unknown; saved_filter_id?: string }; me: string; moves: TaskMoves; onOpen: (id: string) => void; filtered: boolean; onClear: () => void }) {
   const q = useMyMatrix(params);
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được ma trận" />;
+  if (q.isError && q.data === undefined) return <ErrorState error={q.error} onRetry={() => void q.refetch()} title="Không tải được ma trận" />;
   if (!q.data) return SKELETON;
   return <MatrixBoard data={q.data} me={me} visible={null} moves={moves} onOpen={onOpen} canMove show="list" empty={filtered ? <FilteredEmptyState onClear={onClear} title="Không có việc khớp bộ lọc" /> : <EmptyState title="Chưa có việc nào giao cho bạn" />} />;
 }

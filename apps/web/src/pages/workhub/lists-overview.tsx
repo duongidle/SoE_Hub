@@ -160,7 +160,7 @@ export function ListsOverviewScreen({ onOpen }: { onOpen: (id: string) => void }
       {kanban ? <ListsKanban filters={{ q: q || undefined, kind: kind || undefined, my_role: role || undefined, flag: flag || undefined }} onOpen={onOpen} /> : <>
       <div className="contain-scroll-y min-h-0 flex-1 overflow-y-auto rounded-card bg-card shadow-surface">
         {res.isLoading || (grouped && res.isPlaceholderData) ? <div className="flex flex-col gap-2 p-3"><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /><Skeleton className="h-12 w-full" /></div>
-          : res.isError ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
+          : res.isError && res.data === undefined ? <ErrorState error={res.error} onRetry={() => void res.refetch()} />
           : (d?.items ?? []).length === 0 ? <EmptyState title={filtered ? "Không có list nào khớp bộ lọc" : "Chưa có list nào"} />
           : <div data-testid="lists-table"><div className="hidden gap-x-4 border-b border-border-soft bg-table-head px-4 py-2 text-xs font-medium text-muted-foreground lg:grid lg:grid-cols-[minmax(0,2fr)_5.5rem_minmax(0,1.2fr)_6rem_10rem_minmax(0,1.4fr)]" aria-hidden><span>List</span><span>Ưu tiên</span><span>Quản lý</span><span>Hạn</span><span>Tiến độ</span><span>Cần chú ý</span></div>{groups.map((g, at) => (
             <section key={`${g.key}-${at}`} aria-label={g.label || undefined} data-testid={grouped ? "lists-group-block" : undefined}>

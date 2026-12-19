@@ -146,7 +146,7 @@ export function FocusScreen({ me }: { me: string }) {
           <div className="rounded-lg border border-border-soft bg-card p-3"><div className="text-xs text-muted-foreground">14 ngày</div><div className="num text-2xl font-bold tabular-nums">{hoursText(sum(ended))}</div><div className="text-xs text-muted-foreground">{ended.length} phiên</div></div>
         </div>
         {list.isLoading ? <div className="py-3"><Skeleton className="h-10 w-full" /></div>
-          : list.isError ? <ErrorState error={list.error} onRetry={() => void list.refetch()} />
+          : list.isError && list.data === undefined ? <ErrorState error={list.error} onRetry={() => void list.refetch()} />
           : days.length === 0 ? <EmptyState title="Chưa có phiên Focus nào" />
           : days.map(([d, rows]) => {
             const total = rows.filter((r) => r.state === "ended").reduce((n, r) => n + r.focus_sec, 0);

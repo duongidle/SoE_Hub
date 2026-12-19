@@ -123,7 +123,7 @@ export function SummaryScreen() {
   return (
     <div className="scroll-room contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-testid="screen-summary">
       <Controls ask={ask} set={set} period={d?.period} trailing={d && <CopyButton text={d.text} />} />
-      {q.isLoading ? <Skeleton className="h-32 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : d && (
+      {q.isLoading ? <Skeleton className="h-32 w-full" /> : q.isError && q.data === undefined ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : d && (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" role="group" aria-label="Tổng hợp">
             <Stat testid="summary-done" label="Việc xong" tone="text-ok" sub={d.done.private > 0 ? `${d.done.private} việc riêng` : undefined}><span data-testid="summary-done-value">{d.done.total}</span></Stat>
@@ -152,7 +152,7 @@ export function StaffSummary() {
   return (
     <div className="scroll-room contain-scroll-y flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto" data-testid="staff-summary">
       <Controls ask={ask} set={set} period={d?.period} trailing={d && <CopyButton text={d.text} />} />
-      {q.isLoading ? <Skeleton className="h-32 w-full" /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : d && (
+      {q.isLoading ? <Skeleton className="h-32 w-full" /> : q.isError && q.data === undefined ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : d && (
         <>
           <div className="overflow-x-auto rounded-card bg-card shadow-surface">
             <table className="w-full min-w-[34rem] text-sm">

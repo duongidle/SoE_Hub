@@ -23,6 +23,35 @@ export class ApiError extends Error {
   }
 }
 
+/** Chờ bao lâu (ms) theo `Retry-After` (giây) của @fastify/rate-limit; không đọc được thì 3 giây. Trần 30 giây, sàn 0,5 giây. */
+export function retryAfterMs(res: { headers: { get(name: string): string | null } }): number {
+  const s = Number(res.headers.get("retry-after"));
+  const ms = Number.isFinite(s) && s > 0 ? s * 1000 : 3000;
+  return Math.min(30_000, Math.max(500, ms));
+}
+
+export const MAX_429_RETRIES = 3;
+
+/**
+ * Chạy một yêu cầu ĐỌC (GET); gặp 429 thì tự chờ theo Retry-After rồi gọi lại, tối đa `MAX_429_RETRIES` lần. Lệnh ghi không dùng hàm này:
+ * ghi bị 429 thì báo lỗi rõ, không tự gọi lại.
+ */
+export async function fetchRetry429(doFetch: () => Promise<Response>, sleep: (ms: number) => Promise<void> = (ms) => new Promise((r) => setTimeout(r, ms))): Promise<Response> {
+  for (let n = 0; ; n++) {
+    const res = await doFetch();
+    if (res.status !== 429 || n >= MAX_429_RETRIES) return res;
+    await sleep(retryAfterMs(res));
+  }
+}
+
+/** Thân lỗi của rate limit không theo dạng chuẩn ({ message }): đưa về dạng chuẩn để người dùng đọc được lời của máy chủ. */
+function errorBodyOf(json: unknown, status: number): ErrorBody | null {
+  const j = json as { error?: unknown; message?: unknown } | null;
+  if (j && j.error && typeof j.error === "object") return json as ErrorBody;
+  if (status === 429) return { error: { code: "rate_limited" as ErrorBody["error"]["code"], message: typeof j?.message === "string" ? j.message : "Gọi quá nhanh. Thử lại sau vài giây." } };
+  return null;
+}
+
 function readCookie(name: string): string | null {
   const m = document.cookie.split("; ").find((c) => c.startsWith(`${name}=`));
   return m ? decodeURIComponent(m.slice(name.length + 1)) : null;
@@ -37,9 +66,10 @@ export async function api<T = unknown>(method: "GET" | "POST" | "PUT" | "PATCH" 
     if (csrf) headers["x-csrf-token"] = csrf;
   }
   if (body !== undefined) headers["content-type"] = "application/json";
-  const res = await fetch(`/api/v1${path}`, { method, headers, credentials: "same-origin", body: body !== undefined ? JSON.stringify(body) : undefined, signal });
+  const doFetch = () => fetch(`/api/v1${path}`, { method, headers, credentials: "same-origin", body: body !== undefined ? JSON.stringify(body) : undefined, signal });
+  const res = await (method === "GET" ? fetchRetry429(doFetch) : doFetch());
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, json as ErrorBody | null);
+  if (!res.ok) throw new ApiError(res.status, errorBodyOf(json, res.status));
   return (json as { data: T }).data;
 }
 
@@ -51,9 +81,9 @@ export interface Page<T> {
 
 /** List endpoints keep `next_cursor` / `total`. */
 export async function apiList<T = Record<string, unknown>>(path: string): Promise<Page<T>> {
-  const res = await fetch(`/api/v1${path}`, { headers: { accept: "application/json" }, credentials: "same-origin" });
+  const res = await fetchRetry429(() => fetch(`/api/v1${path}`, { headers: { accept: "application/json" }, credentials: "same-origin" }));
   const json = await res.json().catch(() => null);
-  if (!res.ok) throw new ApiError(res.status, json as ErrorBody | null);
+  if (!res.ok) throw new ApiError(res.status, errorBodyOf(json, res.status));
   return json as Page<T>;
 }
 

@@ -1,7 +1,7 @@
 import { useCommands } from "@/components/command-palette";
 import { usePhone } from "./docked";
 import { Check, ChevronDown, ChevronLeft, Copy, ExternalLink, Eye, EyeOff, Flag, Link2, Lock, MoreHorizontal, Plus, X } from "lucide-react";
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button, Input } from "@/components/ui/form";
 import { Drawer } from "@/components/ui/drawer";
@@ -14,6 +14,10 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ErrorState } from "@/components/ui/states";
 import { notify } from "@/components/ui/toast";
 import { ApiError } from "@/lib/api";
+import { useCoalesced } from "@/lib/use-coalesced";
+import { liveThrottle } from "@/lib/live-sync";
+import { refreshWs } from "@/lib/ws-scopes";
+import { useQueryClient } from "@tanstack/react-query";
 import { RegionFields, slipVisible } from "./field-blocks";
 import { missingFromError } from "./field-model";
 import { idToPath } from "@soe/shared";
@@ -154,7 +158,8 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
   const phone = usePhone();
   const q = useTask(id, rowId);
   const t = q.data;
-  const act = useAct();
+  const act = useAct("task");
+  const qc = useQueryClient();
   const lists = useMyLists();
   const listNames = useListNames([t?.list_id]);
   const history = useTaskHistory(id, !!t, rowId);
@@ -174,7 +179,20 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
   // F starts Focus on the task that is open (the task the person works on wins over a selection behind the drawer).
   useCommands(t && isOpenStatus(t.status) ? [{ id: "workhub.focus", label: "Bắt đầu Focus việc này", run: () => void focusActions.start({ kind: lastKind(), task_id: t.id }) }] : []);
 
-  if (q.isError) {
+  // Trạng thái và Ưu tiên: đổi ngay trên màn, bấm liên tục gộp lại (mỗi lúc một lệnh ghi, gửi giá trị cuối với version vừa trả).
+  const writeStatus = useCallback((v: "todo" | "doing", version: number) => put<{ version: number }>(taskPath(id, "/status"), { status: v, version }), [id]);
+  const writePriority = useCallback((v: "high" | "medium" | "low" | null, version: number) => patch<{ version: number }>(taskPath(id), { priority: v, version }), [id]);
+  const parentId = t?.parent_id;
+  const refreshTask = () => {
+    liveThrottle(qc).mark("ws:work");
+    return refreshWs(qc, { tasks: [id, ...(parentId ? [parentId] : [])] });
+  };
+  const [statusShown, setStatus] = useCoalesced<"todo" | "doing">(id, "status", (t?.status as "todo" | "doing") ?? "todo", t?.version ?? 0, writeStatus, refreshTask);
+  const [priorityShown, setPriority] = useCoalesced<"high" | "medium" | "low" | null>(id, "priority", (t?.priority as "high" | "medium" | "low" | null) ?? null, t?.version ?? 0, writePriority, refreshTask);
+
+  // Lỗi tải nền (quá nhanh, mạng chập chờn) mà còn dữ liệu cũ thì giữ nguyên ngăn; chỉ việc không còn hoặc mất quyền (404/403) mới thay bằng khung lỗi.
+  const gone = q.error instanceof ApiError && (q.error.status === 404 || q.error.status === 403);
+  if (q.isError && (!t || gone)) {
     return (
       <PanelFrame docked={docked} phone={phone} title="Việc" onClose={onClose}>
         <ErrorState error={q.error} onRetry={() => void q.refetch()} title={q.error instanceof ApiError && q.error.status === 404 ? "Việc không còn hoặc bạn không có quyền xem" : "Không tải được việc"} />
@@ -247,7 +265,7 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
     <div className="flex items-center gap-2" data-testid="task-head">
       <TickButton task={t} mine={t.assignee_id === me} onTick={() => void writes.current.then(() => tick(t))} />
       {t.due_date && <span className={`inline-flex h-7 shrink-0 items-center whitespace-nowrap rounded-lg px-2.5 text-xs font-medium tabular-nums ${late ? "bg-bad-bg text-bad" : "bg-primary-soft text-primary"}`}>{dueText(t.due_date, t.due_at, today)}</span>}
-      <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-muted px-2.5 text-xs text-foreground"><Flag size={12} aria-hidden className="shrink-0 text-muted-foreground" /><span className="truncate">{t.priority ? PRIORITY_LABEL[t.priority] : "Ưu tiên"}</span></span>
+      <span className="inline-flex h-7 shrink-0 items-center gap-1 whitespace-nowrap rounded-lg bg-muted px-2.5 text-xs text-foreground"><Flag size={12} aria-hidden className="shrink-0 text-muted-foreground" /><span className="truncate">{priorityShown ? PRIORITY_LABEL[priorityShown] : "Ưu tiên"}</span></span>
       <span className="flex-1" />
       <TaskFocus compact taskId={t.id} open={open} focus={t.focus} onSticky={docked ? undefined : onClose} />
       {menu}
@@ -337,12 +355,12 @@ export function TaskPanel({ id, me, rowId, docked, onClose, onOpenTask }: { id: 
           <div className="flex flex-col" data-testid="fields">
             <Row label="Trạng thái">
               {open && t.status !== "review" && (can.edit_assignee_fields || ownEdit) ? (
-                <Segmented tone="accent" label="Trạng thái" role="radio" value={t.status as "todo" | "doing"} onChange={(v) => void act(() => put(taskPath(t.id, "/status"), { status: v, version: t.version }))} items={[{ value: "todo", label: STATUS_LABEL.todo!, tone: "muted" }, { value: "doing", label: STATUS_LABEL.doing!, tone: "info" }]} />
+                <Segmented tone="accent" label="Trạng thái" role="radio" value={statusShown} onChange={setStatus} items={[{ value: "todo", label: STATUS_LABEL.todo!, tone: "muted" }, { value: "doing", label: STATUS_LABEL.doing!, tone: "info" }]} />
               ) : (
                 <Badge tone={t.status === "done" ? "ok" : t.status === "review" ? "warn" : t.status === "cancelled" || t.status === "wont_do" ? "muted" : "info"} data-testid="status-badge">{STATUS_LABEL[t.status] ?? t.status}</Badge>
               )}
             </Row>
-            <Row label="Ưu tiên"><PriorityPicker value={t.priority} disabled={!(ownEdit || asgEdit)} onChange={(v) => void upd({ priority: v })} /></Row>
+            <Row label="Ưu tiên"><PriorityPicker value={priorityShown} disabled={!(ownEdit || asgEdit)} onChange={setPriority} /></Row>
             <Row label="Người nhận">
               {ownEdit ? (
                 <PersonSelect label="Chọn người nhận" meId={me} allowClear trigger={<Button variant="ghost" className="!min-h-8 !-ml-2 !px-2 !text-[13px] !font-normal"><PersonValue plain id={t.assignee_id} name={t.assignee_name} /></Button>} onPick={(p) => void upd({ assignee_id: p ? p.id : null })} />

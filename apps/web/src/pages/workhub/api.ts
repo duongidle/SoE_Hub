@@ -4,6 +4,8 @@ import { notify } from "@/components/ui/toast";
 import { errorMessage } from "@/components/ui/form";
 import { ApiError, api, apiList, qs } from "@/lib/api";
 import { lookupPeople } from "@/lib/datahub/api";
+import { liveThrottle } from "@/lib/live-sync";
+import { refreshWs, writeTaskResult } from "@/lib/ws-scopes";
 import type { PersonInfo } from "@/lib/people";
 import type { FilterNode } from "@soe/shared";
 import { quickFilter } from "./filter-model";
@@ -152,21 +154,29 @@ export const quickParse = (text: string, keepDateText?: boolean) => api<QuickPar
  * Runs a change: on success every Workhub query is refreshed, on failure the server's message is shown. Returns the result, or
  * undefined when it failed (`onError` sees the error first and may say it handled it by returning true).
  */
-export function useAct() {
+export function useAct(scope: "all" | "task" = "all") {
   const qc = useQueryClient();
   return useCallback(
     async <T,>(fn: () => Promise<T>, onError?: (e: unknown) => boolean | void): Promise<T | undefined> => {
+      const refresh = (touched: string[] | "all") => {
+        const th = liveThrottle(qc);
+        th.mark("ws:work");
+        if (scope === "all") th.mark("ws:structure");
+        // "task": lệnh trên một việc. Chỉ tải lại nhóm việc (và danh sách có số việc), chi tiết của việc khác chỉ bị đánh dấu cũ.
+        return refreshWs(qc, scope === "task" ? { tasks: touched } : { structure: true, tasks: "all" });
+      };
       try {
         const r = await fn();
-        await qc.invalidateQueries({ queryKey: [WS] });
+        const touched = scope === "task" ? writeTaskResult(qc, r) : [];
+        await refresh(touched.length ? touched : "all");
         return r;
       } catch (e) {
         if (!onError?.(e)) notify.error(errorMessage(e));
-        void qc.invalidateQueries({ queryKey: [WS] });
+        void refresh("all");
         return undefined;
       }
     },
-    [qc],
+    [qc, scope],
   );
 }
 

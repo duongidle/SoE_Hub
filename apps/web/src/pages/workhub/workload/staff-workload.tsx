@@ -116,7 +116,7 @@ export function StaffWorkloadTab({ onOpen }: { onOpen: (id: string) => void }) {
       <div className="contain-scroll-y relative min-h-0 flex-1 overflow-auto rounded-card bg-card shadow-surface"> {/* relative: the sr-only spans of the rows are absolute and would otherwise stretch the page, not this box */}
         <div className="min-w-[44rem]">
           {q.isLoading ? <div className="flex flex-col gap-2 p-3"><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /><Skeleton className="h-10 w-full" /></div>
-            : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
+            : q.isError && q.data === undefined ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
             : (data?.people ?? []).length === 0 ? <EmptyState title="Chưa có nhân viên nào" />
             : <>
               <HeatHeader days={dates} />
