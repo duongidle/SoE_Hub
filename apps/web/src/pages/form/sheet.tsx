@@ -71,7 +71,7 @@ function Face({ b }: { b: Block }) {
           <span className="font-medium text-muted-foreground">{kindLabel(q.input)}</span>
           {q.hidden && <span className="rounded border border-warn-border bg-warn-bg px-1.5 text-xs font-medium text-warn">Trường ẩn</span>}
           {!q.column_id && !q.param_only && <span className="rounded bg-warn-bg px-1.5 text-xs font-medium text-warn">Chưa nối cột</span>}
-          {q.param_only && <span className="rounded bg-muted px-1.5 text-xs font-medium text-muted-foreground">Chỉ tra cứu</span>}
+          {q.param_only && <span className="rounded bg-muted px-1.5 text-xs font-medium text-muted-foreground">Chỉ để lọc</span>}
           {q.autofill && <span className="rounded bg-ai-bg px-1.5 text-xs font-medium text-ai">Tự điền</span>}
         </div>
         <p className="pr-24 text-base font-semibold leading-snug [overflow-wrap:anywhere]"><span data-testid="block-title" className={q.label ? undefined : "text-faint"}>{q.label || NO_TITLE}</span>{q.required && <span className="ml-1 font-medium text-bad" aria-label="bắt buộc">*</span>}</p>

@@ -3,6 +3,7 @@
 // `[data-item]`. The mark says where the block will go (a line between blocks, a line at the edge of a block for a new column, a frame for an empty group);
 // `placeBlock` of the model decides what is allowed, so the mark never shows a drop that would do nothing or break a rule.
 import { DndContext, DragOverlay, MouseSensor, TouchSensor, useSensor, useSensors, type DragStartEvent } from "@dnd-kit/core";
+import type { Modifier } from "@dnd-kit/core";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { type Block, childLists, columnable, type DropTarget, flat, type FormConfig, placeBlock } from "./model";
@@ -145,15 +146,21 @@ export function FormDnd({ cfg, onMove, onField, children }: { cfg: FormConfig; o
 
   // The pointer is read from the events themselves: dnd-kit's `delta` also counts what the page scrolled, so start + delta is not where the pointer is once the
   // page scrolls by itself near its edge. When it scrolls under a still pointer the place is worked out again.
+  const dragging = !!active || ghost !== null;
   useEffect(() => {
-    if (!active) return;
+    if (!dragging) return;
     const move = (e: Event) => { const p = xy(e); if (p) { last.current = p; refresh(); } };
     const scroll = () => refresh();
     document.addEventListener("pointermove", move, true);
     document.addEventListener("touchmove", move, true);
     document.addEventListener("scroll", scroll, true);
     return () => { document.removeEventListener("pointermove", move, true); document.removeEventListener("touchmove", move, true); document.removeEventListener("scroll", scroll, true); };
-  }, [active, refresh]);
+  }, [dragging, refresh]);
+  // The picture of what is dragged hangs on the pointer (dnd-kit would keep the offset of the grab inside the row, which for a wide row is far from the pointer).
+  const follow: Modifier = ({ transform, draggingNodeRect }) => {
+    const p = last.current;
+    return p && draggingNodeRect ? { ...transform, x: p.x - 14 - draggingNodeRect.left, y: p.y - 18 - draggingNodeRect.top } : transform;
+  };
 
   const dragStart = (e: DragStartEvent) => {
     const id = String(e.active.id);
@@ -185,7 +192,7 @@ export function FormDnd({ cfg, onMove, onField, children }: { cfg: FormConfig; o
   return (
     <DndContext sensors={sensors} onDragStart={dragStart} onDragMove={dragMove} onDragEnd={dragEnd} onDragCancel={stop}>
       {children}
-      <DragOverlay dropAnimation={null}>{active || ghost ? <div className="w-max max-w-64 truncate rounded-lg border border-primary-border bg-card px-3 py-1.5 text-sm font-medium shadow-lg" data-testid="drag-ghost">{ghost ?? title}</div> : null}</DragOverlay>
+      <DragOverlay dropAnimation={null} modifiers={[follow]}>{active || ghost ? <div className="w-max max-w-64 truncate rounded-lg border border-primary-border bg-card px-3 py-1.5 text-sm font-medium shadow-lg" data-testid="drag-ghost">{ghost ?? title}</div> : null}</DragOverlay>
       {mark && createPortal(
         <div aria-hidden data-testid="drop-mark" data-mark={mark.key} className={mark.shape === "line" ? "pointer-events-none fixed z-[70] rounded-full bg-primary" : "pointer-events-none fixed z-[70] rounded-xl border-2 border-dashed border-primary bg-primary/5"} style={{ left: mark.left, top: mark.top, width: mark.width, height: mark.height }} />,
         document.body,

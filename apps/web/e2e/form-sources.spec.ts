@@ -301,3 +301,58 @@ test.describe("7S-3 nguồn dữ liệu", () => {
     await expect(ph.page.getByTestId("result-detail")).toBeVisible();
   });
 });
+
+test.describe("7S-4B kéo trường", () => {
+  /** Drag the first field of the source panel to (x, y) in steps; returns what the screen shows: the ghost, the mark, the pointer. */
+  async function dragTo(page: Page, x: number, y: number, hold = true) {
+    const fb = (await page.getByTestId("source-field").first().boundingBox())!;
+    await page.mouse.move(fb.x + fb.width / 2, fb.y + fb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(fb.x - 20, fb.y + 10, { steps: 4 });
+    await page.mouse.move(x, y, { steps: 20 });
+    if (!hold) return null;
+    await expect(page.getByTestId("drop-mark")).toBeVisible();
+    const ghost = (await page.getByTestId("drag-ghost").boundingBox())!;
+    const mark = (await page.getByTestId("drop-mark").boundingBox())!;
+    return { ghost, mark, key: await page.getByTestId("drop-mark").getAttribute("data-mark") };
+  }
+  const five = ["a", "b", "c", "d", "e"].map((id, i) => q(id, "Câu " + (i + 1)));
+  for (const where of ["giữa", "dưới"] as const) {
+    test("thả trường: ghost sát con trỏ, vạch đúng khối dưới con trỏ (" + where + ")", async () => {
+      test.setTimeout(120_000);
+      const page = mgr.page;
+      await page.setViewportSize({ width: 1280, height: 800 });
+      const f = await makeForm("Kéo " + where, five, [source()], { publish: false });
+      await page.goto("/form/" + f.id);
+      await page.getByTestId("side-sources").click();
+      await expect(page.getByTestId("source-field").first()).toBeVisible();
+      const c = (await card(page, "c").boundingBox())!;
+      const e = (await card(page, "e").boundingBox())!;
+      const target = where === "giữa" ? { x: c.x + c.width / 2, y: c.y + c.height - 8 } : { x: e.x + e.width / 2, y: Math.min(e.y + e.height - 6, 780) };
+      const r = (await dragTo(page, target.x, target.y))!;
+      await shot(page, where === "giữa" ? "7s4-drop.png" : "7s4-drop-bottom.png");
+      // the ghost hangs on the pointer
+      expect(target.x).toBeGreaterThanOrEqual(r.ghost.x - 2);
+      expect(target.x).toBeLessThanOrEqual(r.ghost.x + r.ghost.width + 2);
+      expect(Math.abs(target.y - (r.ghost.y + r.ghost.height / 2))).toBeLessThan(40);
+      // the mark sits at the edge of the block under the pointer
+      // the mark belongs to the block under the pointer (the page may have scrolled by itself near the edge)
+      const under = await page.evaluate(([px, py]) => document.elementsFromPoint(px!, py!).map((el) => el.closest("[data-block]")?.getAttribute("data-block")).find(Boolean) ?? null, [target.x, target.y]);
+      expect(under).not.toBeNull();
+      expect(r.key!.split(":")[1]).toBe(under);
+      if (where === "giữa") {
+        expect(r.key).toBe("after:c");
+        await page.mouse.up();
+        await expect(page.locator('[data-kind="result"]')).toHaveCount(1);
+        const order = await page.locator("[data-block]").evaluateAll((els) => els.map((el) => el.getAttribute("data-block")));
+        expect(order.join(",")).toBe("a,b,c," + order[3] + ",d,e");
+      } else {
+        // the middle of a question: the field asks what it is for
+        expect(r.key!.startsWith("onto:") || r.key!.startsWith("after:") || r.key!.startsWith("before:")).toBe(true);
+        await page.mouse.up();
+        if (r.key!.startsWith("onto:")) await expect(page.getByTestId("field-ask")).toBeVisible();
+        else await expect(page.locator('[data-kind="result"]')).toHaveCount(1);
+      }
+    });
+  }
+});
