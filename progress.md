@@ -8,6 +8,8 @@ Cập nhật: 19/12/2026. Lịch sử từng bước nằm ở git log và `desi
 - DB dev đã chạy migration tới 0086. Máy khác kéo code về thì chạy `pnpm db:migrate`.
 - Việc nhỏ còn lại của 7S: trang điền của form không nhận phản hồi vẫn hiện "Đang điền" và "0/2 câu", nên ẩn; chụp kiểm bảng Tham số của API bên ngoài sau khi nới cột.
 
+- 19/12/2026 (chưa push) Sửa lỗi bấm liên tục Trạng thái/Ưu tiên ở chi tiết việc gây "Gọi quá nhanh" (Sonnet): hook `useCoalesced` gộp lần bấm, bộ gộp tín hiệu SSE (cửa sổ 2 giây), tải lại theo nhóm khoá (`ws-scopes.ts`), 429 ở truy vấn đọc tự chờ, ngăn việc giữ dữ liệu khi lỗi tải nền; trang điền form chỉ tra cứu ẩn "Đang điền" và thanh tiến độ. Số request e2e 60 lần bấm: trước 764 (513 cái 429, đứng ở lần bấm 20), sau 66, không 429. Test: typecheck, lint, vitest web 640 pass, e2e desktop workhub-tap-burst, workhub-core, workhub-list, form-sources, form-table-later pass. Chưa kiểm: nhiều người cùng sửa một việc (chỉ có unit test của lỗi version), việc cha/con khi chi tiết con đang mở.
+
 ## Đang làm: đợt 7S Nguồn dữ liệu cho Dynamic Form (Module 7 mục cuối)
 
 - [x] 7S-1 hàng nhiều cột. [x] 7S-2 nguồn dữ liệu, phần máy chủ. [x] 7S-3 nguồn dữ liệu, phần web.

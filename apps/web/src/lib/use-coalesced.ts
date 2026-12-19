@@ -27,6 +27,7 @@ export function useCoalesced<V>(scope: string, field: string, server: V, version
         {
           finish: () => refreshRef.current(),
           onError: (e) => notify.error(errorMessage(e)),
+          settleMs: 400,
         },
       ),
     [scope, field, server, version, write],

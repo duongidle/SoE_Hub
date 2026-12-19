@@ -33,7 +33,7 @@ const env = {
   DATABASE_MIGRATE_URL: ownerUrl.toString(),
   APP_DB_PASSWORD: APP_PASSWORD,
   APP_DB_ROLE: APP_ROLE,
-  RATE_LIMIT_MAX: "100000",
+  RATE_LIMIT_MAX: process.env.RATE_LIMIT_MAX ?? "100000", // a spec that checks the real limit sets RATE_LIMIT_MAX=300
   STORAGE_LOCAL_DIR: path.resolve(root, process.env.E2E_STORAGE_DIR ?? ".local-storage-e2e"),
   VITE_API_TARGET: `http://localhost:${API_PORT}`,
   E2E_API_URL: `http://localhost:${API_PORT}`,

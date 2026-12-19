@@ -17,6 +17,8 @@ export interface CoalesceHooks {
   /** Chạy khi hết việc ghi (một lần cho cả loạt): làm tươi dữ liệu. */
   finish: () => Promise<unknown> | void;
   onError: (e: unknown) => void;
+  /** Chờ yên chừng này (ms) sau lệnh ghi cuối rồi mới `finish`: bấm tiếp trong lúc chờ thì chưa làm tươi, cả loạt bấm chỉ tải lại một lần. */
+  settleMs?: number;
 }
 export type Box<V> = { v: V };
 
@@ -29,6 +31,8 @@ interface Entry {
   writers: Map<string, CoalesceCtx<unknown>["write"]>;
   hooks: CoalesceHooks;
   listeners: Set<() => void>;
+  /** Đánh thức lúc chờ yên khi có lần bấm mới (gửi ngay, không đợi hết chờ). */
+  wake?: () => void;
 }
 
 export function createCoalescer() {
@@ -54,6 +58,17 @@ export function createCoalescer() {
           e.hooks.onError(err);
         }
       }
+      if (e.hooks.settleMs) {
+        await new Promise<void>((resolve) => {
+          const t = setTimeout(resolve, e.hooks.settleMs);
+          e.wake = () => {
+            clearTimeout(t);
+            resolve();
+          };
+        });
+        e.wake = undefined;
+        if (e.pending.size > 0) continue;
+      }
       await e.hooks.finish();
       if (e.pending.size === 0) break; // có bấm thêm lúc đang làm tươi thì chạy tiếp
     }
@@ -73,6 +88,7 @@ export function createCoalescer() {
       e.hooks = hooks;
       e.shown.set(field, { v: value });
       e.pending.set(field, value);
+      e.wake?.();
       notify(scope);
       if (!e.busy) {
         e.busy = true;

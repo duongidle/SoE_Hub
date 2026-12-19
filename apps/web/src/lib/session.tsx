@@ -69,7 +69,7 @@ export function useLiveUpdates(enabled: boolean) {
   useEffect(() => {
     if (!enabled) return;
     const es = new EventSource("/api/v1/events");
-    // Tín hiệu dồn nhau được gộp theo khoá (lần đầu chạy ngay, phần dồn trong 1 giây thành một lần cuối): thay đổi của người khác vẫn tới trong khoảng 1 đến 2 giây.
+    // Tín hiệu dồn nhau được gộp theo khoá (lần đầu chạy ngay, phần dồn trong 2 giây thành một lần cuối): thay đổi của người khác vẫn tới trong chừng 2 giây.
     const throttle = liveThrottle(qc);
     const on = (name: string, keys: string[][]) =>
       es.addEventListener(name, () => {

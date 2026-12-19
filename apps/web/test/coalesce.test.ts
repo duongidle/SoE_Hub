@@ -82,6 +82,24 @@ describe("coalescer: bấm liên tục", () => {
   });
 });
 
+describe("coalescer: chờ yên rồi mới làm tươi", () => {
+  it("bấm tiếp trong lúc chờ yên thì cả loạt chỉ làm tươi một lần", async () => {
+    const c = createCoalescer();
+    const s = fakeServer();
+    const h = { ...hooks(), settleMs: 30 };
+    c.set("t", "status", "doing", { saved: "todo", version: 1, write: s.write }, h);
+    s.waiting[0]!.ok();
+    await new Promise((r) => setTimeout(r, 10));
+    c.set("t", "status", "todo", { saved: "todo", version: 1, write: s.write }, h); // trong lúc chờ yên
+    await new Promise((r) => setTimeout(r, 5));
+    expect(h.finish).not.toHaveBeenCalled();
+    s.waiting[1]!.ok();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(h.finish).toHaveBeenCalledTimes(1);
+    expect(s.calls.map((x) => x.value)).toEqual(["doing", "todo"]);
+  });
+});
+
 describe("bộ gộp tín hiệu", () => {
   const mk = () => {
     let t = 0;

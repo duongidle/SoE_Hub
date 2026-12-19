@@ -5,7 +5,7 @@
 export interface Timers { set: (fn: () => void, ms: number) => unknown; clear: (h: unknown) => void }
 const REAL: Timers = { set: (fn, ms) => setTimeout(fn, ms), clear: (h) => clearTimeout(h as number) };
 
-export function createKeyThrottle(windowMs = 1000, now: () => number = Date.now, timers: Timers = REAL) {
+export function createKeyThrottle(windowMs = 2000, now: () => number = Date.now, timers: Timers = REAL) {
   const last = new Map<string, number>();
   const pending = new Map<string, { handle: unknown; fn: () => void }>();
   const run = (key: string, fn: () => void) => {
