@@ -23,7 +23,49 @@ const ICON_BTN = "inline-flex size-9 shrink-0 cursor-pointer items-center justif
 
 export interface Credential { id: string; name: string; host: string; send_in: "header" | "query"; param_name: string; prefix: string; masked: string; used_by: string[]; updated_at: string }
 interface ProbeField { path: string; label: string; type: string; samples: unknown[] }
-interface ProbeResult { status: "ok" | "error"; reason?: string; message?: string; list_path: string; total: number | null; fields: ProbeField[]; warnings: string[] }
+interface ProbeResult {
+  status: "ok" | "error"; reason?: string | null; message?: string | null; list_path: string | null; total: number | null; fields: ProbeField[]; warnings: string[];
+  called: boolean; http_status: number | null; duration_ms: number | null; content_type: string | null; body_preview: string | null; body_kind: "empty" | "html" | "text" | "json" | null;
+  data: "list" | "object" | "empty" | "no_list" | "not_json" | null;
+}
+
+const seconds = (ms: number | null) => (ms === null ? "" : (Math.max(ms, 0) / 1000).toFixed(1).replace(".", ",") + " giây");
+
+/** "Gọi thử": was the connection made (with the code and the time), then what the data allows. Below, what the API sent, as plain text. */
+function ProbeReport({ r, error }: { r: ProbeResult | null; error: string | null }) {
+  if (!r) return error ? <p role="alert" className="m-0 text-sm text-bad [overflow-wrap:anywhere]" data-testid="ext-probe-error">{error}</p> : null;
+  const code = r.http_status;
+  const reached = r.called && code !== null && code >= 200 && code < 300;
+  // after a good connection, "no data" is a warning, not an error
+  const usable = reached && (r.data === "list" || r.data === "object");
+  const line = usable ? r.total + " kết quả, " + r.fields.length + " trường" : externalError(r.reason, r.message ?? "");
+  const open = !usable;
+  return (
+    <div className="flex flex-col gap-2" data-testid="ext-probe-report">
+      <p className="m-0 flex flex-wrap items-baseline gap-x-2 text-sm" data-testid="ext-probe-call">
+        <span className={cn("font-medium", reached ? "text-ok" : "text-bad")}>{reached ? "Kết nối thành công" : "Kết nối thất bại"}</span>
+        {r.called && code !== null && <span className="text-xs text-muted-foreground">{code} · {seconds(r.duration_ms)}</span>}
+      </p>
+      <p role={usable || reached ? undefined : "alert"} className={cn("m-0 text-sm [overflow-wrap:anywhere]", usable ? "text-muted-foreground" : reached ? "text-warn" : "text-bad")} data-testid={usable ? "ext-probe-ok" : "ext-probe-error"}>{line}</p>
+      {r.warnings.map((w, i) => <p key={i} className="m-0 text-sm text-warn">{w}</p>)}
+      {r.called && r.body_preview !== null && <ResponseBox text={r.body_preview} kind={r.body_kind} open={open} />}
+    </div>
+  );
+}
+
+function ResponseBox({ text, kind, open }: { text: string; kind: ProbeResult["body_kind"]; open: boolean }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <details open={open} className="rounded-lg border border-border-soft bg-card" data-testid="ext-probe-body">
+      <summary className="cursor-pointer select-none px-3 py-2 text-sm font-medium">Phản hồi</summary>
+      <div className="relative border-t border-border-soft">
+        <button type="button" className="absolute right-2 top-2 cursor-pointer rounded-md bg-muted px-2 py-1 text-xs font-medium hover:bg-border" data-testid="ext-probe-copy"
+          onClick={() => { void navigator.clipboard?.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); }); }}>{copied ? "Đã chép" : "Chép"}</button>
+        <pre className="m-0 max-h-64 overflow-auto whitespace-pre-wrap px-3 py-2.5 pr-16 font-mono text-xs leading-relaxed [overflow-wrap:anywhere]" data-testid="ext-probe-text">{text === "" ? (kind === "empty" ? "(trống)" : "") : text}</pre>
+      </div>
+    </details>
+  );
+}
 
 function KeyBox({ s, formId, patch, issue }: { s: SourceDef; formId: string; patch: (p: Partial<SourceDef>) => void; issue: boolean }) {
   const qc = useQueryClient();
@@ -59,7 +101,7 @@ function KeyBox({ s, formId, patch, issue }: { s: SourceDef; formId: string; pat
           </span>
         </div>
       )}
-      {wrongHost && <p className="m-0 text-sm text-warn" data-testid="ext-key-host">Key này lưu cho {cred!.host}. Địa chỉ đã đổi nên key không được gửi. Bấm Thay key để nhập lại.</p>}
+      {wrongHost && <p className="m-0 text-sm text-warn" data-testid="ext-key-host">Key này dành cho {cred!.host}. Địa chỉ đã đổi, key không được gửi. Bấm Thay key để nhập lại.</p>}
       {form && (
         <div className="flex flex-col gap-2 rounded-xl border border-border-soft p-2.5">
           <div className="grid gap-2 sm:grid-cols-[auto_minmax(0,1fr)_minmax(0,1fr)]">
@@ -205,12 +247,12 @@ export function ExternalForm({ s, setS, formId, questions, bodyText, setBodyText
     mutationFn: () => api<ProbeResult>("POST", "/forms/" + formId + "/sources/probe", { form_id: formId, source: { ...tidyExternal(s, bodyText), name: s.name.trim() || "Nguồn", body: parseBody(bodyText) ?? undefined }, samples: sampleOf() }),
     onSuccess: (r) => {
       setProbeData(r);
-      if (r.status !== "ok") return;
-      setS((x) => ({ ...x, list_path: r.list_path, id_path: x.id_path ?? suggestIdPath(r.fields.map((f) => f.path)) }));
+      if (r.status !== "ok" || r.list_path === null) return;
+      setS((x) => ({ ...x, list_path: r.list_path!, id_path: x.id_path ?? suggestIdPath(r.fields.map((f) => f.path)) }));
     },
   });
   const runProbe = () => { if (urlBad || bodyBad) { setProbeTried(true); return; } probe.mutate(); };
-  const probeErr = probe.error instanceof ApiError ? externalError(String(probe.error.details?.reason ?? probe.error.code ?? ""), probe.error.message) : probe.error ? "Không kết nối được máy chủ." : probeData?.status === "error" ? externalError(probeData.reason, probeData.message ?? "Không gọi thử được.") : null;
+  const probeErr = probe.error instanceof ApiError ? externalError(String(probe.error.details?.reason ?? probe.error.code ?? ""), probe.error.message) : probe.error ? "Không kết nối được máy chủ." : null;
 
   const toggle = (f: ProbeField, on: boolean) => setS((x) => on
     ? { ...x, fields: [...x.fields, { key: newFieldKey(x, f.label), label: f.label, path: f.path, type: f.type }] }
@@ -289,9 +331,7 @@ export function ExternalForm({ s, setS, formId, questions, bodyText, setBodyText
             ); })}
           </div>
         )}
-        {probeErr && <p role="alert" className="m-0 text-sm text-bad [overflow-wrap:anywhere]" data-testid="ext-probe-error">{probeErr}</p>}
-        {probeData?.status === "ok" && <p className="m-0 text-sm text-muted-foreground" data-testid="ext-probe-ok">{probeData.total !== null ? "Tìm thấy " + probeData.total + " dòng." : "Gọi được."} Tích các trường muốn dùng.</p>}
-        {probeData?.status === "ok" && probeData.warnings.map((w, i) => <p key={i} className="m-0 text-sm text-warn">{w}</p>)}
+        <ProbeReport r={probe.error ? null : probeData} error={probe.error ? probeErr : null} />
       </section>
 
       {rows.length > 0 && (

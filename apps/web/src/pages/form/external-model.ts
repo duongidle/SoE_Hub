@@ -48,23 +48,24 @@ export function suggestIdPath(paths: string[]): string | undefined {
   return best !== undefined && rank(best) < 9 ? best : undefined;
 }
 const REASONS: Record<string, string> = {
-  source_off: "Admin đã tắt API bên ngoài cho Dynamic Form.",
+  source_off: "Admin đã tắt API bên ngoài cho form.",
   outbound_blocked: "Máy chủ này không được gọi ra ngoài.",
-  credential_missing: "Chưa có key, hoặc key đã bị xoá. Gắn key lại.",
-  credential_host: "Địa chỉ đã đổi sang tên miền khác nên key không được gửi. Nhập lại key cho tên miền mới.",
-  api_blocked: "Địa chỉ này bị chặn. Chỉ dùng địa chỉ https công khai, cổng 443.",
-  api_status: "API báo lỗi. Kiểm tra địa chỉ, tham số và key.",
-  api_timeout: "API trả lời quá 10 giây. Thử lại sau, hoặc hỏi bên làm API.",
-  api_network: "Không nối được tới API. Kiểm tra lại địa chỉ.",
-  api_too_large: "Câu trả lời quá lớn (trên 1 MB). Thêm tham số để lọc bớt.",
-  api_redirects: "API chuyển hướng quá nhiều lần. Dùng đúng địa chỉ cuối.",
-  api_not_json: "API không trả về JSON.",
-  api_list_missing: "Không thấy danh sách ở đường dẫn đã nhập. Mở Nâng cao để sửa.",
-  param_invalid: "Giá trị mẫu chưa hợp lệ.",
-  source_busy: "Đang bận. Thử lại sau ít giây.",
-  rate_limited: "Gọi thử nhiều quá. Đợi một phút rồi thử lại.",
+  credential_missing: "Chưa có key hoặc key đã bị xoá. Nhập lại key.",
+  credential_host: "Địa chỉ đã đổi sang tên miền khác. Nhập lại key cho tên miền mới.",
+  api_blocked: "Địa chỉ không được phép",
+  api_status: "Máy chủ API gặp lỗi",
+  api_timeout: "API không phản hồi sau 10 giây",
+  api_network: "Không kết nối được tới máy chủ",
+  api_too_large: "Phản hồi quá lớn (trên 1 MB)",
+  api_redirects: "Địa chỉ chuyển hướng quá nhiều lần",
+  api_not_json: "Phản hồi không đúng định dạng. Yêu cầu: JSON",
+  api_list_missing: "Không tìm thấy dữ liệu trong phản hồi",
+  param_invalid: "Giá trị mẫu chưa hợp lệ",
+  source_busy: "Đang bận. Thử lại sau ít giây",
+  rate_limited: "Gọi thử quá nhiều. Đợi một phút rồi thử lại",
 };
-export const externalError = (reason: string | null | undefined, fallback: string): string => (reason && REASONS[reason]) || fallback;
+/** The server's own short words win (they know the code of the answer); the table is for errors that carry no message. */
+export const externalError = (reason: string | null | undefined, fallback: string): string => fallback || (reason && REASONS[reason]) || "Không gọi thử được";
 
 // ---- rows of "Tham số" (URL query, flat JSON body): name | "Lấy từ" | value | "Bắt buộc" ----
 export interface KV { name: string; value: string }

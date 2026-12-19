@@ -279,7 +279,7 @@ export function ResultView({ block }: { block: ResultBlock }) {
   else if (state.status === "error" || state.status === "limited") {
     body = (
       <div role="alert" className={cn("flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3 text-sm", state.status === "limited" ? "border-warn-border bg-warn-bg text-warn" : "border-bad-border bg-bad-bg text-bad")} data-testid="result-error">
-        <span className="min-w-0 [overflow-wrap:anywhere]">{state.message}{ctx.preview && state.detail ? " (" + state.detail + ")" : ""}</span>
+        <span className="min-w-0 [overflow-wrap:anywhere]">{state.status === "error" && !ctx.preview ? "Không tải được dữ liệu" : state.message}{ctx.preview && state.detail ? " (" + state.detail + ")" : ""}</span>
         {state.status === "error" && <Button type="button" variant="secondary" className="h-8 px-3 text-xs" onClick={() => ctx.retry(sid)} data-testid="result-retry">Thử lại</Button>}
       </div>
     );

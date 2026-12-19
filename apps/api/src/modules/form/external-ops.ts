@@ -144,6 +144,13 @@ export function formExternalOperations(cfg: Config) {
         total: z.number().int().nullable().describe("Số kết quả trong danh sách tìm thấy."),
         fields: z.array(z.object({ path: z.string(), label: z.string(), type: z.enum(["text", "number", "currency", "percent", "date", "url", "label"]), samples: z.array(z.unknown()) })),
         warnings: z.array(z.string()),
+        called: z.boolean().describe("Có gọi được tới API không (false: hết giờ, bị chặn, sai tên miền...)."),
+        http_status: z.number().int().nullable(),
+        duration_ms: z.number().int().nullable(),
+        content_type: z.string().nullable(),
+        body_kind: z.enum(["empty", "html", "text", "json"]).nullable(),
+        body_preview: z.string().nullable().describe("Khoảng 2.000 ký tự đầu của phản hồi dạng chữ thuần (key bị thay bằng ••••); chỉ chủ form thấy, không ghi log."),
+        data: z.enum(["list", "object", "empty", "no_list", "not_json"]).nullable().describe("list: nhiều kết quả; object: phản hồi là một kết quả; empty: danh sách rỗng; no_list: JSON không có danh sách; not_json: văn bản, trang web hoặc trống."),
       }),
       http: { method: "POST", path: "/forms/:form_id/sources/probe" },
       handler: async (ctx, i) => {

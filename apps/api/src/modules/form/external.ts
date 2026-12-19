@@ -61,6 +61,39 @@ const fail = (reason: string, message: string): never => {
   throw new AppError("validation_error", message, { reason });
 };
 
+/** What the call itself looked like, for "Gọi thử": filled in as the call goes on (also when it fails after the answer came). */
+export interface CallMeta {
+  called: boolean;
+  http_status: number | null;
+  duration_ms: number | null;
+  content_type: string | null;
+  body_preview: string | null;
+  /** What the answer is: empty, a web page, text, or JSON. */
+  body_kind: "empty" | "html" | "text" | "json" | null;
+}
+const PREVIEW_CHARS = 2000;
+/** The answer as plain text for the owner: the first ~2000 characters, JSON laid out, every copy of the key replaced. Shown as text only, never kept or logged. */
+function previewOf(raw: string, json: unknown, isJson: boolean, secrets: string[]): string {
+  let text = raw;
+  if (isJson) {
+    try {
+      text = JSON.stringify(json, null, 2);
+    } catch {
+      text = raw;
+    }
+  }
+  const cut = text.length > PREVIEW_CHARS ? text.slice(0, PREVIEW_CHARS) + "\n…" : text;
+  return scrub(cut, secrets);
+}
+const kindOf = (raw: string, contentType: string): CallMeta["body_kind"] => (raw.trim() === "" ? "empty" : /html/i.test(contentType) || /^\s*<(!doctype|html)/i.test(raw) ? "html" : "text");
+/** The words for a failed call, short, the same in the test box and in the owner's notice. */
+export const NOT_JSON_WORDS = "Phản hồi không đúng định dạng. Yêu cầu: JSON";
+export const NO_DATA_WORDS = "Không tìm thấy dữ liệu trong phản hồi";
+export const EMPTY_WORDS = "Không có kết quả phù hợp với giá trị mẫu";
+export const notJsonMessage = (_kind: CallMeta["body_kind"]): string => NOT_JSON_WORDS;
+export const statusWords = (n: number): string =>
+  n === 401 || n === 403 ? "Key không hợp lệ hoặc không đủ quyền" : n === 404 ? "Không tìm thấy địa chỉ API" : n === 429 ? "API đang giới hạn lượt gọi. Thử lại sau" : n >= 500 ? "Máy chủ API gặp lỗi" : n >= 400 ? "Yêu cầu bị từ chối" : "API trả mã " + n;
+
 // ---------------------------------------------------------------------------------------------
 // the key
 // ---------------------------------------------------------------------------------------------
@@ -121,13 +154,16 @@ function remember(key: string, items: unknown[], bytes: number): void {
 /** Removes the key (and the key with its prefix) from a text that is about to be shown. */
 const scrub = (text: string, secrets: string[]): string => secrets.filter((s) => s.length >= 4).reduce((t, s) => t.split(s).join("••••"), text);
 
+const scrubJson = (v: unknown, secrets: string[], depth = 0): unknown =>
+  typeof v === "string" ? scrub(v, secrets) : depth > 30 || v === null || typeof v !== "object" ? v : Array.isArray(v) ? v.map((x) => scrubJson(x, secrets, depth + 1)) : Object.fromEntries(Object.entries(v).map(([k, x]) => [k, scrubJson(x, secrets, depth + 1)]));
+
 interface Called {
   json: unknown;
   bytes: number;
 }
 
 /** One call over the network (no cache): the key, the guard, the limits, the answer as JSON. Every failure is an `AppError` with a reason and a message without the key. */
-async function callApi(ctx: Db, f: FormRow, s: ExternalSource, values: Record<string, ParamValue>): Promise<Called> {
+async function callApi(ctx: Db, f: FormRow, s: ExternalSource, values: Record<string, ParamValue>, meta?: CallMeta): Promise<Called> {
   if (!(await readSetting(ctx.db, EXTERNAL_SETTING))) fail("source_off", "Admin đã tắt việc gọi API bên ngoài.");
   try {
     assertOutboundAllowed({ APP_ENV: appEnv }, "form không gọi API bên ngoài");
@@ -171,22 +207,40 @@ async function callApi(ctx: Db, f: FormRow, s: ExternalSource, values: Record<st
   inFlightTotal++;
   try {
     let res: SafeFetchResult;
+    const t0 = Date.now();
     try {
       res = await transport(req.url.toString(), opts);
     } catch (e) {
       if (e instanceof SafeFetchError) {
         const reason = e.code === "blocked_address" || e.code === "invalid_url" ? "api_blocked" : e.code === "timeout" ? "api_timeout" : e.code === "too_large" ? "api_too_large" : e.code === "too_many_redirects" ? "api_redirects" : "api_network";
-        return fail(reason, scrub(e.message, secrets));
+        const words: Record<string, string> = { api_blocked: "Địa chỉ không được phép", api_timeout: "API không phản hồi sau 10 giây", api_network: "Không kết nối được tới máy chủ", api_too_large: "Phản hồi quá lớn (trên 1 MB)", api_redirects: "Địa chỉ chuyển hướng quá nhiều lần" };
+        return fail(reason, words[reason] ?? scrub(e.message, secrets));
       }
       return fail("api_network", "Không gọi được API.");
     }
-    if (res.status < 200 || res.status >= 300) return fail("api_status", "API trả mã " + res.status + ".");
-    if (!/json/i.test(res.headers["content-type"] ?? "")) return fail("api_not_json", "API không trả JSON (kiểu nội dung không phải JSON).");
-    try {
-      return { json: JSON.parse(res.body.toString("utf8")), bytes: res.body.length };
-    } catch {
-      return fail("api_not_json", "API trả nội dung không đọc được thành JSON.");
+    const raw = res.body.toString("utf8");
+    const ctype = res.headers["content-type"] ?? "";
+    // JSON by its type, or by its look when the other side says "text/plain" for a JSON answer
+    let parsed: { ok: true; json: unknown } | { ok: false } = { ok: false };
+    if (/json/i.test(ctype) || /^\s*[[{]/.test(raw)) {
+      try {
+        parsed = { ok: true, json: JSON.parse(raw) };
+      } catch {
+        parsed = { ok: false };
+      }
     }
+    if (meta) {
+      meta.called = true;
+      meta.http_status = res.status;
+      meta.duration_ms = Date.now() - t0;
+      meta.content_type = ctype || null;
+      meta.body_kind = parsed.ok ? "json" : kindOf(raw, ctype);
+      meta.body_preview = previewOf(raw, parsed.ok ? parsed.json : null, parsed.ok, secrets);
+    }
+    if (res.status < 200 || res.status >= 300) return fail("api_status", statusWords(res.status));
+    if (!parsed.ok) return fail("api_not_json", notJsonMessage(kindOf(raw, ctype)));
+    // an API that sends the key back must not put it in the results or in the samples either
+    return { json: secrets.length ? scrubJson(parsed.json, secrets) : parsed.json, bytes: res.body.length };
   } finally {
     inFlightTotal--;
     const n = (perForm.get(f.id) ?? 1) - 1;
@@ -241,8 +295,10 @@ async function sharedCall(ctx: Db, f: FormRow, s: ExternalSource, values: Record
     try {
       const { json, bytes } = await callApi(ctx, f, s, values);
       const at = getPath(json, s.list_path);
-      if (at === undefined || at === null) return fail("api_list_missing", "Không thấy danh sách kết quả trong JSON của API (đường dẫn \"" + s.list_path + "\").");
+      if (at === undefined || at === null) return fail("api_list_missing", NO_DATA_WORDS);
       const items = (Array.isArray(at) ? at : [at]).slice(0, EXTERNAL.maxItems);
+      // a number or a text where results should be: there is no list (an object alone is one result)
+      if (items.some((x) => x === null || typeof x !== "object")) return fail("api_list_missing", NO_DATA_WORDS);
       failures.delete(f.id + ":" + s.id);
       remember(key, items, bytes);
       return items;
@@ -337,12 +393,14 @@ export async function runExternal(ctx: Db, f: FormRow, s: ExternalSource, r: Ext
 // "Gọi thử"
 // ---------------------------------------------------------------------------------------------
 
-export interface ProbeResult {
+export interface ProbeResult extends CallMeta {
   status: "ok" | "error";
   reason: string | null;
   message: string | null;
   list_path: string | null;
   total: number | null;
+  /** list: many results; object: the answer is one result; empty: a list with nothing in it; no_list: JSON without results; not_json: text, a page, or nothing. */
+  data: "list" | "object" | "empty" | "no_list" | "not_json" | null;
   fields: (FoundField & { label: string })[];
   warnings: string[];
 }
@@ -355,17 +413,24 @@ export async function probeExternal(ctx: Db, f: FormRow, s: ExternalSource, samp
     if (v !== undefined && v !== "") values[p.name] = v;
   }
   const warnings: string[] = [];
+  const meta: CallMeta = { called: false, http_status: null, duration_ms: null, content_type: null, body_preview: null, body_kind: null };
+  const base = { list_path: null, total: null, data: null, fields: [], warnings };
   try {
-    const { json } = await callApi(ctx, f, s, values);
-    const path = s.list_path !== "" && getPath(json, s.list_path) !== undefined ? s.list_path : detectListPath(json);
-    if (path === null) return { status: "error", reason: "api_list_missing", message: "Không tìm thấy danh sách kết quả trong JSON. Nhập đường dẫn tới danh sách.", list_path: null, total: null, fields: [], warnings };
+    const { json } = await callApi(ctx, f, s, values, meta);
+    const path = s.list_path !== "" && getPath(json, s.list_path) !== undefined ? s.list_path : detectListPath(json) ?? (json !== null && typeof json === "object" && !Array.isArray(json) ? "" : null);
+    if (path === null) return { ...meta, status: "error", reason: "api_list_missing", message: NO_DATA_WORDS, ...base, data: "no_list" };
     const at = getPath(json, path);
     const items = Array.isArray(at) ? at : [at];
+    if (items.length === 0) return { ...meta, status: "ok", reason: null, message: EMPTY_WORDS, ...base, list_path: path, total: 0, data: "empty" };
+    if (items.some((x) => x === null || typeof x !== "object")) return { ...meta, status: "error", reason: "api_list_missing", message: NO_DATA_WORDS, ...base, data: "no_list" };
     const found = listFields(items);
     if (!found.some((x) => /(^|\.)(id|ma|code|uuid)$/i.test(x.path))) warnings.push("Không thấy trường nào giống mã (id, ma, code): nếu không chọn trường mã thì câu \"Khoá\" chỉ khoá trên giao diện.");
-    return { status: "ok", reason: null, message: null, list_path: path, total: items.length, fields: found.map((x) => ({ ...x, label: x.path.split(".").pop()! })), warnings };
+    return { ...meta, status: "ok", reason: null, message: null, list_path: path, total: items.length, data: Array.isArray(at) ? "list" : "object", fields: found.map((x) => ({ ...x, label: x.path.split(".").pop()! })), warnings };
   } catch (e) {
-    if (e instanceof AppError && e.code === "validation_error") return { status: "error", reason: (e.details as { reason?: string } | undefined)?.reason ?? "source_invalid", message: e.message, list_path: null, total: null, fields: [], warnings };
+    if (e instanceof AppError && e.code === "validation_error") {
+      const reason = (e.details as { reason?: string } | undefined)?.reason ?? "source_invalid";
+      return { ...meta, status: "error", reason, message: e.message, ...base, data: reason === "api_not_json" ? "not_json" : null };
+    }
     throw e;
   }
 }

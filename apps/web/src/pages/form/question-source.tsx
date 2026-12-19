@@ -49,7 +49,7 @@ export function QuestionSourceSection({ cfg, q, change, folds }: { cfg: FormConf
           )}
           {noBlock && sourceOf(cfg, fill.source_id) && (
             <div className="flex flex-col items-start gap-1.5 rounded-xl bg-warn-bg px-3 py-2 text-sm text-warn" data-testid="autofill-nopick">
-              <span>Form chưa có khối kết quả của nguồn này, nên câu này sẽ không được tự điền.</span>
+              <span>Chưa có khối kết quả của nguồn này. Câu này chưa tự điền được.</span>
               <Button variant="secondary" onClick={addBlock} data-testid="autofill-enable">Thêm khối kết quả</Button>
             </div>
           )}

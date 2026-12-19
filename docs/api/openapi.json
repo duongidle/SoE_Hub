@@ -33063,6 +33063,81 @@
                           "items": {
                             "type": "string"
                           }
+                        },
+                        "called": {
+                          "type": "boolean",
+                          "description": "Có gọi được tới API không (false: hết giờ, bị chặn, sai tên miền...)."
+                        },
+                        "http_status": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "duration_ms": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": -9007199254740991,
+                              "maximum": 9007199254740991
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "content_type": {
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "body_kind": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "empty",
+                                "html",
+                                "text",
+                                "json"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "body_preview": {
+                          "description": "Khoảng 2.000 ký tự đầu của phản hồi dạng chữ thuần (key bị thay bằng ••••); chỉ chủ form thấy, không ghi log.",
+                          "type": [
+                            "string",
+                            "null"
+                          ]
+                        },
+                        "data": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "enum": [
+                                "list",
+                                "object",
+                                "empty",
+                                "no_list",
+                                "not_json"
+                              ]
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ],
+                          "description": "list: nhiều kết quả; object: phản hồi là một kết quả; empty: danh sách rỗng; no_list: JSON không có danh sách; not_json: văn bản, trang web hoặc trống."
                         }
                       },
                       "required": [
@@ -33072,7 +33147,14 @@
                         "list_path",
                         "total",
                         "fields",
-                        "warnings"
+                        "warnings",
+                        "called",
+                        "http_status",
+                        "duration_ms",
+                        "content_type",
+                        "body_kind",
+                        "body_preview",
+                        "data"
                       ],
                       "additionalProperties": false
                     }

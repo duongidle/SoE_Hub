@@ -284,17 +284,19 @@ const isObj = (v: unknown): v is Record<string, unknown> => v !== null && typeof
 export function detectListPath(json: unknown): string | null {
   if (Array.isArray(json)) return "";
   let best: { path: string; depth: number; len: number } | null = null;
+  let empty: string | null = null; // a list with nothing in it: used when no list has results
   const walk = (v: unknown, path: string, depth: number): void => {
     if (!isObj(v) || depth > 4) return;
     for (const [k, x] of Object.entries(v)) {
       if (!PATH_PATH.test(k)) continue;
       const p = path ? path + "." + k : k;
-      if (Array.isArray(x) && x.length > 0 && x.every(isObj) && (!best || depth < best.depth || (depth === best.depth && x.length > best.len))) best = { path: p, depth, len: x.length };
+      if (Array.isArray(x) && x.length === 0) empty ??= p;
+      else if (Array.isArray(x) && x.length > 0 && x.every(isObj) && (!best || depth < best.depth || (depth === best.depth && x.length > best.len))) best = { path: p, depth, len: x.length };
       else if (isObj(x)) walk(x, p, depth + 1);
     }
   };
   walk(json, "", 1);
-  return (best as { path: string } | null)?.path ?? null;
+  return (best as { path: string } | null)?.path ?? empty;
 }
 
 export interface FoundField {

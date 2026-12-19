@@ -125,10 +125,10 @@ export function SourceEditor({ cfg, source, formId, tableIssue, keyIssue, onSave
         </div>
       }>
       <div className="flex flex-col gap-5" data-testid="source-editor">
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid gap-4">
           <Fld label="Tên nguồn"><Input value={s.name} maxLength={100} placeholder="Ví dụ: Khách hàng" onChange={(e) => patch({ name: e.target.value })} data-testid="source-name" /></Fld>
           <Group label="Lấy dữ liệu từ">
-            <Segmented label="Loại nguồn" value={s.kind} onChange={setKind} items={[{ value: "datahub", label: "Bảng Datahub", testid: "source-kind-datahub" }, { value: "internal", label: "Bài Knowledge", testid: "source-kind-internal" }, { value: "external", label: "API bên ngoài", testid: "source-kind-external" }]} />
+            <Segmented fill label="Loại nguồn" value={s.kind} onChange={setKind} items={[{ value: "datahub", label: "Bảng Datahub", testid: "source-kind-datahub" }, { value: "internal", label: "Bài Knowledge", testid: "source-kind-internal" }, { value: "external", label: "API bên ngoài", testid: "source-kind-external" }]} />
           </Group>
         </div>
 
@@ -141,7 +141,7 @@ export function SourceEditor({ cfg, source, formId, tableIssue, keyIssue, onSave
                 <option value="">{tableIssue ? "Chọn lại bảng…" : "Chọn bảng…"}</option>
                 {(tables.data ?? []).map((d) => <optgroup key={d.datahub_id} label={d.datahub_name}>{d.tables.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</optgroup>)}
               </Select>
-              {tableIssue && !s.table_id && <span className="text-xs text-warn">Bảng cũ không phải của bạn. Chọn bảng của bạn.</span>}
+              {tableIssue && !s.table_id && <span className="text-xs text-warn">Chọn lại bảng. Bảng cũ thuộc người khác.</span>}
             </Fld>
             {s.table_id && cols.isLoading && <Hint>Đang tải cột…</Hint>}
             {s.table_id && columns.length > 0 && (

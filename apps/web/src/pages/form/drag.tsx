@@ -147,9 +147,11 @@ export function FormDnd({ cfg, onMove, onField, children }: { cfg: FormConfig; o
   // The pointer is read from the events themselves: dnd-kit's `delta` also counts what the page scrolled, so start + delta is not where the pointer is once the
   // page scrolls by itself near its edge. When it scrolls under a still pointer the place is worked out again.
   const dragging = !!active || ghost !== null;
+  // The pointer is also kept in state: the ghost (a modifier of the overlay) is drawn again on every move, not one event late.
+  const [, setPointer] = useState<{ x: number; y: number } | null>(null);
   useEffect(() => {
     if (!dragging) return;
-    const move = (e: Event) => { const p = xy(e); if (p) { last.current = p; refresh(); } };
+    const move = (e: Event) => { const p = xy(e); if (p) { last.current = p; setPointer(p); refresh(); } };
     const scroll = () => refresh();
     document.addEventListener("pointermove", move, true);
     document.addEventListener("touchmove", move, true);

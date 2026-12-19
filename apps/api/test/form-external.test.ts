@@ -62,6 +62,13 @@ beforeAll(async () => {
       }
       if (u.pathname === "/big") return json(200, JSON.stringify({ data: { items: [{ id: "x", name: "x".repeat(2 * 1024 * 1024) }] } }));
       if (u.pathname === "/text") return json(200, "hello", "text/plain");
+      if (u.pathname === "/echo-key") return json(200, { data: { items: [{ id: "c1", sent: String(req.headers.authorization) }] } });
+      if (u.pathname === "/one") return json(200, { id: "c9", name: "Chi", deal: { amount: 7 } });
+      if (u.pathname === "/none") return json(200, { data: { items: [] } });
+      if (u.pathname === "/page") return json(200, "<html><body>Xin chào</body></html>", "text/html");
+      if (u.pathname === "/blank") return json(200, "", "text/plain");
+      if (u.pathname === "/gone") return json(404, { error: "khong co" });
+      if (u.pathname === "/plain-json") return json(200, LIST, "text/plain");
       if (u.pathname === "/broken") return json(200, "{not json");
       if (u.pathname === "/fail") return json(500, { error: "boom" });
       if (u.pathname === "/to-other") { res.writeHead(302, { location: `http://localhost:${port}/customers/after${u.search}` }); return void res.end(); }
@@ -420,7 +427,7 @@ describe("form external: the call out is guarded", () => {
       await redraft(x.id, [E1({ url: "https://api.test.vn/" + p })]);
       const e = await a("form.source.preview", { form_id: x.id, source_id: "e1", answers: { ma: "1" } });
       expect(e.status).toBe("error");
-      expect(e.detail).toContain("nội bộ");
+      expect(e.detail).toBe("Địa chỉ không được phép");
       expect(seen.filter((s) => s.path.startsWith("/secret") || s.path.startsWith("/latest")).length).toBe(0);
     }
   });
@@ -438,8 +445,8 @@ describe("form external: the call out is guarded", () => {
     expect((await go("big")).detail).toContain("MB");
     expect((await go("text")).detail).toContain("JSON");
     expect((await go("broken")).detail).toContain("JSON");
-    expect((await go("fail")).detail).toContain("500");
-    expect((await go("loop")).detail).toContain("Chuyển hướng");
+    expect((await go("fail")).detail).toBe("Máy chủ API gặp lỗi");
+    expect((await go("loop")).detail).toContain("chuyển hướng");
     expect(seen.filter((s) => s.path === "/loop").length).toBe(4); // the first call and 3 redirects, not more
   });
 
@@ -571,8 +578,24 @@ describe("form external: Admin, failures and the probe", () => {
     expect(JSON.stringify(r)).not.toContain(SECRET);
     expect(seen[0]!.headers.authorization).toBe("Bearer " + SECRET);
     const bad = await a("form.source.probe", { form_id: x.id, source: E1({ url: "https://api.test.vn/text" }), samples: { ma: "1" } });
-    expect(bad).toMatchObject({ status: "error", reason: "api_not_json" });
-    for (let i = 0; i < 8; i++) await a("form.source.probe", { form_id: x.id, source: E1(), samples: { ma: "1" } });
+    expect(bad).toMatchObject({ status: "error", reason: "api_not_json", called: true, http_status: 200, data: "not_json", body_kind: "text", body_preview: "hello" });
+    expect(bad.message).toBe("Phản hồi không đúng định dạng. Yêu cầu: JSON");
+    expect(typeof bad.duration_ms).toBe("number");
+    // the call is told apart from the data: a page, nothing, an error code, JSON said to be text, an API that sends the key back, one object, an empty list
+    const call = (path: string, over: any = {}) => a("form.source.probe", { form_id: x.id, source: E1({ url: "https://api.test.vn" + path, ...over }), samples: { ma: "1" } });
+    expect(await call("/page")).toMatchObject({ status: "error", called: true, data: "not_json", body_kind: "html", message: "Phản hồi không đúng định dạng. Yêu cầu: JSON" });
+    expect(await call("/blank")).toMatchObject({ status: "error", data: "not_json", body_kind: "empty", message: "Phản hồi không đúng định dạng. Yêu cầu: JSON" });
+    expect(await call("/gone")).toMatchObject({ status: "error", reason: "api_status", http_status: 404, data: null, body_kind: "json", message: "Không tìm thấy địa chỉ API" });
+    expect((await call("/plain-json", { list_path: "" })).total).toBe(2);
+    const echo = await call("/echo-key", { credential_id: k.id, list_path: "" });
+    expect(echo).toMatchObject({ status: "ok", total: 1, data: "list" });
+    expect(echo.body_preview).toContain("••••");
+    expect(JSON.stringify(echo)).not.toContain(SECRET);
+    const one = await call("/one", { list_path: "" });
+    expect(one).toMatchObject({ status: "ok", total: 1, data: "object" });
+    expect(one.fields.map((f: any) => f.path).sort()).toEqual(["deal.amount", "id", "name"]);
+    expect(await call("/none", { list_path: "" })).toMatchObject({ status: "ok", total: 0, data: "empty", message: "Không có kết quả phù hợp với giá trị mẫu" });
+    for (let i = 0; i < 1; i++) await a("form.source.probe", { form_id: x.id, source: E1(), samples: { ma: "1" } });
     expect((await fails(a("form.source.probe", { form_id: x.id, source: E1(), samples: { ma: "1" } }))).code).toBe("rate_limited");
   });
 });
